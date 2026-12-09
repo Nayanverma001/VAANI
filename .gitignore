@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+out/
+build/
+release/
+*.tsbuildinfo
+
+# Environment variables and secrets (NEVER commit real API keys)
+.env
+.env.local
+.env.*.local
+
+# Local user data, databases, and temporary audio recordings
+*.db
+*.sqlite
+*.sqlite3
+*.wav
+*.webm
+*.ogg
+logs/
+*.log
+
+# Evaluation recordings (keep directory, ignore personal audio)
+scripts/eval/samples/*
+!scripts/eval/samples/.gitkeep
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+coverage/

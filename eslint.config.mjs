@@ -29,5 +29,14 @@ export default tseslint.config(
       // Prevent accidental "any" types so TypeScript catches bugs early
       "@typescript-eslint/no-explicit-any": "error",
     },
+  },
+  // Enable browser globals (window, document, etc.) inside the React desktop UI
+  {
+    files: ["apps/desktop/src/renderer/**/*.{ts,tsx}"],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+      },
+    },
   }
 );

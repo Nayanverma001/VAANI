@@ -5,6 +5,7 @@
   "description": "Speak in any language. Get clean text typed in any language and script right at your cursor.",
   "type": "module",
   "scripts": {
+    "dev": "pnpm --filter @flow/desktop dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",

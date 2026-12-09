@@ -1,0 +1,142 @@
+import { findLanguageByCode, SAME_AS_SPOKEN_CODE } from "../languages/supported.js";
+import type { CorrectionLevel, OutputScript, WritingStyle } from "./dictation.js";
+
+/**
+ * How the global dictation hotkey behaves.
+ * - "hold": Hold the key to talk, release to transcribe and type.
+ * - "toggle": Tap once to start recording, tap again to stop.
+ */
+export type HotkeyMode = "hold" | "toggle";
+
+/**
+ * UI color theme preference.
+ */
+export type ThemeMode = "system" | "light" | "dark";
+
+/**
+ * Routing preference across speech/text providers.
+ * - "auto": India-first (Sarvam) for supported Indic languages, global fallback otherwise.
+ * - "sarvam": Prefer Sarvam AI first.
+ * - "global": Prefer global STT + fast LLM first.
+ */
+export type ProviderPreference = "auto" | "sarvam" | "global";
+
+/**
+ * Supported external API providers whose keys live in the OS keychain.
+ */
+export type ApiKeyProvider = "sarvam" | "groq" | "gemini" | "openai" | "deepgram";
+
+export const API_KEY_PROVIDERS: readonly ApiKeyProvider[] = [
+  "sarvam",
+  "groq",
+  "gemini",
+  "openai",
+  "deepgram",
+];
+
+/**
+ * Persistent user settings stored locally in SQLite.
+ */
+export interface AppSettings {
+  /** Target output language code (for example "en", "hi", "ta") or "auto" for same-as-spoken. */
+  outputLanguage: string;
+  /** Target writing script ("native" script vs "roman" Hinglish/Tanglish style). */
+  outputScript: OutputScript;
+  /** Tone applied to the final text. */
+  writingStyle: WritingStyle;
+  /** How much the model may edit wording. */
+  correctionLevel: CorrectionLevel;
+  /** Global dictation hotkey name (for example "RightAlt" or "F9"). */
+  hotkey: string;
+  /** Whether the hotkey uses hold-to-talk or tap-to-toggle. */
+  hotkeyMode: HotkeyMode;
+  /** App theme preference. */
+  theme: ThemeMode;
+  /** Whether completed dictations are saved to local history. */
+  saveHistory: boolean;
+  /** Whether the app starts automatically when logging into the OS. */
+  launchAtLogin: boolean;
+  /** Provider routing preference. */
+  providerPreference: ProviderPreference;
+  /** Tracks whether first-run onboarding has been finished. */
+  onboardingCompleted: boolean;
+}
+
+export const DEFAULT_APP_SETTINGS: AppSettings = {
+  outputLanguage: "en",
+  outputScript: "native",
+  writingStyle: "casual",
+  correctionLevel: "light",
+  hotkey: "RightAlt",
+  hotkeyMode: "hold",
+  theme: "dark",
+  saveHistory: true,
+  launchAtLogin: false,
+  providerPreference: "auto",
+  onboardingCompleted: false,
+};
+
+const VALID_SCRIPTS = new Set<OutputScript>(["native", "roman"]);
+const VALID_STYLES = new Set<WritingStyle>(["casual", "formal", "professional", "exact"]);
+const VALID_CORRECTIONS = new Set<CorrectionLevel>(["raw", "light", "polished"]);
+const VALID_HOTKEY_MODES = new Set<HotkeyMode>(["hold", "toggle"]);
+const VALID_THEMES = new Set<ThemeMode>(["system", "light", "dark"]);
+const VALID_PROVIDERS = new Set<ProviderPreference>(["auto", "sarvam", "global"]);
+
+/**
+ * Merges a partial settings object onto safe defaults and normalizes invalid values.
+ * For example, if English is selected, outputScript automatically stays "native".
+ */
+export function normalizeSettings(input: Partial<AppSettings>): AppSettings {
+  const merged: AppSettings = {
+    ...DEFAULT_APP_SETTINGS,
+    ...input,
+  };
+
+  const rawLang = typeof merged.outputLanguage === "string"
+    ? merged.outputLanguage.trim().toLowerCase()
+    : DEFAULT_APP_SETTINGS.outputLanguage;
+
+  const isSameAsSpoken = rawLang === SAME_AS_SPOKEN_CODE;
+  const knownLang = findLanguageByCode(rawLang);
+  const outputLanguage = isSameAsSpoken
+    ? SAME_AS_SPOKEN_CODE
+    : knownLang
+      ? knownLang.code
+      : rawLang || DEFAULT_APP_SETTINGS.outputLanguage;
+
+  let outputScript: OutputScript = VALID_SCRIPTS.has(merged.outputScript)
+    ? merged.outputScript
+    : DEFAULT_APP_SETTINGS.outputScript;
+
+  // English does not have a separate Roman script toggle
+  if (outputLanguage === "en") {
+    outputScript = "native";
+  }
+
+  const hotkey = typeof merged.hotkey === "string" && merged.hotkey.trim().length > 0
+    ? merged.hotkey.trim()
+    : DEFAULT_APP_SETTINGS.hotkey;
+
+  return {
+    outputLanguage,
+    outputScript,
+    writingStyle: VALID_STYLES.has(merged.writingStyle)
+      ? merged.writingStyle
+      : DEFAULT_APP_SETTINGS.writingStyle,
+    correctionLevel: VALID_CORRECTIONS.has(merged.correctionLevel)
+      ? merged.correctionLevel
+      : DEFAULT_APP_SETTINGS.correctionLevel,
+    hotkey,
+    hotkeyMode: VALID_HOTKEY_MODES.has(merged.hotkeyMode)
+      ? merged.hotkeyMode
+      : DEFAULT_APP_SETTINGS.hotkeyMode,
+    theme: VALID_THEMES.has(merged.theme) ? merged.theme : DEFAULT_APP_SETTINGS.theme,
+    saveHistory: Boolean(merged.saveHistory),
+    launchAtLogin: Boolean(merged.launchAtLogin),
+    providerPreference: VALID_PROVIDERS.has(merged.providerPreference)
+      ? merged.providerPreference
+      : DEFAULT_APP_SETTINGS.providerPreference,
+    onboardingCompleted: Boolean(merged.onboardingCompleted),
+  };
+}

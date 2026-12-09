@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_APP_SETTINGS,
+  SAME_AS_SPOKEN_CODE,
+  normalizeSettings,
+} from "../src/index.js";
+
+describe("settings normalization", () => {
+  it("fills missing fields from defaults", () => {
+    const result = normalizeSettings({ outputLanguage: "hi" });
+    expect(result).toEqual({
+      ...DEFAULT_APP_SETTINGS,
+      outputLanguage: "hi",
+    });
+  });
+
+  it("forces native script when English is selected", () => {
+    const result = normalizeSettings({
+      outputLanguage: "EN",
+      outputScript: "roman",
+    });
+    expect(result.outputLanguage).toBe("en");
+    expect(result.outputScript).toBe("native");
+  });
+
+  it("allows roman script for Indian languages and same-as-spoken mode", () => {
+    const hindiRoman = normalizeSettings({
+      outputLanguage: "hi",
+      outputScript: "roman",
+    });
+    const sameSpokenRoman = normalizeSettings({
+      outputLanguage: SAME_AS_SPOKEN_CODE,
+      outputScript: "roman",
+    });
+
+    expect(hindiRoman.outputScript).toBe("roman");
+    expect(sameSpokenRoman.outputLanguage).toBe("auto");
+    expect(sameSpokenRoman.outputScript).toBe("roman");
+  });
+
+  it("falls back safely when invalid enum or empty hotkey is passed", () => {
+    const result = normalizeSettings({
+      hotkey: "   ",
+      writingStyle: "invalid" as never,
+    });
+    expect(result.hotkey).toBe(DEFAULT_APP_SETTINGS.hotkey);
+    expect(result.writingStyle).toBe(DEFAULT_APP_SETTINGS.writingStyle);
+  });
+});

@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_APP_SETTINGS } from "@flow/core";
+import { FlowDatabase } from "../src/main/db.js";
+import { EncryptedSecretStore, type EncryptionBackend } from "../src/main/secret-store.js";
+
+function createMockEncryption(available = true): EncryptionBackend {
+  return {
+    isEncryptionAvailable: () => available,
+    encryptString: (plainText) => Buffer.from(`enc:${plainText}`, "utf8"),
+    decryptString: (encrypted) => {
+      const text = encrypted.toString("utf8");
+      if (!text.startsWith("enc:")) {
+        throw new Error("Invalid ciphertext");
+      }
+      return text.slice(4);
+    },
+  };
+}
+
+describe("FlowDatabase settings & EncryptedSecretStore", () => {
+  it("returns default settings initially and persists updates in SQLite", () => {
+    const db = new FlowDatabase(":memory:");
+    try {
+      expect(db.getSettings()).toEqual(DEFAULT_APP_SETTINGS);
+
+      const updated = db.updateSettings({
+        outputLanguage: "hi",
+        outputScript: "roman",
+        writingStyle: "professional",
+      });
+
+      expect(updated.outputLanguage).toBe("hi");
+      expect(updated.outputScript).toBe("roman");
+      expect(updated.writingStyle).toBe("professional");
+      expect(db.getSettings()).toEqual(updated);
+
+      const reset = db.resetSettings();
+      expect(reset).toEqual(DEFAULT_APP_SETTINGS);
+      expect(db.getSettings()).toEqual(DEFAULT_APP_SETTINGS);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("encrypts API keys before storing them in SQLite and hides secrets from key status", () => {
+    const db = new FlowDatabase(":memory:");
+    try {
+      const secrets = new EncryptedSecretStore(db, createMockEncryption(true));
+      expect(secrets.getKeyStatus().sarvam).toBe(false);
+
+      secrets.setKey("sarvam", "  sk_test_12345  ");
+      expect(secrets.getKeyStatus().sarvam).toBe(true);
+
+      // Raw database value must never equal plaintext
+      const rawStored = db.getEncryptedSecret("sarvam");
+      expect(rawStored).toBeDefined();
+      expect(rawStored).not.toContain("sk_test_12345");
+
+      expect(secrets.getDecryptedKey("sarvam")).toBe("sk_test_12345");
+
+      secrets.deleteKey("sarvam");
+      expect(secrets.getKeyStatus().sarvam).toBe(false);
+      expect(secrets.getDecryptedKey("sarvam")).toBeUndefined();
+    } finally {
+      db.close();
+    }
+  });
+
+  it("throws when OS keychain encryption is unavailable", () => {
+    const db = new FlowDatabase(":memory:");
+    try {
+      const secrets = new EncryptedSecretStore(db, createMockEncryption(false));
+      expect(() => secrets.setKey("groq", "gsk_123")).toThrow(/unavailable/i);
+    } finally {
+      db.close();
+    }
+  });
+});

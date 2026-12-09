@@ -4,4 +4,5 @@ packages:
 
 # Allow only trusted packages (like Vitest's esbuild) to run install scripts
 allowBuilds:
+  electron: true
   esbuild: true

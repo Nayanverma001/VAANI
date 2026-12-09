@@ -1,0 +1,219 @@
+import { deflateSync } from "node:zlib";
+import electron, { type Menu as MenuType, type MenuItemConstructorOptions } from "electron";
+
+const { Menu, Tray, nativeImage } = electron;
+import {
+  APP_NAME,
+  APP_VERSION,
+  SAME_AS_SPOKEN_CODE,
+  findLanguageByCode,
+  type AppSettings,
+  type WritingStyle,
+} from "@flow/core";
+
+export interface TrayController {
+  refresh(settings: AppSettings): void;
+  destroy(): void;
+}
+
+interface TrayCallbacks {
+  getSettings(): AppSettings;
+  onUpdateSettings(patch: Partial<AppSettings>): void;
+  onOpenWindow(): void;
+  onQuit(): void;
+}
+
+/**
+ * Generates a crisp 32x32 RGBA PNG icon in memory using Node's built-in zlib
+ * so the tray icon renders identically across Windows and macOS without external binary assets.
+ */
+function createTrayPngBuffer(): Buffer {
+  const size = 32;
+  const raw = Buffer.alloc((size * 4 + 1) * size);
+
+  const setPixel = (x: number, y: number, r: number, g: number, b: number, a: number): void => {
+    if (x < 0 || y < 0 || x >= size || y >= size) return;
+    const rowStart = y * (size * 4 + 1);
+    const offset = rowStart + 1 + x * 4;
+    raw[offset] = r;
+    raw[offset + 1] = g;
+    raw[offset + 2] = b;
+    raw[offset + 3] = a;
+  };
+
+  // Draw a rounded indigo-violet square with 3 clean white soundwave bars
+  for (let y = 0; y < size; y++) {
+    raw[y * (size * 4 + 1)] = 0; // PNG filter type 0
+    for (let x = 0; x < size; x++) {
+      const margin = 2;
+      const radius = 8;
+      const inBounds = x >= margin && x < size - margin && y >= margin && y < size - margin;
+      if (!inBounds) continue;
+
+      const dx = Math.max(margin + radius - x, 0, x - (size - margin - 1 - radius));
+      const dy = Math.max(margin + radius - y, 0, y - (size - margin - 1 - radius));
+      if (dx * dx + dy * dy <= radius * radius) {
+        // Subtle vertical gradient from #6366f1 to #4f46e5
+        const t = y / size;
+        const r = Math.round(99 - t * 20);
+        const g = Math.round(102 - t * 32);
+        const b = Math.round(241 - t * 12);
+        setPixel(x, y, r, g, b, 255);
+      }
+    }
+  }
+
+  const drawBar = (cx: number, halfHeight: number): void => {
+    for (let y = 16 - halfHeight; y <= 16 + halfHeight; y++) {
+      for (let x = cx - 1; x <= cx + 1; x++) {
+        setPixel(x, y, 255, 255, 255, 255);
+      }
+    }
+  };
+
+  drawBar(10, 4);
+  drawBar(16, 7);
+  drawBar(22, 4);
+
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(size, 0);
+  ihdr.writeUInt32BE(size, 4);
+  ihdr[8] = 8; // 8-bit depth
+  ihdr[9] = 6; // RGBA color type
+
+  const idat = deflateSync(raw);
+
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    makePngChunk("IHDR", ihdr),
+    makePngChunk("IDAT", idat),
+    makePngChunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+function makePngChunk(type: string, data: Buffer): Buffer {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length, 0);
+  const typeBytes = Buffer.from(type, "ascii");
+  const crcBuffer = Buffer.alloc(4);
+  crcBuffer.writeUInt32BE(crc32(Buffer.concat([typeBytes, data])), 0);
+  return Buffer.concat([length, typeBytes, data, crcBuffer]);
+}
+
+function crc32(buffer: Buffer): number {
+  let crc = 0xffffffff;
+  for (const byte of buffer) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) {
+      crc = (crc & 1) !== 0 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function formatLanguageLabel(settings: AppSettings): string {
+  if (settings.outputLanguage === SAME_AS_SPOKEN_CODE) {
+    return settings.outputScript === "roman" ? "Same as spoken (Roman)" : "Same as spoken";
+  }
+  const lang = findLanguageByCode(settings.outputLanguage);
+  const name = lang?.name ?? settings.outputLanguage.toUpperCase();
+  if (settings.outputLanguage === "hi" && settings.outputScript === "roman") {
+    return "Hinglish (Roman Hindi)";
+  }
+  return settings.outputScript === "roman" && lang?.supportsRomanScript
+    ? `${name} (Roman)`
+    : name;
+}
+
+export function createTrayController(callbacks: TrayCallbacks): TrayController {
+  const icon = nativeImage.createFromBuffer(createTrayPngBuffer()).resize({
+    width: 16,
+    height: 16,
+  });
+
+  const tray = new Tray(icon);
+
+  const buildMenu = (settings: AppSettings): MenuType => {
+    const quickLanguages: Array<{
+      label: string;
+      outputLanguage: string;
+      outputScript: "native" | "roman";
+    }> = [
+      { label: "English", outputLanguage: "en", outputScript: "native" },
+      { label: "Hindi (Devanagari)", outputLanguage: "hi", outputScript: "native" },
+      { label: "Hinglish (Roman Hindi)", outputLanguage: "hi", outputScript: "roman" },
+      { label: "Tamil", outputLanguage: "ta", outputScript: "native" },
+      { label: "Marathi", outputLanguage: "mr", outputScript: "native" },
+      { label: "Same as Spoken", outputLanguage: SAME_AS_SPOKEN_CODE, outputScript: "native" },
+    ];
+
+    const styles: Array<{ label: string; value: WritingStyle }> = [
+      { label: "Casual", value: "casual" },
+      { label: "Formal", value: "formal" },
+      { label: "Professional", value: "professional" },
+      { label: "Exact words", value: "exact" },
+    ];
+
+    const languageSubmenu: MenuItemConstructorOptions[] = quickLanguages.map((item) => ({
+      label: item.label,
+      type: "radio",
+      checked:
+        settings.outputLanguage === item.outputLanguage &&
+        settings.outputScript === item.outputScript,
+      click: () => {
+        callbacks.onUpdateSettings({
+          outputLanguage: item.outputLanguage,
+          outputScript: item.outputScript,
+        });
+      },
+    }));
+
+    const styleSubmenu: MenuItemConstructorOptions[] = styles.map((style) => ({
+      label: style.label,
+      type: "radio",
+      checked: settings.writingStyle === style.value,
+      click: () => {
+        callbacks.onUpdateSettings({ writingStyle: style.value });
+      },
+    }));
+
+    return Menu.buildFromTemplate([
+      { label: `${APP_NAME} v${APP_VERSION} — Ready`, enabled: false },
+      { label: `Output: ${formatLanguageLabel(settings)}`, enabled: false },
+      { type: "separator" },
+      {
+        label: "Open Flow",
+        click: () => callbacks.onOpenWindow(),
+      },
+      {
+        label: "Output Language",
+        submenu: languageSubmenu,
+      },
+      {
+        label: "Writing Style",
+        submenu: styleSubmenu,
+      },
+      { type: "separator" },
+      {
+        label: `Quit ${APP_NAME}`,
+        click: () => callbacks.onQuit(),
+      },
+    ]);
+  };
+
+  const refresh = (settings: AppSettings): void => {
+    tray.setToolTip(`${APP_NAME} — ${formatLanguageLabel(settings)} • ${settings.writingStyle}`);
+    tray.setContextMenu(buildMenu(settings));
+  };
+
+  tray.on("click", () => {
+    callbacks.onOpenWindow();
+  });
+
+  refresh(callbacks.getSettings());
+
+  return {
+    refresh,
+    destroy: () => tray.destroy(),
+  };
+}

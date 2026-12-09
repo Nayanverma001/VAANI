@@ -8,6 +8,26 @@ export type {
   WritingStyle,
 } from "./types/dictation.js";
 
+export type {
+  ApiKeyProvider,
+  AppSettings,
+  HotkeyMode,
+  ProviderPreference,
+  ThemeMode,
+} from "./types/settings.js";
+
+export {
+  API_KEY_PROVIDERS,
+  DEFAULT_APP_SETTINGS,
+  normalizeSettings,
+} from "./types/settings.js";
+
+export type {
+  ApiKeyStatus,
+  SecretStore,
+  SettingsStore,
+} from "./storage/settings-store.js";
+
 export {
   SAME_AS_SPOKEN_CODE,
   SUPPORTED_LANGUAGES,

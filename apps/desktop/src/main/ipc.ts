@@ -4,6 +4,7 @@ import {
   APP_VERSION,
   type ApiKeyProvider,
   type AppSettings,
+  type DictationHistoryEntry,
   type DictionaryEntry,
   type NewDictionaryEntry,
 } from "@flow/core";
@@ -16,9 +17,11 @@ import {
   type HotkeyStatus,
   type MicPermissionStatus,
   type RecordingCommand,
+  type UndoInsertionResult,
 } from "../shared/ipc.js";
 import type { FlowDatabase } from "./db.js";
 import type { HotkeyService } from "./hotkey-service.js";
+import type { TextInserterService } from "./inserter-service.js";
 import type { EncryptedSecretStore } from "./secret-store.js";
 import { runDesktopDictation } from "./transcriber.js";
 
@@ -28,12 +31,13 @@ interface IpcDependencies {
   db: FlowDatabase;
   secrets: EncryptedSecretStore;
   hotkeyService: HotkeyService;
+  inserter: TextInserterService;
   getMainWindow: () => BrowserWindow;
   onSettingsUpdated: (settings: AppSettings) => void;
 }
 
 /**
- * Registers IPC handlers that safely connect the React UI to SQLite, OS Keychain, Hotkeys, and AI pipeline.
+ * Registers IPC handlers that safely connect the React UI to SQLite, OS Keychain, Hotkeys, Inserter, and AI pipeline.
  */
 export function registerIpcHandlers(deps: IpcDependencies): void {
   ipcMain.handle(
@@ -106,11 +110,41 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
   });
 
   ipcMain.handle(
-    IPC_CHANNELS.DICTATE_RUN,
-    async (_event, payload: DictateAudioPayload): Promise<DictateIpcResult> => {
-      return runDesktopDictation(deps.db, deps.secrets, payload);
+    IPC_CHANNELS.HISTORY_LIST,
+    (_event, limit?: number): DictationHistoryEntry[] => {
+      return deps.db.listHistory(limit);
     }
   );
+
+  ipcMain.handle(IPC_CHANNELS.HISTORY_DELETE, (_event, id: string): void => {
+    deps.db.deleteHistoryEntry(id);
+    broadcastHistoryChanged(deps.getMainWindow());
+  });
+
+  ipcMain.handle(IPC_CHANNELS.HISTORY_CLEAR, (): void => {
+    deps.db.clearHistory();
+    broadcastHistoryChanged(deps.getMainWindow());
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.DICTATE_RUN,
+    async (_event, payload: DictateAudioPayload): Promise<DictateIpcResult> => {
+      const result = await runDesktopDictation(
+        deps.db,
+        deps.secrets,
+        deps.inserter,
+        payload
+      );
+      if (result.ok && result.historyEntry) {
+        broadcastHistoryChanged(deps.getMainWindow());
+      }
+      return result;
+    }
+  );
+
+  ipcMain.handle(IPC_CHANNELS.DICTATE_UNDO, async (): Promise<UndoInsertionResult> => {
+    return deps.inserter.undoLastInsertion();
+  });
 
   ipcMain.handle(IPC_CHANNELS.HOTKEY_GET_STATUS, (): HotkeyStatus => {
     return deps.hotkeyService.getStatus();
@@ -164,5 +198,20 @@ export function broadcastHotkeyStatus(win: BrowserWindow, status: HotkeyStatus):
 export function sendRecordingCommand(win: BrowserWindow, command: RecordingCommand): void {
   if (!win.isDestroyed()) {
     win.webContents.send(IPC_CHANNELS.RECORDING_COMMAND, command);
+  }
+}
+
+export function broadcastHistoryChanged(win: BrowserWindow): void {
+  if (!win.isDestroyed()) {
+    win.webContents.send(IPC_CHANNELS.HISTORY_CHANGED);
+  }
+}
+
+export function broadcastUndoNotice(
+  win: BrowserWindow,
+  result: UndoInsertionResult
+): void {
+  if (!win.isDestroyed()) {
+    win.webContents.send(IPC_CHANNELS.DICTATE_UNDO_NOTICE, result);
   }
 }

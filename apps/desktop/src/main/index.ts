@@ -5,9 +5,12 @@ import { FlowDatabase } from "./db.js";
 import { loadLocalEnv } from "./env.js";
 import { createElectronHotkeyService } from "./hotkey.js";
 import type { HotkeyService } from "./hotkey-service.js";
+import { createElectronTextInserter } from "./inserter.js";
+import type { TextInserterService } from "./inserter-service.js";
 import {
   broadcastHotkeyStatus,
   broadcastSettings,
+  broadcastUndoNotice,
   registerIpcHandlers,
   sendRecordingCommand,
 } from "./ipc.js";
@@ -15,15 +18,18 @@ import { createElectronSecretStore } from "./keychain.js";
 import { createTrayController, type TrayController } from "./tray.js";
 import { createMainWindow, type MainWindowController } from "./windows.js";
 
-const { app, session } = electron;
+const { app, globalShortcut, session } = electron;
 
 // Ensure userData lives in a clean "Flow" folder rather than "@flow/desktop"
 app.setName(APP_NAME);
+
+const UNDO_SHORTCUT = "CommandOrControl+Alt+Z";
 
 let db: FlowDatabase | null = null;
 let tray: TrayController | null = null;
 let mainWindow: MainWindowController | null = null;
 let hotkeyService: HotkeyService | null = null;
+let inserter: TextInserterService | null = null;
 
 // Prevent multiple instances so only one tray icon and hotkey manager runs
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
@@ -49,6 +55,7 @@ if (!hasSingleInstanceLock) {
     const dbPath = path.join(app.getPath("userData"), "flow.sqlite");
     db = new FlowDatabase(dbPath);
     const secrets = createElectronSecretStore(db);
+    inserter = createElectronTextInserter();
 
     mainWindow = createMainWindow();
     const initialSettings = db.getSettings();
@@ -67,6 +74,22 @@ if (!hasSingleInstanceLock) {
     });
     hotkeyService.start();
 
+    const triggerUndo = (): void => {
+      if (!inserter) return;
+      void inserter.undoLastInsertion().then((result) => {
+        if (mainWindow) {
+          broadcastUndoNotice(mainWindow.getWindow(), result);
+        }
+      });
+    };
+
+    // Register non-conflicting global Undo shortcut (Ctrl+Alt+Z / Cmd+Alt+Z)
+    try {
+      globalShortcut.register(UNDO_SHORTCUT, triggerUndo);
+    } catch {
+      // Ignore if OS shortcut slot is already claimed by another app
+    }
+
     const syncAfterSettingsChange = (nextSettings: AppSettings): void => {
       tray?.refresh(nextSettings);
       hotkeyService?.applySettings(nextSettings);
@@ -83,6 +106,7 @@ if (!hasSingleInstanceLock) {
         syncAfterSettingsChange(updated);
         broadcastSettings(mainWindow.getWindow(), updated);
       },
+      onUndoLast: triggerUndo,
       onOpenWindow: () => mainWindow?.showAndFocus(),
       onQuit: () => {
         mainWindow?.markQuitting();
@@ -94,6 +118,7 @@ if (!hasSingleInstanceLock) {
       db,
       secrets,
       hotkeyService,
+      inserter,
       getMainWindow: () => mainWindow!.getWindow(),
       onSettingsUpdated: syncAfterSettingsChange,
     });
@@ -108,6 +133,8 @@ if (!hasSingleInstanceLock) {
   });
 
   app.on("will-quit", () => {
+    globalShortcut.unregisterAll();
+    inserter?.dispose();
     hotkeyService?.stop();
     tray?.destroy();
     db?.close();

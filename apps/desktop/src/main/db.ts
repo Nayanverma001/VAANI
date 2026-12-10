@@ -7,7 +7,10 @@ import {
   normalizeSettings,
   type ApiKeyProvider,
   type AppSettings,
+  type DictationHistoryEntry,
   type DictionaryEntry,
+  type InsertionMethod,
+  type NewDictationHistoryEntry,
   type NewDictionaryEntry,
   type SettingsStore,
 } from "@flow/core";
@@ -52,6 +55,25 @@ export class FlowDatabase implements SettingsStore {
         term TEXT NOT NULL COLLATE NOCASE UNIQUE,
         spoken_variants_json TEXT NOT NULL,
         auto_learned INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS history (
+        id TEXT PRIMARY KEY,
+        raw_transcript TEXT NOT NULL,
+        final_text TEXT NOT NULL,
+        output_language TEXT NOT NULL,
+        output_script TEXT NOT NULL,
+        writing_style TEXT NOT NULL,
+        correction_level TEXT NOT NULL,
+        detected_language TEXT,
+        speech_provider TEXT NOT NULL,
+        transform_provider TEXT,
+        target_app TEXT,
+        insertion_method TEXT NOT NULL,
+        stt_ms INTEGER NOT NULL,
+        transform_ms INTEGER NOT NULL,
+        total_ms INTEGER NOT NULL,
         created_at TEXT NOT NULL
       );
     `);
@@ -210,6 +232,104 @@ export class FlowDatabase implements SettingsStore {
 
   deleteDictionaryEntry(id: string): void {
     this.db.prepare("DELETE FROM dictionary WHERE id = ?").run(id);
+  }
+
+  listHistory(limit = 50): DictationHistoryEntry[] {
+    const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
+    const rows = this.db
+      .prepare(
+        `SELECT id, raw_transcript, final_text, output_language, output_script,
+                writing_style, correction_level, detected_language, speech_provider,
+                transform_provider, target_app, insertion_method, stt_ms,
+                transform_ms, total_ms, created_at
+         FROM history
+         ORDER BY created_at DESC
+         LIMIT ?`
+      )
+      .all(safeLimit) as Array<{
+      id: string;
+      raw_transcript: string;
+      final_text: string;
+      output_language: string;
+      output_script: DictationHistoryEntry["outputScript"];
+      writing_style: DictationHistoryEntry["writingStyle"];
+      correction_level: DictationHistoryEntry["correctionLevel"];
+      detected_language: string | null;
+      speech_provider: string;
+      transform_provider: string | null;
+      target_app: string | null;
+      insertion_method: InsertionMethod;
+      stt_ms: number;
+      transform_ms: number;
+      total_ms: number;
+      created_at: string;
+    }>;
+
+    return rows.map((row) => ({
+      id: row.id,
+      rawTranscript: row.raw_transcript,
+      finalText: row.final_text,
+      outputLanguage: row.output_language,
+      outputScript: row.output_script,
+      writingStyle: row.writing_style,
+      correctionLevel: row.correction_level,
+      detectedLanguage: row.detected_language ?? undefined,
+      speechProvider: row.speech_provider,
+      transformProvider: row.transform_provider ?? undefined,
+      targetApp: row.target_app ?? undefined,
+      insertionMethod: row.insertion_method,
+      sttMs: row.stt_ms,
+      transformMs: row.transform_ms,
+      totalMs: row.total_ms,
+      createdAt: row.created_at,
+    }));
+  }
+
+  addHistoryEntry(entry: NewDictationHistoryEntry): DictationHistoryEntry {
+    const id = randomUUID();
+    const createdAt = new Date().toISOString();
+
+    this.db
+      .prepare(
+        `INSERT INTO history (
+          id, raw_transcript, final_text, output_language, output_script,
+          writing_style, correction_level, detected_language, speech_provider,
+          transform_provider, target_app, insertion_method, stt_ms,
+          transform_ms, total_ms, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        id,
+        entry.rawTranscript,
+        entry.finalText,
+        entry.outputLanguage,
+        entry.outputScript,
+        entry.writingStyle,
+        entry.correctionLevel,
+        entry.detectedLanguage ?? null,
+        entry.speechProvider,
+        entry.transformProvider ?? null,
+        entry.targetApp ?? null,
+        entry.insertionMethod,
+        entry.sttMs,
+        entry.transformMs,
+        entry.totalMs,
+        createdAt
+      );
+
+    return {
+      ...entry,
+      id,
+      createdAt,
+    };
+  }
+
+  deleteHistoryEntry(id: string): void {
+    this.db.prepare("DELETE FROM history WHERE id = ?").run(id);
+  }
+
+  clearHistory(): void {
+    this.db.exec("DELETE FROM history;");
   }
 
   close(): void {

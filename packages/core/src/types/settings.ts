@@ -54,6 +54,8 @@ export interface AppSettings {
   micDeviceId: string;
   /** App theme preference. */
   theme: ThemeMode;
+  /** Whether completed dictations are automatically pasted at the active cursor. */
+  autoPaste: boolean;
   /** Whether completed dictations are saved to local history. */
   saveHistory: boolean;
   /** Whether the app starts automatically when logging into the OS. */
@@ -73,6 +75,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   hotkeyMode: "hold",
   micDeviceId: "default",
   theme: "dark",
+  autoPaste: true,
   saveHistory: true,
   launchAtLogin: false,
   providerPreference: "auto",
@@ -140,6 +143,7 @@ export function normalizeSettings(input: Partial<AppSettings>): AppSettings {
       : DEFAULT_APP_SETTINGS.hotkeyMode,
     micDeviceId,
     theme: VALID_THEMES.has(merged.theme) ? merged.theme : DEFAULT_APP_SETTINGS.theme,
+    autoPaste: Boolean(merged.autoPaste),
     saveHistory: Boolean(merged.saveHistory),
     launchAtLogin: Boolean(merged.launchAtLogin),
     providerPreference: VALID_PROVIDERS.has(merged.providerPreference)

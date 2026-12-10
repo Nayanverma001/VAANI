@@ -11,6 +11,7 @@ import {
   RotateCw,
   Square,
   Trash2,
+  Undo2,
   Volume2,
 } from "lucide-react";
 import type {
@@ -22,6 +23,7 @@ import type {
 import {
   SUPPORTED_HOTKEY_OPTIONS,
   type HotkeyStatus,
+  type InsertionOutcome,
 } from "../../../shared/ipc.js";
 import {
   MicrophoneRecorder,
@@ -72,6 +74,8 @@ export function RecorderPanel({
   const recorderRef = useRef<MicrophoneRecorder | null>(null);
   const micDeviceIdRef = useRef(settings.micDeviceId);
   const speechModeRef = useRef<SpeechModeChoice>("auto");
+  const triggerSourceRef = useRef<"hotkey" | "manual">("manual");
+  const autoPasteRef = useRef(settings.autoPaste);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const startTimeRef = useRef<number>(0);
 
@@ -85,6 +89,8 @@ export function RecorderPanel({
   const [errorNote, setErrorNote] = useState<string>("");
   const [capturedClip, setCapturedClip] = useState<CapturedClip | null>(null);
   const [pipelineOutput, setPipelineOutput] = useState<DictationPipelineOutput | null>(null);
+  const [lastInsertion, setLastInsertion] = useState<InsertionOutcome | null>(null);
+  const [tryBoxText, setTryBoxText] = useState<string>("");
   const [isPlaying, setIsPlaying] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -96,6 +102,10 @@ export function RecorderPanel({
     speechModeRef.current = speechModeChoice;
   }, [speechModeChoice]);
 
+  useEffect(() => {
+    autoPasteRef.current = settings.autoPaste;
+  }, [settings.autoPaste]);
+
   async function refreshDevices() {
     const list = await listAudioInputDevices();
     setDevices(list);
@@ -103,6 +113,14 @@ export function RecorderPanel({
 
   useEffect(() => {
     void refreshDevices();
+    const unsubUndo = window.flowApi.onUndoNotice((undoRes) => {
+      if (undoRes.ok) {
+        setStatusNote("Undid last dictation insertion.");
+      } else if (undoRes.reason) {
+        setStatusNote(undoRes.reason);
+      }
+    });
+    return () => unsubUndo();
   }, []);
 
   useEffect(() => {
@@ -128,7 +146,12 @@ export function RecorderPanel({
     };
   }, []);
 
-  async function runPipeline(clip: CapturedClip, modeChoice: SpeechModeChoice) {
+  async function runPipeline(
+    clip: CapturedClip,
+    modeChoice: SpeechModeChoice,
+    allowAutoInsert: boolean,
+    targetAppLabel: string
+  ) {
     setIsProcessing(true);
     setErrorNote("");
     setCopied(false);
@@ -138,6 +161,8 @@ export function RecorderPanel({
         wavBytes: clip.wavBytes,
         durationMs: clip.durationMs,
         speechModeOverride: modeChoice === "auto" ? undefined : modeChoice,
+        autoInsert: allowAutoInsert,
+        targetAppLabel,
       });
 
       if (!response.ok) {
@@ -146,16 +171,28 @@ export function RecorderPanel({
       }
 
       setPipelineOutput(response.output);
+      setLastInsertion(response.insertion);
       const { latency } = response.output;
-      setStatusNote(
-        response.output.finalText
-          ? `Ready in ${latency.totalMs} ms (STT ${latency.sttMs} ms${
-              response.output.skippedTransform
-                ? ", 1-step direct"
-                : `, Transform ${latency.transformMs} ms`
-            }).`
-          : "No speech words detected in this clip."
-      );
+
+      if (!response.output.finalText) {
+        setStatusNote("No speech words detected in this clip.");
+      } else if (response.insertion.attempted && response.insertion.ok) {
+        setStatusNote(
+          `Inserted via ${response.insertion.method} in ${latency.totalMs} ms (clipboard restored).`
+        );
+      } else if (response.insertion.attempted && !response.insertion.ok) {
+        setErrorNote(
+          response.insertion.error ?? "Auto-paste failed. Use Copy Final instead."
+        );
+      } else {
+        setStatusNote(
+          `Ready in ${latency.totalMs} ms (STT ${latency.sttMs} ms${
+            response.output.skippedTransform
+              ? ", 1-step direct"
+              : `, Transform ${latency.transformMs} ms`
+          }).`
+        );
+      }
     } catch (error) {
       setErrorNote(
         error instanceof Error
@@ -171,8 +208,9 @@ export function RecorderPanel({
     const recorder = new MicrophoneRecorder();
     recorderRef.current = recorder;
 
-    async function handleStart() {
+    async function handleStart(source: "hotkey" | "manual") {
       if (recorder.isRecording()) return;
+      triggerSourceRef.current = source;
       setErrorNote("");
       setStatusNote("");
       audioElRef.current?.pause();
@@ -224,14 +262,28 @@ export function RecorderPanel({
         sampleRate: result.sampleRate,
       };
 
+      // Auto-insert when triggered by global hotkey outside Flow OR inside our "Try it here" box
+      const activeEl = document.activeElement as HTMLElement | null;
+      const inTryBox = activeEl?.dataset?.flowTryBox === "true";
+      const outsideFlow = !document.hasFocus();
+      const shouldAutoInsert =
+        autoPasteRef.current &&
+        triggerSourceRef.current === "hotkey" &&
+        (outsideFlow || inTryBox);
+      const targetLabel = inTryBox
+        ? "Flow Try Box"
+        : outsideFlow
+          ? "External App"
+          : "Flow Preview";
+
       setCapturedClip(nextClip);
       setStatusNote("Transcribing & formatting...");
-      await runPipeline(nextClip, speechModeRef.current);
+      await runPipeline(nextClip, speechModeRef.current, shouldAutoInsert, targetLabel);
     }
 
     const unsubscribe = window.flowApi.onRecordingCommand((command) => {
       if (command.action === "start") {
-        void handleStart();
+        void handleStart(command.source);
       } else {
         void handleStop();
       }
@@ -269,6 +321,7 @@ export function RecorderPanel({
     setIsPlaying(false);
     setCapturedClip(null);
     setPipelineOutput(null);
+    setLastInsertion(null);
     setStatusNote("");
     setErrorNote("");
   }
@@ -278,6 +331,11 @@ export function RecorderPanel({
     await navigator.clipboard.writeText(pipelineOutput.finalText);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1500);
+  }
+
+  async function handleUndoLast() {
+    const res = await window.flowApi.undoLastDictation();
+    setStatusNote(res.ok ? "Undid last dictation insertion." : (res.reason ?? "Nothing to undo."));
   }
 
   const hotkeyLabel =
@@ -298,10 +356,10 @@ export function RecorderPanel({
             className="h-4 w-4"
             style={{ color: isRecording ? "#ef4444" : "var(--accent)" }}
           />
-          <h2 className="text-sm font-semibold">Live Dictation Pipeline</h2>
+          <h2 className="text-sm font-semibold">Live Dictation & Auto-Paste</h2>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span
             className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
             style={{
@@ -321,6 +379,19 @@ export function RecorderPanel({
               ? `${hotkeyStatus.mode === "hold" ? "Hold" : "Tap"} ${hotkeyStatus.hotkey} anywhere`
               : "Hotkey inactive"}
           </span>
+
+          <button
+            type="button"
+            onClick={() => void handleUndoLast()}
+            title="Undo last inserted dictation (Ctrl+Alt+Z)"
+            className="inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition hover:opacity-85"
+            style={{
+              backgroundColor: "var(--bg-subtle)",
+              borderColor: "var(--border-subtle)",
+            }}
+          >
+            <Undo2 className="h-3.5 w-3.5" /> Undo
+          </button>
 
           <button
             type="button"
@@ -367,7 +438,7 @@ export function RecorderPanel({
             {isRecording
               ? "Listening... release key when done"
               : isProcessing
-                ? "Transcribing, translating & formatting..."
+                ? "Transcribing, translating & pasting..."
                 : `Ready (${hotkeyStatus.mode === "hold" ? "hold" : "tap"} ${hotkeyLabel})`}
           </span>
         </div>
@@ -395,7 +466,39 @@ export function RecorderPanel({
         </div>
       </div>
 
-      {/* Output Comparison Card: Original Transcript vs Final Formatted Text */}
+      {/* Try It Here live insertion sandbox */}
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+            Try it here (click inside, hold {settings.hotkey}, speak, and release — or use any app like Notepad / Chrome / VS Code)
+          </span>
+          <label className="flex items-center gap-1.5 text-xs">
+            <input
+              type="checkbox"
+              checked={settings.autoPaste}
+              onChange={(e) =>
+                void onUpdateSettings({ autoPaste: e.target.checked })
+              }
+            />
+            <span>Auto-paste at cursor</span>
+          </label>
+        </div>
+        <textarea
+          data-flow-try-box="true"
+          value={tryBoxText}
+          onChange={(e) => setTryBoxText(e.target.value)}
+          rows={2}
+          placeholder="Click here and hold Right Alt to see Flow type straight at your cursor..."
+          className="w-full resize-none rounded-xl border px-3.5 py-2.5 text-sm outline-none"
+          style={{
+            backgroundColor: "var(--bg-subtle)",
+            borderColor: "var(--border-subtle)",
+            color: "var(--text-primary)",
+          }}
+        />
+      </div>
+
+      {/* Output Comparison Card */}
       {pipelineOutput && (
         <div
           className="space-y-3 rounded-xl border p-4"
@@ -417,20 +520,18 @@ export function RecorderPanel({
               </span>
               <span
                 className="rounded-full px-2.5 py-0.5 font-medium"
-                style={{
-                  backgroundColor: "var(--bg-surface)",
-                }}
+                style={{ backgroundColor: "var(--bg-surface)" }}
               >
                 {pipelineOutput.skippedTransform
                   ? "Transform: 1-step direct (0 ms)"
                   : `Transform: ${pipelineOutput.transformProviderName} (${pipelineOutput.latency.transformMs} ms)`}
               </span>
-              {pipelineOutput.detectedLanguage && (
+              {lastInsertion && (
                 <span
                   className="rounded-full border px-2 py-0.5"
                   style={{ borderColor: "var(--border-subtle)" }}
                 >
-                  Spoken: {pipelineOutput.detectedLanguage}
+                  Method: {lastInsertion.method}
                 </span>
               )}
               <span
@@ -492,7 +593,7 @@ export function RecorderPanel({
                 className="mb-1 text-[10px] font-semibold uppercase tracking-wide"
                 style={{ color: "var(--accent)" }}
               >
-                Final Text (Ready to Type)
+                Final Text
               </div>
               <p className="select-text text-sm font-medium leading-relaxed">
                 {pipelineOutput.finalText || "(Empty output)"}
@@ -685,7 +786,7 @@ export function RecorderPanel({
               <button
                 type="button"
                 disabled={isProcessing}
-                onClick={() => void runPipeline(capturedClip, speechModeChoice)}
+                onClick={() => void runPipeline(capturedClip, speechModeChoice, false, "Flow Re-run")}
                 className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium disabled:opacity-50"
                 style={{
                   backgroundColor: "var(--bg-surface)",
@@ -753,7 +854,7 @@ export function RecorderPanel({
           {errorNote && capturedClip && !isProcessing && (
             <button
               type="button"
-              onClick={() => void runPipeline(capturedClip, speechModeChoice)}
+              onClick={() => void runPipeline(capturedClip, speechModeChoice, false, "Flow Retry")}
               className="inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-medium text-white"
               style={{ backgroundColor: "var(--accent)" }}
             >

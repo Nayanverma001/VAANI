@@ -20,6 +20,7 @@ import {
   type ApiKeyProvider,
   type AppSettings,
   type CorrectionLevel,
+  type DictationHistoryEntry,
   type DictionaryEntry,
   type NewDictionaryEntry,
   type OutputScript,
@@ -27,6 +28,7 @@ import {
 } from "@flow/core";
 import type { ApiKeySourceMap, DesktopAppInfo, HotkeyStatus } from "../../shared/ipc.js";
 import { DictionaryPanel } from "./components/DictionaryPanel.js";
+import { HistoryPanel } from "./components/HistoryPanel.js";
 import { RecorderPanel } from "./components/RecorderPanel.js";
 
 const PROVIDER_LABELS: Record<ApiKeyProvider, { name: string; hint: string }> = {
@@ -62,6 +64,7 @@ export function App() {
   });
   const [keyDrafts, setKeyDrafts] = useState<Partial<Record<ApiKeyProvider, string>>>({});
   const [dictionary, setDictionary] = useState<DictionaryEntry[]>([]);
+  const [history, setHistory] = useState<DictationHistoryEntry[]>([]);
   const [hotkeyStatus, setHotkeyStatus] = useState<HotkeyStatus>({
     active: false,
     hotkey: DEFAULT_APP_SETTINGS.hotkey,
@@ -77,13 +80,14 @@ export function App() {
 
     async function loadInitialState() {
       try {
-        const [info, loadedSettings, loadedSources, loadedHotkeyStatus, loadedDict] =
+        const [info, loadedSettings, loadedSources, loadedHotkeyStatus, loadedDict, loadedHistory] =
           await Promise.all([
             window.flowApi.getAppInfo(),
             window.flowApi.getSettings(),
             window.flowApi.getKeySources(),
             window.flowApi.getHotkeyStatus(),
             window.flowApi.listDictionary(),
+            window.flowApi.listHistory(50),
           ]);
         if (!active) return;
         setAppInfo(info);
@@ -91,6 +95,7 @@ export function App() {
         setKeySources(loadedSources);
         setHotkeyStatus(loadedHotkeyStatus);
         setDictionary(loadedDict);
+        setHistory(loadedHistory);
       } finally {
         if (active) setLoading(false);
       }
@@ -104,11 +109,15 @@ export function App() {
     const unsubscribeHotkey = window.flowApi.onHotkeyStatusChanged((nextStatus) => {
       setHotkeyStatus(nextStatus);
     });
+    const unsubscribeHistory = window.flowApi.onHistoryChanged(() => {
+      void window.flowApi.listHistory(50).then(setHistory);
+    });
 
     return () => {
       active = false;
       unsubscribeSettings();
       unsubscribeHotkey();
+      unsubscribeHistory();
     };
   }, []);
 
@@ -168,6 +177,17 @@ export function App() {
     setDictionary((prev) => prev.filter((item) => item.id !== id));
   }
 
+  async function handleDeleteHistory(id: string) {
+    await window.flowApi.deleteHistoryEntry(id);
+    setHistory((prev) => prev.filter((item) => item.id !== id));
+  }
+
+  async function handleClearHistory() {
+    await window.flowApi.clearHistory();
+    setHistory([]);
+    setStatusMessage("History cleared.");
+  }
+
   async function handleReset() {
     const reset = await window.flowApi.resetSettings();
     setSettings(reset);
@@ -218,7 +238,7 @@ export function App() {
                       color: "var(--accent)",
                     }}
                   >
-                    Step 5 • Translation, Style & Dictionary Ready
+                    Step 6 • Auto-Paste, Undo & History Ready
                   </span>
                 </div>
                 <p className="text-xs" style={{ color: "var(--text-muted)" }}>
@@ -461,11 +481,18 @@ export function App() {
                       void patchSettings({ saveHistory: e.target.checked })
                     }
                   />
-                  <span>Save dictation history locally (when enabled in Step 4+)</span>
+                  <span>Save dictation history locally</span>
                 </label>
               </div>
             </div>
           </section>
+
+          {/* Recent History */}
+          <HistoryPanel
+            entries={history}
+            onDelete={handleDeleteHistory}
+            onClear={handleClearHistory}
+          />
 
           {/* Personal Dictionary */}
           <DictionaryPanel

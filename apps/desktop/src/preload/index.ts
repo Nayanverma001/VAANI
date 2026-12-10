@@ -6,6 +6,7 @@ import {
   type FlowDesktopApi,
   type HotkeyStatus,
   type RecordingCommand,
+  type UndoInsertionResult,
 } from "../shared/ipc.js";
 
 /**
@@ -28,6 +29,11 @@ const flowApi: FlowDesktopApi = {
     ipcRenderer.invoke(IPC_CHANNELS.DICT_ADD, entry),
   deleteDictionaryEntry: (id: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.DICT_DELETE, id),
+  listHistory: (limit?: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HISTORY_LIST, limit),
+  deleteHistoryEntry: (id: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HISTORY_DELETE, id),
+  clearHistory: () => ipcRenderer.invoke(IPC_CHANNELS.HISTORY_CLEAR),
   getHotkeyStatus: () => ipcRenderer.invoke(IPC_CHANNELS.HOTKEY_GET_STATUS),
   toggleManualRecording: () => ipcRenderer.invoke(IPC_CHANNELS.RECORDING_TOGGLE_MANUAL),
   syncRecordingState: (isRecording: boolean) =>
@@ -36,6 +42,7 @@ const flowApi: FlowDesktopApi = {
   requestMicPermission: () => ipcRenderer.invoke(IPC_CHANNELS.MIC_REQUEST_PERMISSION),
   dictateAudio: (payload: DictateAudioPayload) =>
     ipcRenderer.invoke(IPC_CHANNELS.DICTATE_RUN, payload),
+  undoLastDictation: () => ipcRenderer.invoke(IPC_CHANNELS.DICTATE_UNDO),
   onSettingsChanged: (listener) => {
     const wrapped = (_event: Electron.IpcRendererEvent, settings: AppSettings) => {
       listener(settings);
@@ -61,6 +68,24 @@ const flowApi: FlowDesktopApi = {
     ipcRenderer.on(IPC_CHANNELS.RECORDING_COMMAND, wrapped);
     return () => {
       ipcRenderer.removeListener(IPC_CHANNELS.RECORDING_COMMAND, wrapped);
+    };
+  },
+  onHistoryChanged: (listener) => {
+    const wrapped = () => {
+      listener();
+    };
+    ipcRenderer.on(IPC_CHANNELS.HISTORY_CHANGED, wrapped);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.HISTORY_CHANGED, wrapped);
+    };
+  },
+  onUndoNotice: (listener) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, result: UndoInsertionResult) => {
+      listener(result);
+    };
+    ipcRenderer.on(IPC_CHANNELS.DICTATE_UNDO_NOTICE, wrapped);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.DICTATE_UNDO_NOTICE, wrapped);
     };
   },
 };

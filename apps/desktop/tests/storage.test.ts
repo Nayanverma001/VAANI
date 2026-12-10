@@ -126,6 +126,55 @@ describe("FlowDatabase settings & EncryptedSecretStore", () => {
     }
   });
 
+  it("logs, lists, deletes, and clears dictation history in SQLite", () => {
+    const db = new FlowDatabase(":memory:");
+    try {
+      expect(db.listHistory()).toEqual([]);
+
+      const entry = db.addHistoryEntry({
+        rawTranscript: "kal milte hain",
+        finalText: "Let's meet tomorrow.",
+        outputLanguage: "en",
+        outputScript: "native",
+        writingStyle: "casual",
+        correctionLevel: "light",
+        detectedLanguage: "hi-IN",
+        speechProvider: "Sarvam AI (saaras:v4)",
+        transformProvider: "Google Gemini (gemini-3.5-flash-lite)",
+        targetApp: "External App",
+        insertionMethod: "clipboard-paste",
+        sttMs: 520,
+        transformMs: 410,
+        totalMs: 930,
+      });
+
+      expect(entry.id).toBeTruthy();
+      expect(db.listHistory()).toHaveLength(1);
+      expect(db.listHistory()[0]?.insertionMethod).toBe("clipboard-paste");
+
+      db.deleteHistoryEntry(entry.id);
+      expect(db.listHistory()).toHaveLength(0);
+
+      db.addHistoryEntry({
+        rawTranscript: "hello",
+        finalText: "Hello.",
+        outputLanguage: "en",
+        outputScript: "native",
+        writingStyle: "casual",
+        correctionLevel: "light",
+        speechProvider: "Groq",
+        insertionMethod: "manual-only",
+        sttMs: 300,
+        transformMs: 200,
+        totalMs: 500,
+      });
+      db.clearHistory();
+      expect(db.listHistory()).toHaveLength(0);
+    } finally {
+      db.close();
+    }
+  });
+
   it("throws when OS keychain encryption is unavailable", () => {
     const db = new FlowDatabase(":memory:");
     try {

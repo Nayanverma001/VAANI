@@ -2,9 +2,11 @@ import type {
   ApiKeyProvider,
   ApiKeyStatus,
   AppSettings,
+  DictationHistoryEntry,
   DictationPipelineOutput,
   DictionaryEntry,
   HotkeyMode,
+  InsertionMethod,
   NewDictionaryEntry,
   ProviderFailureCode,
   SpeechMode,
@@ -26,6 +28,10 @@ export const IPC_CHANNELS = {
   DICT_LIST: "flow:dict:list",
   DICT_ADD: "flow:dict:add",
   DICT_DELETE: "flow:dict:delete",
+  HISTORY_LIST: "flow:history:list",
+  HISTORY_DELETE: "flow:history:delete",
+  HISTORY_CLEAR: "flow:history:clear",
+  HISTORY_CHANGED: "flow:history:changed",
   HOTKEY_GET_STATUS: "flow:hotkey:get-status",
   HOTKEY_STATUS_CHANGED: "flow:hotkey:status-changed",
   RECORDING_COMMAND: "flow:recording:command",
@@ -34,6 +40,8 @@ export const IPC_CHANNELS = {
   MIC_GET_PERMISSION: "flow:mic:get-permission",
   MIC_REQUEST_PERMISSION: "flow:mic:request-permission",
   DICTATE_RUN: "flow:dictate:run",
+  DICTATE_UNDO: "flow:dictate:undo",
+  DICTATE_UNDO_NOTICE: "flow:dictate:undo-notice",
 } as const;
 
 export interface DesktopAppInfo {
@@ -65,12 +73,29 @@ export interface DictateAudioPayload {
   wavBytes: Uint8Array;
   durationMs: number;
   speechModeOverride?: SpeechMode;
+  autoInsert?: boolean;
+  targetAppLabel?: string;
+}
+
+export interface InsertionOutcome {
+  attempted: boolean;
+  ok: boolean;
+  method: InsertionMethod;
+  error?: string;
+}
+
+export interface UndoInsertionResult {
+  ok: boolean;
+  reason?: string;
+  undoneText?: string;
 }
 
 export type DictateIpcResult =
   | {
       ok: true;
       output: DictationPipelineOutput;
+      insertion: InsertionOutcome;
+      historyEntry?: DictationHistoryEntry;
     }
   | {
       ok: false;
@@ -109,13 +134,19 @@ export interface FlowDesktopApi {
   listDictionary(): Promise<DictionaryEntry[]>;
   addDictionaryEntry(entry: NewDictionaryEntry): Promise<DictionaryEntry>;
   deleteDictionaryEntry(id: string): Promise<void>;
+  listHistory(limit?: number): Promise<DictationHistoryEntry[]>;
+  deleteHistoryEntry(id: string): Promise<void>;
+  clearHistory(): Promise<void>;
   getHotkeyStatus(): Promise<HotkeyStatus>;
   toggleManualRecording(): Promise<void>;
   syncRecordingState(isRecording: boolean): Promise<void>;
   getMicPermission(): Promise<MicPermissionStatus>;
   requestMicPermission(): Promise<boolean>;
   dictateAudio(payload: DictateAudioPayload): Promise<DictateIpcResult>;
+  undoLastDictation(): Promise<UndoInsertionResult>;
   onSettingsChanged(listener: (settings: AppSettings) => void): () => void;
   onHotkeyStatusChanged(listener: (status: HotkeyStatus) => void): () => void;
   onRecordingCommand(listener: (command: RecordingCommand) => void): () => void;
+  onHistoryChanged(listener: () => void): () => void;
+  onUndoNotice(listener: (result: UndoInsertionResult) => void): () => void;
 }

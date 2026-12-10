@@ -9,6 +9,12 @@ export type {
 } from "./types/dictation.js";
 
 export type {
+  DictationHistoryEntry,
+  InsertionMethod,
+  NewDictationHistoryEntry,
+} from "./types/history.js";
+
+export type {
   ApiKeyProvider,
   AppSettings,
   HotkeyMode,

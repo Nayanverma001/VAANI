@@ -5,20 +5,27 @@ import {
   ProviderError,
   SarvamSpeechProvider,
   runDictationPipeline,
+  type DictationHistoryEntry,
   type SpeechProvider,
   type TextTransformProvider,
 } from "@flow/core";
-import type { DictateAudioPayload, DictateIpcResult } from "../shared/ipc.js";
+import type {
+  DictateAudioPayload,
+  DictateIpcResult,
+  InsertionOutcome,
+} from "../shared/ipc.js";
 import type { FlowDatabase } from "./db.js";
+import type { TextInserterService } from "./inserter-service.js";
 import type { EncryptedSecretStore } from "./secret-store.js";
 
 /**
- * Runs the complete STT -> Cleanup/Translation -> Dictionary pipeline in the Main process
- * so decrypted API keys never cross into the Renderer UI.
+ * Runs the complete STT -> Cleanup/Translation -> Dictionary -> Auto-Paste -> History pipeline
+ * inside the Main process so decrypted API keys never touch the Renderer UI.
  */
 export async function runDesktopDictation(
   db: FlowDatabase,
   secrets: EncryptedSecretStore,
+  inserter: TextInserterService,
   payload: DictateAudioPayload
 ): Promise<DictateIpcResult> {
   const settings = db.getSettings();
@@ -59,9 +66,49 @@ export async function runDesktopDictation(
       speechModeOverride: payload.speechModeOverride,
     });
 
+    let insertion: InsertionOutcome = {
+      attempted: false,
+      ok: true,
+      method: "manual-only",
+    };
+
+    if (output.finalText && settings.autoPaste && payload.autoInsert) {
+      const insertRes = await inserter.insertText(output.finalText);
+      insertion = {
+        attempted: true,
+        ok: insertRes.ok,
+        method: insertRes.method,
+        error: insertRes.error,
+      };
+    }
+
+    let historyEntry: DictationHistoryEntry | undefined;
+    if (settings.saveHistory && output.finalText) {
+      historyEntry = db.addHistoryEntry({
+        rawTranscript: output.rawTranscript,
+        finalText: output.finalText,
+        outputLanguage: settings.outputLanguage,
+        outputScript: settings.outputScript,
+        writingStyle: settings.writingStyle,
+        correctionLevel: settings.correctionLevel,
+        detectedLanguage: output.detectedLanguage,
+        speechProvider: `${output.speechProviderName} (${output.speechModel})`,
+        transformProvider: output.transformProviderName
+          ? `${output.transformProviderName} (${output.transformModel ?? ""})`.trim()
+          : undefined,
+        targetApp: payload.targetAppLabel ?? (payload.autoInsert ? "Active Window" : "Flow"),
+        insertionMethod: insertion.method,
+        sttMs: output.latency.sttMs,
+        transformMs: output.latency.transformMs,
+        totalMs: output.latency.totalMs,
+      });
+    }
+
     return {
       ok: true,
       output,
+      insertion,
+      historyEntry,
     };
   } catch (error) {
     if (error instanceof ProviderError) {

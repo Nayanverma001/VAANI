@@ -19,6 +19,7 @@ export interface TrayController {
 interface TrayCallbacks {
   getSettings(): AppSettings;
   onUpdateSettings(patch: Partial<AppSettings>): void;
+  onUndoLast(): void;
   onOpenWindow(): void;
   onQuit(): void;
 }
@@ -192,6 +193,10 @@ export function createTrayController(callbacks: TrayCallbacks): TrayController {
       {
         label: "Writing Style",
         submenu: styleSubmenu,
+      },
+      {
+        label: "Undo Last Dictation",
+        click: () => callbacks.onUndoLast(),
       },
       { type: "separator" },
       {

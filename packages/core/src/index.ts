@@ -33,3 +33,21 @@ export {
   SUPPORTED_LANGUAGES,
   findLanguageByCode,
 } from "./languages/supported.js";
+
+export type {
+  AudioEvaluation,
+  AudioEvaluationOptions,
+  AudioLevels,
+  AudioRejectionReason,
+} from "./audio/wav.js";
+
+export {
+  TARGET_AUDIO_SAMPLE_RATE,
+  calculateAudioLevels,
+  downsampleFloat32,
+  encodeWavMono16Bit,
+  evaluateRecordedAudio,
+} from "./audio/wav.js";
+
+export type { HotkeyTransition } from "./hotkey/state-machine.js";
+export { HotkeyStateMachine } from "./hotkey/state-machine.js";

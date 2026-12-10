@@ -50,6 +50,8 @@ export interface AppSettings {
   hotkey: string;
   /** Whether the hotkey uses hold-to-talk or tap-to-toggle. */
   hotkeyMode: HotkeyMode;
+  /** Preferred audio input device ID ("default" uses OS default mic). */
+  micDeviceId: string;
   /** App theme preference. */
   theme: ThemeMode;
   /** Whether completed dictations are saved to local history. */
@@ -69,6 +71,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   correctionLevel: "light",
   hotkey: "RightAlt",
   hotkeyMode: "hold",
+  micDeviceId: "default",
   theme: "dark",
   saveHistory: true,
   launchAtLogin: false,
@@ -118,6 +121,10 @@ export function normalizeSettings(input: Partial<AppSettings>): AppSettings {
     ? merged.hotkey.trim()
     : DEFAULT_APP_SETTINGS.hotkey;
 
+  const micDeviceId = typeof merged.micDeviceId === "string" && merged.micDeviceId.trim().length > 0
+    ? merged.micDeviceId.trim()
+    : DEFAULT_APP_SETTINGS.micDeviceId;
+
   return {
     outputLanguage,
     outputScript,
@@ -131,6 +138,7 @@ export function normalizeSettings(input: Partial<AppSettings>): AppSettings {
     hotkeyMode: VALID_HOTKEY_MODES.has(merged.hotkeyMode)
       ? merged.hotkeyMode
       : DEFAULT_APP_SETTINGS.hotkeyMode,
+    micDeviceId,
     theme: VALID_THEMES.has(merged.theme) ? merged.theme : DEFAULT_APP_SETTINGS.theme,
     saveHistory: Boolean(merged.saveHistory),
     launchAtLogin: Boolean(merged.launchAtLogin),

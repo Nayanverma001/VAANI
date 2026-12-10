@@ -1,25 +1,33 @@
 import electron, { type BrowserWindow } from "electron";
-
-const { ipcMain } = electron;
 import {
   APP_NAME,
   APP_VERSION,
   type ApiKeyProvider,
   type AppSettings,
 } from "@flow/core";
-import { IPC_CHANNELS, type DesktopAppInfo } from "../shared/ipc.js";
+import {
+  IPC_CHANNELS,
+  type DesktopAppInfo,
+  type HotkeyStatus,
+  type MicPermissionStatus,
+  type RecordingCommand,
+} from "../shared/ipc.js";
 import type { FlowDatabase } from "./db.js";
+import type { HotkeyService } from "./hotkey-service.js";
 import type { EncryptedSecretStore } from "./secret-store.js";
+
+const { ipcMain, systemPreferences } = electron;
 
 interface IpcDependencies {
   db: FlowDatabase;
   secrets: EncryptedSecretStore;
+  hotkeyService: HotkeyService;
   getMainWindow: () => BrowserWindow;
   onSettingsUpdated: (settings: AppSettings) => void;
 }
 
 /**
- * Registers IPC handlers that safely connect the React UI to SQLite and OS Keychain.
+ * Registers IPC handlers that safely connect the React UI to SQLite, OS Keychain, and Global Hotkeys.
  */
 export function registerIpcHandlers(deps: IpcDependencies): void {
   ipcMain.handle(
@@ -68,10 +76,59 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
     deps.secrets.deleteKey(provider);
     return deps.secrets.getKeyStatus();
   });
+
+  ipcMain.handle(IPC_CHANNELS.HOTKEY_GET_STATUS, (): HotkeyStatus => {
+    return deps.hotkeyService.getStatus();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.RECORDING_TOGGLE_MANUAL, (): void => {
+    deps.hotkeyService.toggleManualRecording();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.RECORDING_SYNC_STATE,
+    (_event, isRecording: boolean): void => {
+      const settings = deps.db.getSettings();
+      deps.hotkeyService.syncExternalRecordingState(
+        Boolean(isRecording),
+        settings.hotkeyMode
+      );
+    }
+  );
+
+  ipcMain.handle(IPC_CHANNELS.MIC_GET_PERMISSION, (): MicPermissionStatus => {
+    if (process.platform === "darwin" || process.platform === "win32") {
+      const status = systemPreferences.getMediaAccessStatus("microphone");
+      if (status === "granted" || status === "denied" || status === "not-determined") {
+        return status;
+      }
+    }
+    return "unknown";
+  });
+
+  ipcMain.handle(IPC_CHANNELS.MIC_REQUEST_PERMISSION, async (): Promise<boolean> => {
+    if (process.platform === "darwin") {
+      return systemPreferences.askForMediaAccess("microphone");
+    }
+    // On Windows/Linux, Chromium prompts or grants when getUserMedia({ audio: true }) runs
+    return true;
+  });
 }
 
 export function broadcastSettings(win: BrowserWindow, settings: AppSettings): void {
   if (!win.isDestroyed()) {
     win.webContents.send(IPC_CHANNELS.SETTINGS_CHANGED, settings);
+  }
+}
+
+export function broadcastHotkeyStatus(win: BrowserWindow, status: HotkeyStatus): void {
+  if (!win.isDestroyed()) {
+    win.webContents.send(IPC_CHANNELS.HOTKEY_STATUS_CHANGED, status);
+  }
+}
+
+export function sendRecordingCommand(win: BrowserWindow, command: RecordingCommand): void {
+  if (!win.isDestroyed()) {
+    win.webContents.send(IPC_CHANNELS.RECORDING_COMMAND, command);
   }
 }

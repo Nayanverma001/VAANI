@@ -24,7 +24,8 @@ import {
   type OutputScript,
   type WritingStyle,
 } from "@flow/core";
-import type { DesktopAppInfo } from "../../shared/ipc.js";
+import type { DesktopAppInfo, HotkeyStatus } from "../../shared/ipc.js";
+import { RecorderPanel } from "./components/RecorderPanel.js";
 
 const PROVIDER_LABELS: Record<ApiKeyProvider, { name: string; hint: string }> = {
   sarvam: { name: "Sarvam AI", hint: "Route A — India-first speech & translation" },
@@ -58,6 +59,13 @@ export function App() {
     deepgram: false,
   });
   const [keyDrafts, setKeyDrafts] = useState<Partial<Record<ApiKeyProvider, string>>>({});
+  const [hotkeyStatus, setHotkeyStatus] = useState<HotkeyStatus>({
+    active: false,
+    hotkey: DEFAULT_APP_SETTINGS.hotkey,
+    mode: DEFAULT_APP_SETTINGS.hotkeyMode,
+    accessibilityRequired: false,
+    capsLockWarning: false,
+  });
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [loading, setLoading] = useState(true);
 
@@ -66,15 +74,17 @@ export function App() {
 
     async function loadInitialState() {
       try {
-        const [info, loadedSettings, loadedKeys] = await Promise.all([
+        const [info, loadedSettings, loadedKeys, loadedHotkeyStatus] = await Promise.all([
           window.flowApi.getAppInfo(),
           window.flowApi.getSettings(),
           window.flowApi.getKeyStatus(),
+          window.flowApi.getHotkeyStatus(),
         ]);
         if (!active) return;
         setAppInfo(info);
         setSettings(loadedSettings);
         setKeyStatus(loadedKeys);
+        setHotkeyStatus(loadedHotkeyStatus);
       } finally {
         if (active) setLoading(false);
       }
@@ -82,13 +92,17 @@ export function App() {
 
     void loadInitialState();
 
-    const unsubscribe = window.flowApi.onSettingsChanged((next) => {
+    const unsubscribeSettings = window.flowApi.onSettingsChanged((next) => {
       setSettings(next);
+    });
+    const unsubscribeHotkey = window.flowApi.onHotkeyStatusChanged((nextStatus) => {
+      setHotkeyStatus(nextStatus);
     });
 
     return () => {
       active = false;
-      unsubscribe();
+      unsubscribeSettings();
+      unsubscribeHotkey();
     };
   }, []);
 
@@ -186,7 +200,7 @@ export function App() {
                       color: "var(--accent)",
                     }}
                   >
-                    Step 2 • Ready
+                    Step 3 • Mic & Hotkey Ready
                   </span>
                 </div>
                 <p className="text-xs" style={{ color: "var(--text-muted)" }}>
@@ -252,6 +266,13 @@ export function App() {
               </button>
             </div>
           )}
+
+          {/* Global Hotkey & Live Microphone Recorder */}
+          <RecorderPanel
+            settings={settings}
+            hotkeyStatus={hotkeyStatus}
+            onUpdateSettings={patchSettings}
+          />
 
           {/* Output Language & Script */}
           <section
@@ -376,7 +397,7 @@ export function App() {
               </div>
             </div>
 
-            {/* Correction level & Hotkey preview */}
+            {/* Correction level & Privacy */}
             <div className="grid gap-4 pt-1 sm:grid-cols-2">
               <div className="space-y-2">
                 <span className="block text-xs font-medium" style={{ color: "var(--text-muted)" }}>
@@ -413,43 +434,8 @@ export function App() {
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <span className="block text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-                  Hotkey preference (live listener arrives in Step 3)
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={settings.hotkey}
-                    onChange={(e) => void patchSettings({ hotkey: e.target.value })}
-                    className="rounded-xl border px-3 py-2 text-xs font-medium outline-none"
-                    style={{
-                      backgroundColor: "var(--bg-subtle)",
-                      borderColor: "var(--border-subtle)",
-                      color: "var(--text-primary)",
-                    }}
-                  >
-                    <option value="RightAlt">Right Alt</option>
-                    <option value="F9">F9</option>
-                    <option value="F8">F8</option>
-                    <option value="CapsLock">Caps Lock (later)</option>
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void patchSettings({
-                        hotkeyMode: settings.hotkeyMode === "hold" ? "toggle" : "hold",
-                      })
-                    }
-                    className="rounded-xl border px-3 py-2 text-xs font-medium"
-                    style={{
-                      backgroundColor: "var(--bg-subtle)",
-                      borderColor: "var(--border-subtle)",
-                    }}
-                  >
-                    Mode: {settings.hotkeyMode === "hold" ? "Hold to talk" : "Tap to toggle"}
-                  </button>
-                </div>
-                <label className="flex items-center gap-2 pt-1 text-xs">
+              <div className="flex flex-col justify-end space-y-2">
+                <label className="flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs" style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}>
                   <input
                     type="checkbox"
                     checked={settings.saveHistory}
@@ -457,7 +443,7 @@ export function App() {
                       void patchSettings({ saveHistory: e.target.checked })
                     }
                   />
-                  <span>Save dictation history locally</span>
+                  <span>Save dictation history locally (when enabled in Step 4+)</span>
                 </label>
               </div>
             </div>

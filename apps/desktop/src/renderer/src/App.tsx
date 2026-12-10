@@ -20,10 +20,13 @@ import {
   type ApiKeyProvider,
   type AppSettings,
   type CorrectionLevel,
+  type DictionaryEntry,
+  type NewDictionaryEntry,
   type OutputScript,
   type WritingStyle,
 } from "@flow/core";
 import type { ApiKeySourceMap, DesktopAppInfo, HotkeyStatus } from "../../shared/ipc.js";
+import { DictionaryPanel } from "./components/DictionaryPanel.js";
 import { RecorderPanel } from "./components/RecorderPanel.js";
 
 const PROVIDER_LABELS: Record<ApiKeyProvider, { name: string; hint: string }> = {
@@ -58,6 +61,7 @@ export function App() {
     deepgram: "missing",
   });
   const [keyDrafts, setKeyDrafts] = useState<Partial<Record<ApiKeyProvider, string>>>({});
+  const [dictionary, setDictionary] = useState<DictionaryEntry[]>([]);
   const [hotkeyStatus, setHotkeyStatus] = useState<HotkeyStatus>({
     active: false,
     hotkey: DEFAULT_APP_SETTINGS.hotkey,
@@ -73,17 +77,20 @@ export function App() {
 
     async function loadInitialState() {
       try {
-        const [info, loadedSettings, loadedSources, loadedHotkeyStatus] = await Promise.all([
-          window.flowApi.getAppInfo(),
-          window.flowApi.getSettings(),
-          window.flowApi.getKeySources(),
-          window.flowApi.getHotkeyStatus(),
-        ]);
+        const [info, loadedSettings, loadedSources, loadedHotkeyStatus, loadedDict] =
+          await Promise.all([
+            window.flowApi.getAppInfo(),
+            window.flowApi.getSettings(),
+            window.flowApi.getKeySources(),
+            window.flowApi.getHotkeyStatus(),
+            window.flowApi.listDictionary(),
+          ]);
         if (!active) return;
         setAppInfo(info);
         setSettings(loadedSettings);
         setKeySources(loadedSources);
         setHotkeyStatus(loadedHotkeyStatus);
+        setDictionary(loadedDict);
       } finally {
         if (active) setLoading(false);
       }
@@ -149,6 +156,18 @@ export function App() {
     setStatusMessage(`${PROVIDER_LABELS[provider].name} key removed from OS keychain.`);
   }
 
+  async function handleAddDictionary(entry: NewDictionaryEntry) {
+    await window.flowApi.addDictionaryEntry(entry);
+    const updated = await window.flowApi.listDictionary();
+    setDictionary(updated);
+    setStatusMessage(`Added "${entry.term}" to your personal dictionary.`);
+  }
+
+  async function handleDeleteDictionary(id: string) {
+    await window.flowApi.deleteDictionaryEntry(id);
+    setDictionary((prev) => prev.filter((item) => item.id !== id));
+  }
+
   async function handleReset() {
     const reset = await window.flowApi.resetSettings();
     setSettings(reset);
@@ -199,7 +218,7 @@ export function App() {
                       color: "var(--accent)",
                     }}
                   >
-                    Step 4 • Speech-to-Text Ready
+                    Step 5 • Translation, Style & Dictionary Ready
                   </span>
                 </div>
                 <p className="text-xs" style={{ color: "var(--text-muted)" }}>
@@ -447,6 +466,13 @@ export function App() {
               </div>
             </div>
           </section>
+
+          {/* Personal Dictionary */}
+          <DictionaryPanel
+            entries={dictionary}
+            onAdd={handleAddDictionary}
+            onDelete={handleDeleteDictionary}
+          />
 
           {/* OS Keychain API Keys */}
           <section

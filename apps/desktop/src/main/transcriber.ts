@@ -1,32 +1,46 @@
 import {
+  GeminiTextProvider,
   GroqSpeechProvider,
+  GroqTextProvider,
   ProviderError,
   SarvamSpeechProvider,
-  transcribeWithFallback,
-  type AppSettings,
+  runDictationPipeline,
   type SpeechProvider,
+  type TextTransformProvider,
 } from "@flow/core";
-import type { TranscribeAudioPayload, TranscribeIpcResult } from "../shared/ipc.js";
+import type { DictateAudioPayload, DictateIpcResult } from "../shared/ipc.js";
+import type { FlowDatabase } from "./db.js";
 import type { EncryptedSecretStore } from "./secret-store.js";
 
 /**
- * Runs speech-to-text inside the Main process so decrypted API keys never touch the Renderer UI.
+ * Runs the complete STT -> Cleanup/Translation -> Dictionary pipeline in the Main process
+ * so decrypted API keys never cross into the Renderer UI.
  */
-export async function transcribeAudioClip(
+export async function runDesktopDictation(
+  db: FlowDatabase,
   secrets: EncryptedSecretStore,
-  settings: Pick<AppSettings, "providerPreference">,
-  payload: TranscribeAudioPayload
-): Promise<TranscribeIpcResult> {
-  const providers: SpeechProvider[] = [];
+  payload: DictateAudioPayload
+): Promise<DictateIpcResult> {
+  const settings = db.getSettings();
+  const dictionary = db.listDictionary();
 
+  const speechProviders: SpeechProvider[] = [];
   const sarvamKey = secrets.getDecryptedKey("sarvam");
   if (sarvamKey) {
-    providers.push(new SarvamSpeechProvider({ apiKey: sarvamKey }));
+    speechProviders.push(new SarvamSpeechProvider({ apiKey: sarvamKey }));
   }
-
   const groqKey = secrets.getDecryptedKey("groq");
   if (groqKey) {
-    providers.push(new GroqSpeechProvider({ apiKey: groqKey }));
+    speechProviders.push(new GroqSpeechProvider({ apiKey: groqKey }));
+  }
+
+  const textProviders: TextTransformProvider[] = [];
+  const geminiKey = secrets.getDecryptedKey("gemini");
+  if (geminiKey) {
+    textProviders.push(new GeminiTextProvider({ apiKey: geminiKey }));
+  }
+  if (groqKey) {
+    textProviders.push(new GroqTextProvider({ apiKey: groqKey }));
   }
 
   const wavBytes =
@@ -35,22 +49,19 @@ export async function transcribeAudioClip(
       : new Uint8Array(payload.wavBytes);
 
   try {
-    const output = await transcribeWithFallback(
-      providers,
-      {
-        audioWav: wavBytes,
-        durationMs: payload.durationMs,
-        mode: payload.mode,
-      },
-      settings.providerPreference
-    );
+    const output = await runDictationPipeline({
+      audioWav: wavBytes,
+      durationMs: payload.durationMs,
+      settings,
+      dictionary,
+      speechProviders,
+      textProviders,
+      speechModeOverride: payload.speechModeOverride,
+    });
 
     return {
       ok: true,
-      result: output.result,
-      usedFallback: output.usedFallback,
-      fallbackNotice: output.fallbackNotice,
-      attempts: output.attempts,
+      output,
     };
   } catch (error) {
     if (error instanceof ProviderError) {
@@ -64,7 +75,8 @@ export async function transcribeAudioClip(
 
     return {
       ok: false,
-      errorMessage: "Something went wrong while transcribing. Keep your recording and try again.",
+      errorMessage:
+        "Something went wrong while processing your speech. Keep your clip and click Retry.",
       retryable: true,
     };
   }

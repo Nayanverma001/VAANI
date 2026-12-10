@@ -32,6 +32,7 @@ export {
   SAME_AS_SPOKEN_CODE,
   SUPPORTED_LANGUAGES,
   findLanguageByCode,
+  isSarvamSupportedLanguage,
 } from "./languages/supported.js";
 
 export type {
@@ -51,6 +52,24 @@ export {
 
 export type { HotkeyTransition } from "./hotkey/state-machine.js";
 export { HotkeyStateMachine } from "./hotkey/state-machine.js";
+
+export type {
+  DictionaryEntry,
+  NewDictionaryEntry,
+} from "./dictionary/dictionary.js";
+export {
+  applyDictionaryReplacements,
+  buildKeytermsList,
+} from "./dictionary/dictionary.js";
+
+export type {
+  BuiltTransformPrompt,
+  PromptBuildInput,
+} from "./prompts/transform-prompt.js";
+export {
+  buildTransformPrompt,
+  chooseSmartSpeechPlan,
+} from "./prompts/transform-prompt.js";
 
 export type {
   ProviderFailureCode,
@@ -74,11 +93,41 @@ export {
   GroqSpeechProvider,
 } from "./providers/groq-stt.js";
 
-export type {
-  FallbackTranscribeOutput,
-  ProviderAttempt,
-} from "./providers/fallback-stt.js";
+export type { ProviderAttempt } from "./providers/fallback-runner.js";
+
+export type { FallbackTranscribeOutput } from "./providers/fallback-stt.js";
 export {
   orderSpeechProviders,
   transcribeWithFallback,
 } from "./providers/fallback-stt.js";
+
+export type {
+  TextTransformProvider,
+  TextTransformRequest,
+  TextTransformResult,
+} from "./providers/text-types.js";
+
+export {
+  GEMINI_INTERACTIONS_ENDPOINT,
+  GEMINI_TEXT_MODEL,
+  GeminiTextProvider,
+} from "./providers/gemini-text.js";
+
+export {
+  GROQ_CHAT_ENDPOINT,
+  GROQ_TEXT_MODEL,
+  GroqTextProvider,
+} from "./providers/groq-text.js";
+
+export type { FallbackTransformOutput } from "./providers/fallback-text.js";
+export {
+  orderTextProviders,
+  transformWithFallback,
+} from "./providers/fallback-text.js";
+
+export type {
+  DictationLatencyBreakdown,
+  DictationPipelineInput,
+  DictationPipelineOutput,
+} from "./pipeline/dictate-pipeline.js";
+export { runDictationPipeline } from "./pipeline/dictate-pipeline.js";

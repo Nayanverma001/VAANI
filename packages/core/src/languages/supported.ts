@@ -6,7 +6,7 @@ import type { LanguageOption } from "../types/dictation.js";
 export const SAME_AS_SPOKEN_CODE = "auto" as const;
 
 /**
- * Core output languages supported from Day 1 (more world languages can be added cleanly).
+ * Core Indian and world languages supported in the searchable picker.
  */
 export const SUPPORTED_LANGUAGES: readonly LanguageOption[] = [
   {
@@ -86,6 +86,60 @@ export const SUPPORTED_LANGUAGES: readonly LanguageOption[] = [
     supportsRomanScript: true,
     sarvamCode: "od-IN",
   },
+  {
+    code: "es",
+    name: "Spanish",
+    nativeName: "Español",
+    supportsRomanScript: false,
+  },
+  {
+    code: "fr",
+    name: "French",
+    nativeName: "Français",
+    supportsRomanScript: false,
+  },
+  {
+    code: "de",
+    name: "German",
+    nativeName: "Deutsch",
+    supportsRomanScript: false,
+  },
+  {
+    code: "pt",
+    name: "Portuguese",
+    nativeName: "Português",
+    supportsRomanScript: false,
+  },
+  {
+    code: "it",
+    name: "Italian",
+    nativeName: "Italiano",
+    supportsRomanScript: false,
+  },
+  {
+    code: "ar",
+    name: "Arabic",
+    nativeName: "العربية",
+    supportsRomanScript: false,
+  },
+  {
+    code: "ja",
+    name: "Japanese",
+    nativeName: "日本語",
+    supportsRomanScript: false,
+  },
+  {
+    code: "ko",
+    name: "Korean",
+    nativeName: "한국어",
+    supportsRomanScript: false,
+  },
+  {
+    code: "zh",
+    name: "Chinese",
+    nativeName: "中文",
+    supportsRomanScript: false,
+  },
 ];
 
 /**
@@ -95,4 +149,14 @@ export const SUPPORTED_LANGUAGES: readonly LanguageOption[] = [
 export function findLanguageByCode(code: string): LanguageOption | undefined {
   const normalized = code.trim().toLowerCase();
   return SUPPORTED_LANGUAGES.find((lang) => lang.code === normalized);
+}
+
+/**
+ * Checks whether a language code is supported natively by Sarvam's Indian+English models.
+ */
+export function isSarvamSupportedLanguage(code: string): boolean {
+  if (code.trim().toLowerCase() === SAME_AS_SPOKEN_CODE) {
+    return true;
+  }
+  return Boolean(findLanguageByCode(code)?.sarvamCode);
 }

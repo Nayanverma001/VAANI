@@ -15,9 +15,9 @@ import {
 } from "lucide-react";
 import type {
   AppSettings,
+  DictationPipelineOutput,
   ProviderPreference,
   SpeechMode,
-  SpeechTranscribeResult,
 } from "@flow/core";
 import {
   SUPPORTED_HOTKEY_OPTIONS,
@@ -37,34 +37,31 @@ interface CapturedClip {
   sampleRate: number;
 }
 
-interface TranscriptDisplay {
-  result: SpeechTranscribeResult;
-  usedFallback: boolean;
-  fallbackNotice?: string;
-}
-
 interface RecorderPanelProps {
   settings: AppSettings;
   hotkeyStatus: HotkeyStatus;
   onUpdateSettings: (patch: Partial<AppSettings>, feedback?: string) => Promise<void>;
 }
 
+type SpeechModeChoice = "auto" | SpeechMode;
+
 const WAVEFORM_BARS = [
   0.35, 0.55, 0.78, 0.92, 0.65, 0.85, 1.0, 0.72, 0.9, 0.6,
   0.88, 0.96, 0.7, 0.84, 0.58, 0.91, 0.76, 0.62, 0.48, 0.35,
 ];
 
-const SPEECH_MODES: Array<{ value: SpeechMode; label: string }> = [
-  { value: "transcribe", label: "Transcribe (original script)" },
-  { value: "translate", label: "Translate -> English (Sarvam)" },
-  { value: "translit", label: "Roman / Hinglish (Sarvam)" },
-  { value: "codemix", label: "Code-mix (Sarvam)" },
+const SPEECH_MODES: Array<{ value: SpeechModeChoice; label: string }> = [
+  { value: "auto", label: "Auto (match output settings)" },
+  { value: "transcribe", label: "Force: Transcribe spoken" },
+  { value: "translate", label: "Force: Sarvam Translate -> EN" },
+  { value: "translit", label: "Force: Sarvam Roman" },
+  { value: "codemix", label: "Force: Sarvam Code-mix" },
 ];
 
 const PROVIDER_ROUTES: Array<{ value: ProviderPreference; label: string }> = [
-  { value: "auto", label: "Auto (India-first: Sarvam -> Groq)" },
-  { value: "sarvam", label: "Sarvam AI first" },
-  { value: "global", label: "Global first (Groq -> Sarvam)" },
+  { value: "auto", label: "Auto (Sarvam + Gemini)" },
+  { value: "sarvam", label: "India-first (Sarvam -> Groq)" },
+  { value: "global", label: "Global speed (Groq STT + LLM)" },
 ];
 
 export function RecorderPanel({
@@ -74,20 +71,20 @@ export function RecorderPanel({
 }: RecorderPanelProps) {
   const recorderRef = useRef<MicrophoneRecorder | null>(null);
   const micDeviceIdRef = useRef(settings.micDeviceId);
-  const speechModeRef = useRef<SpeechMode>("transcribe");
+  const speechModeRef = useRef<SpeechModeChoice>("auto");
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const startTimeRef = useRef<number>(0);
 
   const [devices, setDevices] = useState<AudioInputDevice[]>([]);
-  const [speechMode, setSpeechMode] = useState<SpeechMode>("transcribe");
+  const [speechModeChoice, setSpeechModeChoice] = useState<SpeechModeChoice>("auto");
   const [isRecording, setIsRecording] = useState(false);
-  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [statusNote, setStatusNote] = useState<string>("");
   const [errorNote, setErrorNote] = useState<string>("");
   const [capturedClip, setCapturedClip] = useState<CapturedClip | null>(null);
-  const [transcript, setTranscript] = useState<TranscriptDisplay | null>(null);
+  const [pipelineOutput, setPipelineOutput] = useState<DictationPipelineOutput | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -96,8 +93,8 @@ export function RecorderPanel({
   }, [settings.micDeviceId]);
 
   useEffect(() => {
-    speechModeRef.current = speechMode;
-  }, [speechMode]);
+    speechModeRef.current = speechModeChoice;
+  }, [speechModeChoice]);
 
   async function refreshDevices() {
     const list = await listAudioInputDevices();
@@ -131,16 +128,16 @@ export function RecorderPanel({
     };
   }, []);
 
-  async function runTranscription(clip: CapturedClip, mode: SpeechMode) {
-    setIsTranscribing(true);
+  async function runPipeline(clip: CapturedClip, modeChoice: SpeechModeChoice) {
+    setIsProcessing(true);
     setErrorNote("");
     setCopied(false);
 
     try {
-      const response = await window.flowApi.transcribeAudio({
+      const response = await window.flowApi.dictateAudio({
         wavBytes: clip.wavBytes,
         durationMs: clip.durationMs,
-        mode,
+        speechModeOverride: modeChoice === "auto" ? undefined : modeChoice,
       });
 
       if (!response.ok) {
@@ -148,24 +145,25 @@ export function RecorderPanel({
         return;
       }
 
-      setTranscript({
-        result: response.result,
-        usedFallback: response.usedFallback,
-        fallbackNotice: response.fallbackNotice,
-      });
+      setPipelineOutput(response.output);
+      const { latency } = response.output;
       setStatusNote(
-        response.result.text
-          ? `Transcribed in ${response.result.latencyMs} ms using ${response.result.providerName}.`
+        response.output.finalText
+          ? `Ready in ${latency.totalMs} ms (STT ${latency.sttMs} ms${
+              response.output.skippedTransform
+                ? ", 1-step direct"
+                : `, Transform ${latency.transformMs} ms`
+            }).`
           : "No speech words detected in this clip."
       );
     } catch (error) {
       setErrorNote(
         error instanceof Error
           ? error.message
-          : "Transcription failed. Your recording is preserved — click Retry."
+          : "Processing failed. Your recording is preserved — click Retry."
       );
     } finally {
-      setIsTranscribing(false);
+      setIsProcessing(false);
     }
   }
 
@@ -227,8 +225,8 @@ export function RecorderPanel({
       };
 
       setCapturedClip(nextClip);
-      setStatusNote("Transcribing speech...");
-      await runTranscription(nextClip, speechModeRef.current);
+      setStatusNote("Transcribing & formatting...");
+      await runPipeline(nextClip, speechModeRef.current);
     }
 
     const unsubscribe = window.flowApi.onRecordingCommand((command) => {
@@ -270,14 +268,14 @@ export function RecorderPanel({
     audioElRef.current?.pause();
     setIsPlaying(false);
     setCapturedClip(null);
-    setTranscript(null);
+    setPipelineOutput(null);
     setStatusNote("");
     setErrorNote("");
   }
 
-  async function handleCopyTranscript() {
-    if (!transcript?.result.text) return;
-    await navigator.clipboard.writeText(transcript.result.text);
+  async function handleCopyFinal() {
+    if (!pipelineOutput?.finalText) return;
+    await navigator.clipboard.writeText(pipelineOutput.finalText);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1500);
   }
@@ -300,7 +298,7 @@ export function RecorderPanel({
             className="h-4 w-4"
             style={{ color: isRecording ? "#ef4444" : "var(--accent)" }}
           />
-          <h2 className="text-sm font-semibold">Live Speech-to-Text & Hotkey</h2>
+          <h2 className="text-sm font-semibold">Live Dictation Pipeline</h2>
         </div>
 
         <div className="flex items-center gap-2">
@@ -326,7 +324,7 @@ export function RecorderPanel({
 
           <button
             type="button"
-            disabled={isTranscribing}
+            disabled={isProcessing}
             onClick={() => void window.flowApi.toggleManualRecording()}
             className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-white transition hover:opacity-90 disabled:opacity-50"
             style={{
@@ -338,9 +336,9 @@ export function RecorderPanel({
                 <Square className="h-3 w-3 fill-current" /> Stop (
                 {(elapsedMs / 1000).toFixed(1)}s)
               </>
-            ) : isTranscribing ? (
+            ) : isProcessing ? (
               <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Transcribing...
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Processing...
               </>
             ) : (
               <>
@@ -360,7 +358,7 @@ export function RecorderPanel({
         }}
       >
         <div className="flex items-center gap-2 text-xs">
-          {isTranscribing ? (
+          {isProcessing ? (
             <Loader2 className="h-4 w-4 shrink-0 animate-spin" style={{ color: "var(--accent)" }} />
           ) : (
             <Volume2 className="h-4 w-4 shrink-0" style={{ color: "var(--accent)" }} />
@@ -368,8 +366,8 @@ export function RecorderPanel({
           <span className="font-medium">
             {isRecording
               ? "Listening... release key when done"
-              : isTranscribing
-                ? "Transcribing speech..."
+              : isProcessing
+                ? "Transcribing, translating & formatting..."
                 : `Ready (${hotkeyStatus.mode === "hold" ? "hold" : "tap"} ${hotkeyLabel})`}
           </span>
         </div>
@@ -397,8 +395,8 @@ export function RecorderPanel({
         </div>
       </div>
 
-      {/* Transcript Result Card */}
-      {transcript && (
+      {/* Output Comparison Card: Original Transcript vs Final Formatted Text */}
+      {pipelineOutput && (
         <div
           className="space-y-3 rounded-xl border p-4"
           style={{
@@ -407,7 +405,7 @@ export function RecorderPanel({
           }}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               <span
                 className="rounded-full px-2.5 py-0.5 font-medium"
                 style={{
@@ -415,27 +413,37 @@ export function RecorderPanel({
                   color: "var(--accent)",
                 }}
               >
-                {transcript.result.providerName} • {transcript.result.model}
+                STT: {pipelineOutput.speechProviderName} ({pipelineOutput.latency.sttMs} ms)
               </span>
-              {transcript.result.detectedLanguage && (
+              <span
+                className="rounded-full px-2.5 py-0.5 font-medium"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                }}
+              >
+                {pipelineOutput.skippedTransform
+                  ? "Transform: 1-step direct (0 ms)"
+                  : `Transform: ${pipelineOutput.transformProviderName} (${pipelineOutput.latency.transformMs} ms)`}
+              </span>
+              {pipelineOutput.detectedLanguage && (
                 <span
                   className="rounded-full border px-2 py-0.5"
                   style={{ borderColor: "var(--border-subtle)" }}
                 >
-                  Detected: {transcript.result.detectedLanguage}
+                  Spoken: {pipelineOutput.detectedLanguage}
                 </span>
               )}
               <span
-                className="rounded-full border px-2 py-0.5"
+                className="rounded-full border px-2 py-0.5 font-semibold"
                 style={{ borderColor: "var(--border-subtle)" }}
               >
-                {transcript.result.latencyMs} ms
+                Total: {pipelineOutput.latency.totalMs} ms
               </span>
             </div>
 
             <button
               type="button"
-              onClick={() => void handleCopyTranscript()}
+              onClick={() => void handleCopyFinal()}
               className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium"
               style={{
                 backgroundColor: "var(--bg-surface)",
@@ -448,23 +456,61 @@ export function RecorderPanel({
                 </>
               ) : (
                 <>
-                  <Copy className="h-3.5 w-3.5" /> Copy
+                  <Copy className="h-3.5 w-3.5" /> Copy Final
                 </>
               )}
             </button>
           </div>
 
-          <p className="select-text text-sm leading-relaxed">
-            {transcript.result.text || "(Empty transcript returned)"}
-          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div
+              className="rounded-xl border p-3"
+              style={{
+                backgroundColor: "var(--bg-surface)",
+                borderColor: "var(--border-subtle)",
+              }}
+            >
+              <div
+                className="mb-1 text-[10px] font-semibold uppercase tracking-wide"
+                style={{ color: "var(--text-muted)" }}
+              >
+                Original Transcript
+              </div>
+              <p className="select-text text-xs leading-relaxed opacity-85">
+                {pipelineOutput.rawTranscript || "(Empty transcript)"}
+              </p>
+            </div>
 
-          {transcript.fallbackNotice && (
-            <p className="text-[11px] text-amber-500">{transcript.fallbackNotice}</p>
+            <div
+              className="rounded-xl border p-3"
+              style={{
+                backgroundColor: "var(--bg-surface)",
+                borderColor: "var(--accent)",
+              }}
+            >
+              <div
+                className="mb-1 text-[10px] font-semibold uppercase tracking-wide"
+                style={{ color: "var(--accent)" }}
+              >
+                Final Text (Ready to Type)
+              </div>
+              <p className="select-text text-sm font-medium leading-relaxed">
+                {pipelineOutput.finalText || "(Empty output)"}
+              </p>
+            </div>
+          </div>
+
+          {pipelineOutput.fallbackNotices.length > 0 && (
+            <div className="space-y-0.5 text-[11px] text-amber-500">
+              {pipelineOutput.fallbackNotices.map((notice, idx) => (
+                <p key={idx}>{notice}</p>
+              ))}
+            </div>
           )}
         </div>
       )}
 
-      {/* Hotkey, Mic, Speech Mode, & Provider Route controls */}
+      {/* Hotkey, Mode, Speech Mode, & Provider Route controls */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="block space-y-1">
           <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
@@ -530,11 +576,11 @@ export function RecorderPanel({
 
         <label className="block space-y-1">
           <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-            Speech recognition mode
+            Speech input mode
           </span>
           <select
-            value={speechMode}
-            onChange={(e) => setSpeechMode(e.target.value as SpeechMode)}
+            value={speechModeChoice}
+            onChange={(e) => setSpeechModeChoice(e.target.value as SpeechModeChoice)}
             className="w-full rounded-xl border px-3 py-2 text-xs font-medium outline-none"
             style={{
               backgroundColor: "var(--bg-subtle)",
@@ -552,7 +598,7 @@ export function RecorderPanel({
 
         <label className="block space-y-1">
           <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-            Speech provider route
+            Provider route
           </span>
           <select
             value={settings.providerPreference}
@@ -578,7 +624,7 @@ export function RecorderPanel({
         </label>
       </div>
 
-      {/* Microphone selector */}
+      {/* Microphone selector & Last clip re-run */}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1">
           <span
@@ -632,21 +678,21 @@ export function RecorderPanel({
                 Last clip ({(capturedClip.durationMs / 1000).toFixed(1)}s)
               </p>
               <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                {(capturedClip.byteLength / 1024).toFixed(1)} KB • 16 kHz WAV
+                Re-run after changing language/style/dictionary
               </p>
             </div>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                disabled={isTranscribing}
-                onClick={() => void runTranscription(capturedClip, speechMode)}
+                disabled={isProcessing}
+                onClick={() => void runPipeline(capturedClip, speechModeChoice)}
                 className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium disabled:opacity-50"
                 style={{
                   backgroundColor: "var(--bg-surface)",
                   borderColor: "var(--border-subtle)",
                 }}
               >
-                <RotateCw className="h-3 w-3" /> Retry
+                <RotateCw className="h-3 w-3" /> Re-run
               </button>
               <button
                 type="button"
@@ -704,10 +750,10 @@ export function RecorderPanel({
             </div>
           </div>
 
-          {errorNote && capturedClip && !isTranscribing && (
+          {errorNote && capturedClip && !isProcessing && (
             <button
               type="button"
-              onClick={() => void runTranscription(capturedClip, speechMode)}
+              onClick={() => void runPipeline(capturedClip, speechModeChoice)}
               className="inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-medium text-white"
               style={{ backgroundColor: "var(--accent)" }}
             >

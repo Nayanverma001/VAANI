@@ -1,11 +1,11 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { ApiKeyProvider, AppSettings } from "@flow/core";
+import type { ApiKeyProvider, AppSettings, NewDictionaryEntry } from "@flow/core";
 import {
   IPC_CHANNELS,
+  type DictateAudioPayload,
   type FlowDesktopApi,
   type HotkeyStatus,
   type RecordingCommand,
-  type TranscribeAudioPayload,
 } from "../shared/ipc.js";
 
 /**
@@ -23,14 +23,19 @@ const flowApi: FlowDesktopApi = {
     ipcRenderer.invoke(IPC_CHANNELS.KEYS_SET, provider, apiKey),
   deleteApiKey: (provider: ApiKeyProvider) =>
     ipcRenderer.invoke(IPC_CHANNELS.KEYS_DELETE, provider),
+  listDictionary: () => ipcRenderer.invoke(IPC_CHANNELS.DICT_LIST),
+  addDictionaryEntry: (entry: NewDictionaryEntry) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DICT_ADD, entry),
+  deleteDictionaryEntry: (id: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DICT_DELETE, id),
   getHotkeyStatus: () => ipcRenderer.invoke(IPC_CHANNELS.HOTKEY_GET_STATUS),
   toggleManualRecording: () => ipcRenderer.invoke(IPC_CHANNELS.RECORDING_TOGGLE_MANUAL),
   syncRecordingState: (isRecording: boolean) =>
     ipcRenderer.invoke(IPC_CHANNELS.RECORDING_SYNC_STATE, isRecording),
   getMicPermission: () => ipcRenderer.invoke(IPC_CHANNELS.MIC_GET_PERMISSION),
   requestMicPermission: () => ipcRenderer.invoke(IPC_CHANNELS.MIC_REQUEST_PERMISSION),
-  transcribeAudio: (payload: TranscribeAudioPayload) =>
-    ipcRenderer.invoke(IPC_CHANNELS.AUDIO_TRANSCRIBE, payload),
+  dictateAudio: (payload: DictateAudioPayload) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DICTATE_RUN, payload),
   onSettingsChanged: (listener) => {
     const wrapped = (_event: Electron.IpcRendererEvent, settings: AppSettings) => {
       listener(settings);

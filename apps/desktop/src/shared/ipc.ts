@@ -2,11 +2,12 @@ import type {
   ApiKeyProvider,
   ApiKeyStatus,
   AppSettings,
+  DictationPipelineOutput,
+  DictionaryEntry,
   HotkeyMode,
-  ProviderAttempt,
+  NewDictionaryEntry,
   ProviderFailureCode,
   SpeechMode,
-  SpeechTranscribeResult,
 } from "@flow/core";
 
 /**
@@ -22,6 +23,9 @@ export const IPC_CHANNELS = {
   KEYS_GET_SOURCES: "flow:keys:get-sources",
   KEYS_SET: "flow:keys:set",
   KEYS_DELETE: "flow:keys:delete",
+  DICT_LIST: "flow:dict:list",
+  DICT_ADD: "flow:dict:add",
+  DICT_DELETE: "flow:dict:delete",
   HOTKEY_GET_STATUS: "flow:hotkey:get-status",
   HOTKEY_STATUS_CHANGED: "flow:hotkey:status-changed",
   RECORDING_COMMAND: "flow:recording:command",
@@ -29,7 +33,7 @@ export const IPC_CHANNELS = {
   RECORDING_SYNC_STATE: "flow:recording:sync-state",
   MIC_GET_PERMISSION: "flow:mic:get-permission",
   MIC_REQUEST_PERMISSION: "flow:mic:request-permission",
-  AUDIO_TRANSCRIBE: "flow:audio:transcribe",
+  DICTATE_RUN: "flow:dictate:run",
 } as const;
 
 export interface DesktopAppInfo {
@@ -57,19 +61,16 @@ export type MicPermissionStatus = "granted" | "denied" | "not-determined" | "unk
 export type KeySource = "keychain" | "env" | "missing";
 export type ApiKeySourceMap = Record<ApiKeyProvider, KeySource>;
 
-export interface TranscribeAudioPayload {
+export interface DictateAudioPayload {
   wavBytes: Uint8Array;
   durationMs: number;
-  mode?: SpeechMode;
+  speechModeOverride?: SpeechMode;
 }
 
-export type TranscribeIpcResult =
+export type DictateIpcResult =
   | {
       ok: true;
-      result: SpeechTranscribeResult;
-      usedFallback: boolean;
-      fallbackNotice?: string;
-      attempts: ProviderAttempt[];
+      output: DictationPipelineOutput;
     }
   | {
       ok: false;
@@ -105,12 +106,15 @@ export interface FlowDesktopApi {
   getKeySources(): Promise<ApiKeySourceMap>;
   setApiKey(provider: ApiKeyProvider, apiKey: string): Promise<ApiKeySourceMap>;
   deleteApiKey(provider: ApiKeyProvider): Promise<ApiKeySourceMap>;
+  listDictionary(): Promise<DictionaryEntry[]>;
+  addDictionaryEntry(entry: NewDictionaryEntry): Promise<DictionaryEntry>;
+  deleteDictionaryEntry(id: string): Promise<void>;
   getHotkeyStatus(): Promise<HotkeyStatus>;
   toggleManualRecording(): Promise<void>;
   syncRecordingState(isRecording: boolean): Promise<void>;
   getMicPermission(): Promise<MicPermissionStatus>;
   requestMicPermission(): Promise<boolean>;
-  transcribeAudio(payload: TranscribeAudioPayload): Promise<TranscribeIpcResult>;
+  dictateAudio(payload: DictateAudioPayload): Promise<DictateIpcResult>;
   onSettingsChanged(listener: (settings: AppSettings) => void): () => void;
   onHotkeyStatusChanged(listener: (status: HotkeyStatus) => void): () => void;
   onRecordingCommand(listener: (command: RecordingCommand) => void): () => void;

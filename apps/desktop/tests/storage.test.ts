@@ -98,6 +98,34 @@ describe("FlowDatabase settings & EncryptedSecretStore", () => {
     }
   });
 
+  it("stores, merges spoken variants, and deletes dictionary entries in SQLite", () => {
+    const db = new FlowDatabase(":memory:");
+    try {
+      expect(db.listDictionary()).toEqual([]);
+
+      const first = db.addDictionaryEntry({
+        term: "Antigravity",
+        spokenVariants: ["anti gravity"],
+      });
+      expect(first.term).toBe("Antigravity");
+      expect(first.spokenVariants).toEqual(["anti gravity"]);
+
+      // Adding same term case-insensitively merges spoken variants without duplicating row
+      const merged = db.addDictionaryEntry({
+        term: "Antigravity",
+        spokenVariants: ["anti-gravity", "anti gravity"],
+      });
+      expect(merged.id).toBe(first.id);
+      expect(merged.spokenVariants).toEqual(["anti gravity", "anti-gravity"]);
+      expect(db.listDictionary()).toHaveLength(1);
+
+      db.deleteDictionaryEntry(first.id);
+      expect(db.listDictionary()).toHaveLength(0);
+    } finally {
+      db.close();
+    }
+  });
+
   it("throws when OS keychain encryption is unavailable", () => {
     const db = new FlowDatabase(":memory:");
     try {

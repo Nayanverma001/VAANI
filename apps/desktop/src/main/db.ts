@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -6,12 +7,14 @@ import {
   normalizeSettings,
   type ApiKeyProvider,
   type AppSettings,
+  type DictionaryEntry,
+  type NewDictionaryEntry,
   type SettingsStore,
 } from "@flow/core";
 
 /**
- * Local SQLite storage for settings and OS-encrypted secrets.
- * Later steps will add dictionary and dictation history tables here as well.
+ * Local SQLite storage for settings, OS-encrypted secrets, and personal dictionary.
+ * Later steps will add dictation history tables here as well.
  */
 export class FlowDatabase implements SettingsStore {
   private readonly db: DatabaseSync;
@@ -42,6 +45,14 @@ export class FlowDatabase implements SettingsStore {
         provider TEXT PRIMARY KEY,
         encrypted_value TEXT NOT NULL,
         updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS dictionary (
+        id TEXT PRIMARY KEY,
+        term TEXT NOT NULL COLLATE NOCASE UNIQUE,
+        spoken_variants_json TEXT NOT NULL,
+        auto_learned INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
       );
     `);
   }
@@ -118,7 +129,101 @@ export class FlowDatabase implements SettingsStore {
     return new Set(rows.map((r) => r.provider));
   }
 
+  listDictionary(): DictionaryEntry[] {
+    const rows = this.db
+      .prepare(
+        "SELECT id, term, spoken_variants_json, auto_learned, created_at FROM dictionary ORDER BY created_at DESC"
+      )
+      .all() as Array<{
+      id: string;
+      term: string;
+      spoken_variants_json: string;
+      auto_learned: number;
+      created_at: string;
+    }>;
+
+    return rows.map((row) => ({
+      id: row.id,
+      term: row.term,
+      spokenVariants: parseVariants(row.spoken_variants_json),
+      autoLearned: row.auto_learned === 1,
+      createdAt: row.created_at,
+    }));
+  }
+
+  addDictionaryEntry(entry: NewDictionaryEntry): DictionaryEntry {
+    const term = entry.term.trim();
+    if (!term) {
+      throw new Error("Dictionary term cannot be empty.");
+    }
+
+    const variants = (entry.spokenVariants ?? [])
+      .map((v) => v.trim())
+      .filter((v) => v.length > 0);
+    const now = new Date().toISOString();
+
+    const existing = this.db
+      .prepare("SELECT id, spoken_variants_json, auto_learned, created_at FROM dictionary WHERE term = ?")
+      .get(term) as
+      | {
+          id: string;
+          spoken_variants_json: string;
+          auto_learned: number;
+          created_at: string;
+        }
+      | undefined;
+
+    if (existing) {
+      const mergedVariants = Array.from(
+        new Set([...parseVariants(existing.spoken_variants_json), ...variants])
+      );
+      this.db
+        .prepare("UPDATE dictionary SET term = ?, spoken_variants_json = ? WHERE id = ?")
+        .run(term, JSON.stringify(mergedVariants), existing.id);
+
+      return {
+        id: existing.id,
+        term,
+        spokenVariants: mergedVariants,
+        autoLearned: existing.auto_learned === 1,
+        createdAt: existing.created_at,
+      };
+    }
+
+    const id = randomUUID();
+    const autoLearned = entry.autoLearned ? 1 : 0;
+    this.db
+      .prepare(
+        `INSERT INTO dictionary (id, term, spoken_variants_json, auto_learned, created_at)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .run(id, term, JSON.stringify(variants), autoLearned, now);
+
+    return {
+      id,
+      term,
+      spokenVariants: variants,
+      autoLearned: Boolean(entry.autoLearned),
+      createdAt: now,
+    };
+  }
+
+  deleteDictionaryEntry(id: string): void {
+    this.db.prepare("DELETE FROM dictionary WHERE id = ?").run(id);
+  }
+
   close(): void {
     this.db.close();
+  }
+}
+
+function parseVariants(rawJson: string): string[] {
+  try {
+    const parsed = JSON.parse(rawJson);
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === "string")
+      : [];
+  } catch {
+    return [];
   }
 }

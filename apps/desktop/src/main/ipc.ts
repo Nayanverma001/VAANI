@@ -4,21 +4,23 @@ import {
   APP_VERSION,
   type ApiKeyProvider,
   type AppSettings,
+  type DictionaryEntry,
+  type NewDictionaryEntry,
 } from "@flow/core";
 import {
   IPC_CHANNELS,
   type ApiKeySourceMap,
   type DesktopAppInfo,
+  type DictateAudioPayload,
+  type DictateIpcResult,
   type HotkeyStatus,
   type MicPermissionStatus,
   type RecordingCommand,
-  type TranscribeAudioPayload,
-  type TranscribeIpcResult,
 } from "../shared/ipc.js";
 import type { FlowDatabase } from "./db.js";
 import type { HotkeyService } from "./hotkey-service.js";
 import type { EncryptedSecretStore } from "./secret-store.js";
-import { transcribeAudioClip } from "./transcriber.js";
+import { runDesktopDictation } from "./transcriber.js";
 
 const { ipcMain, systemPreferences } = electron;
 
@@ -31,7 +33,7 @@ interface IpcDependencies {
 }
 
 /**
- * Registers IPC handlers that safely connect the React UI to SQLite, OS Keychain, and Global Hotkeys.
+ * Registers IPC handlers that safely connect the React UI to SQLite, OS Keychain, Hotkeys, and AI pipeline.
  */
 export function registerIpcHandlers(deps: IpcDependencies): void {
   ipcMain.handle(
@@ -88,11 +90,25 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
     }
   );
 
+  ipcMain.handle(IPC_CHANNELS.DICT_LIST, (): DictionaryEntry[] => {
+    return deps.db.listDictionary();
+  });
+
   ipcMain.handle(
-    IPC_CHANNELS.AUDIO_TRANSCRIBE,
-    async (_event, payload: TranscribeAudioPayload): Promise<TranscribeIpcResult> => {
-      const currentSettings = deps.db.getSettings();
-      return transcribeAudioClip(deps.secrets, currentSettings, payload);
+    IPC_CHANNELS.DICT_ADD,
+    (_event, entry: NewDictionaryEntry): DictionaryEntry => {
+      return deps.db.addDictionaryEntry(entry);
+    }
+  );
+
+  ipcMain.handle(IPC_CHANNELS.DICT_DELETE, (_event, id: string): void => {
+    deps.db.deleteDictionaryEntry(id);
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.DICTATE_RUN,
+    async (_event, payload: DictateAudioPayload): Promise<DictateIpcResult> => {
+      return runDesktopDictation(deps.db, deps.secrets, payload);
     }
   );
 
@@ -129,7 +145,6 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
     if (process.platform === "darwin") {
       return systemPreferences.askForMediaAccess("microphone");
     }
-    // On Windows/Linux, Chromium prompts or grants when getUserMedia({ audio: true }) runs
     return true;
   });
 }

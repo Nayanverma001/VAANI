@@ -51,3 +51,34 @@ export {
 
 export type { HotkeyTransition } from "./hotkey/state-machine.js";
 export { HotkeyStateMachine } from "./hotkey/state-machine.js";
+
+export type {
+  ProviderFailureCode,
+  SpeechMode,
+  SpeechProvider,
+  SpeechTranscribeRequest,
+  SpeechTranscribeResult,
+} from "./providers/types.js";
+export { ProviderError } from "./providers/types.js";
+
+export {
+  SARVAM_REST_MAX_DURATION_MS,
+  SARVAM_STT_ENDPOINT,
+  SARVAM_STT_MODEL,
+  SarvamSpeechProvider,
+} from "./providers/sarvam-stt.js";
+
+export {
+  GROQ_STT_ENDPOINT,
+  GROQ_STT_MODEL,
+  GroqSpeechProvider,
+} from "./providers/groq-stt.js";
+
+export type {
+  FallbackTranscribeOutput,
+  ProviderAttempt,
+} from "./providers/fallback-stt.js";
+export {
+  orderSpeechProviders,
+  transcribeWithFallback,
+} from "./providers/fallback-stt.js";

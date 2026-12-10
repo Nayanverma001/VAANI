@@ -2,14 +2,23 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
   AlertCircle,
+  Check,
+  Copy,
+  Loader2,
   Mic,
   Play,
   RefreshCw,
+  RotateCw,
   Square,
   Trash2,
   Volume2,
 } from "lucide-react";
-import type { AppSettings } from "@flow/core";
+import type {
+  AppSettings,
+  ProviderPreference,
+  SpeechMode,
+  SpeechTranscribeResult,
+} from "@flow/core";
 import {
   SUPPORTED_HOTKEY_OPTIONS,
   type HotkeyStatus,
@@ -20,11 +29,18 @@ import {
   type AudioInputDevice,
 } from "../audio/mic-recorder.js";
 
-interface CapturedClipPreview {
+interface CapturedClip {
   url: string;
+  wavBytes: Uint8Array;
   durationMs: number;
   byteLength: number;
   sampleRate: number;
+}
+
+interface TranscriptDisplay {
+  result: SpeechTranscribeResult;
+  usedFallback: boolean;
+  fallbackNotice?: string;
 }
 
 interface RecorderPanelProps {
@@ -38,6 +54,19 @@ const WAVEFORM_BARS = [
   0.88, 0.96, 0.7, 0.84, 0.58, 0.91, 0.76, 0.62, 0.48, 0.35,
 ];
 
+const SPEECH_MODES: Array<{ value: SpeechMode; label: string }> = [
+  { value: "transcribe", label: "Transcribe (original script)" },
+  { value: "translate", label: "Translate -> English (Sarvam)" },
+  { value: "translit", label: "Roman / Hinglish (Sarvam)" },
+  { value: "codemix", label: "Code-mix (Sarvam)" },
+];
+
+const PROVIDER_ROUTES: Array<{ value: ProviderPreference; label: string }> = [
+  { value: "auto", label: "Auto (India-first: Sarvam -> Groq)" },
+  { value: "sarvam", label: "Sarvam AI first" },
+  { value: "global", label: "Global first (Groq -> Sarvam)" },
+];
+
 export function RecorderPanel({
   settings,
   hotkeyStatus,
@@ -45,21 +74,30 @@ export function RecorderPanel({
 }: RecorderPanelProps) {
   const recorderRef = useRef<MicrophoneRecorder | null>(null);
   const micDeviceIdRef = useRef(settings.micDeviceId);
+  const speechModeRef = useRef<SpeechMode>("transcribe");
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const startTimeRef = useRef<number>(0);
 
   const [devices, setDevices] = useState<AudioInputDevice[]>([]);
+  const [speechMode, setSpeechMode] = useState<SpeechMode>("transcribe");
   const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [statusNote, setStatusNote] = useState<string>("");
   const [errorNote, setErrorNote] = useState<string>("");
-  const [capturedClip, setCapturedClip] = useState<CapturedClipPreview | null>(null);
+  const [capturedClip, setCapturedClip] = useState<CapturedClip | null>(null);
+  const [transcript, setTranscript] = useState<TranscriptDisplay | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     micDeviceIdRef.current = settings.micDeviceId;
   }, [settings.micDeviceId]);
+
+  useEffect(() => {
+    speechModeRef.current = speechMode;
+  }, [speechMode]);
 
   async function refreshDevices() {
     const list = await listAudioInputDevices();
@@ -70,7 +108,6 @@ export function RecorderPanel({
     void refreshDevices();
   }, []);
 
-  // Update live timer while recording
   useEffect(() => {
     if (!isRecording) return;
     const timer = window.setInterval(() => {
@@ -79,7 +116,6 @@ export function RecorderPanel({
     return () => window.clearInterval(timer);
   }, [isRecording]);
 
-  // Revoke any active object URL on replace/unmount to avoid memory leaks
   useEffect(() => {
     return () => {
       if (capturedClip?.url) {
@@ -88,13 +124,50 @@ export function RecorderPanel({
     };
   }, [capturedClip]);
 
-  // Dispose recorder and playback if component unmounts
   useEffect(() => {
     return () => {
       audioElRef.current?.pause();
       void recorderRef.current?.dispose();
     };
   }, []);
+
+  async function runTranscription(clip: CapturedClip, mode: SpeechMode) {
+    setIsTranscribing(true);
+    setErrorNote("");
+    setCopied(false);
+
+    try {
+      const response = await window.flowApi.transcribeAudio({
+        wavBytes: clip.wavBytes,
+        durationMs: clip.durationMs,
+        mode,
+      });
+
+      if (!response.ok) {
+        setErrorNote(response.errorMessage);
+        return;
+      }
+
+      setTranscript({
+        result: response.result,
+        usedFallback: response.usedFallback,
+        fallbackNotice: response.fallbackNotice,
+      });
+      setStatusNote(
+        response.result.text
+          ? `Transcribed in ${response.result.latencyMs} ms using ${response.result.providerName}.`
+          : "No speech words detected in this clip."
+      );
+    } catch (error) {
+      setErrorNote(
+        error instanceof Error
+          ? error.message
+          : "Transcription failed. Your recording is preserved — click Retry."
+      );
+    } finally {
+      setIsTranscribing(false);
+    }
+  }
 
   useEffect(() => {
     const recorder = new MicrophoneRecorder();
@@ -115,7 +188,6 @@ export function RecorderPanel({
         startTimeRef.current = Date.now();
         setElapsedMs(0);
         setIsRecording(true);
-        // Refresh mic names now that mic permission has been granted
         void refreshDevices();
       } catch (error) {
         setIsRecording(false);
@@ -146,15 +218,17 @@ export function RecorderPanel({
         type: "audio/wav",
       });
       const url = URL.createObjectURL(wavBlob);
-      setCapturedClip({
+      const nextClip: CapturedClip = {
         url,
+        wavBytes: result.wavBytes,
         durationMs: result.durationMs,
         byteLength: result.wavBytes.byteLength,
         sampleRate: result.sampleRate,
-      });
-      setStatusNote(
-        `Captured ${(result.durationMs / 1000).toFixed(1)}s clean 16 kHz mono WAV audio.`
-      );
+      };
+
+      setCapturedClip(nextClip);
+      setStatusNote("Transcribing speech...");
+      await runTranscription(nextClip, speechModeRef.current);
     }
 
     const unsubscribe = window.flowApi.onRecordingCommand((command) => {
@@ -196,7 +270,16 @@ export function RecorderPanel({
     audioElRef.current?.pause();
     setIsPlaying(false);
     setCapturedClip(null);
+    setTranscript(null);
     setStatusNote("");
+    setErrorNote("");
+  }
+
+  async function handleCopyTranscript() {
+    if (!transcript?.result.text) return;
+    await navigator.clipboard.writeText(transcript.result.text);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1500);
   }
 
   const hotkeyLabel =
@@ -217,7 +300,7 @@ export function RecorderPanel({
             className="h-4 w-4"
             style={{ color: isRecording ? "#ef4444" : "var(--accent)" }}
           />
-          <h2 className="text-sm font-semibold">Global Hotkey & Microphone</h2>
+          <h2 className="text-sm font-semibold">Live Speech-to-Text & Hotkey</h2>
         </div>
 
         <div className="flex items-center gap-2">
@@ -243,8 +326,9 @@ export function RecorderPanel({
 
           <button
             type="button"
+            disabled={isTranscribing}
             onClick={() => void window.flowApi.toggleManualRecording()}
-            className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-white transition hover:opacity-90"
+            className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-white transition hover:opacity-90 disabled:opacity-50"
             style={{
               backgroundColor: isRecording ? "#ef4444" : "var(--accent)",
             }}
@@ -254,9 +338,13 @@ export function RecorderPanel({
                 <Square className="h-3 w-3 fill-current" /> Stop (
                 {(elapsedMs / 1000).toFixed(1)}s)
               </>
+            ) : isTranscribing ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Transcribing...
+              </>
             ) : (
               <>
-                <Mic className="h-3.5 w-3.5" /> Test Record
+                <Mic className="h-3.5 w-3.5" /> Test Speak
               </>
             )}
           </button>
@@ -272,11 +360,17 @@ export function RecorderPanel({
         }}
       >
         <div className="flex items-center gap-2 text-xs">
-          <Volume2 className="h-4 w-4 shrink-0" style={{ color: "var(--accent)" }} />
+          {isTranscribing ? (
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin" style={{ color: "var(--accent)" }} />
+          ) : (
+            <Volume2 className="h-4 w-4 shrink-0" style={{ color: "var(--accent)" }} />
+          )}
           <span className="font-medium">
             {isRecording
-              ? "Listening..."
-              : `Ready (${hotkeyStatus.mode === "hold" ? "hold" : "tap"} ${hotkeyLabel})`}
+              ? "Listening... release key when done"
+              : isTranscribing
+                ? "Transcribing speech..."
+                : `Ready (${hotkeyStatus.mode === "hold" ? "hold" : "tap"} ${hotkeyLabel})`}
           </span>
         </div>
 
@@ -303,8 +397,75 @@ export function RecorderPanel({
         </div>
       </div>
 
-      {/* Hotkey & Microphone selectors */}
-      <div className="grid gap-3 sm:grid-cols-3">
+      {/* Transcript Result Card */}
+      {transcript && (
+        <div
+          className="space-y-3 rounded-xl border p-4"
+          style={{
+            backgroundColor: "var(--bg-subtle)",
+            borderColor: "var(--accent)",
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span
+                className="rounded-full px-2.5 py-0.5 font-medium"
+                style={{
+                  backgroundColor: "var(--accent-soft)",
+                  color: "var(--accent)",
+                }}
+              >
+                {transcript.result.providerName} • {transcript.result.model}
+              </span>
+              {transcript.result.detectedLanguage && (
+                <span
+                  className="rounded-full border px-2 py-0.5"
+                  style={{ borderColor: "var(--border-subtle)" }}
+                >
+                  Detected: {transcript.result.detectedLanguage}
+                </span>
+              )}
+              <span
+                className="rounded-full border px-2 py-0.5"
+                style={{ borderColor: "var(--border-subtle)" }}
+              >
+                {transcript.result.latencyMs} ms
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void handleCopyTranscript()}
+              className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium"
+              style={{
+                backgroundColor: "var(--bg-surface)",
+                borderColor: "var(--border-subtle)",
+              }}
+            >
+              {copied ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-500" /> Copied
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" /> Copy
+                </>
+              )}
+            </button>
+          </div>
+
+          <p className="select-text text-sm leading-relaxed">
+            {transcript.result.text || "(Empty transcript returned)"}
+          </p>
+
+          {transcript.fallbackNotice && (
+            <p className="text-[11px] text-amber-500">{transcript.fallbackNotice}</p>
+          )}
+        </div>
+      )}
+
+      {/* Hotkey, Mic, Speech Mode, & Provider Route controls */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="block space-y-1">
           <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
             Global hotkey
@@ -339,8 +500,8 @@ export function RecorderPanel({
           <div className="grid grid-cols-2 gap-2">
             {(
               [
-                { value: "hold", label: "Hold to talk" },
-                { value: "toggle", label: "Tap to toggle" },
+                { value: "hold", label: "Hold" },
+                { value: "toggle", label: "Toggle" },
               ] as const
             ).map((mode) => {
               const active = settings.hotkeyMode === mode.value;
@@ -368,7 +529,62 @@ export function RecorderPanel({
         </div>
 
         <label className="block space-y-1">
-          <span className="flex items-center justify-between text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+          <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+            Speech recognition mode
+          </span>
+          <select
+            value={speechMode}
+            onChange={(e) => setSpeechMode(e.target.value as SpeechMode)}
+            className="w-full rounded-xl border px-3 py-2 text-xs font-medium outline-none"
+            style={{
+              backgroundColor: "var(--bg-subtle)",
+              borderColor: "var(--border-subtle)",
+              color: "var(--text-primary)",
+            }}
+          >
+            {SPEECH_MODES.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block space-y-1">
+          <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+            Speech provider route
+          </span>
+          <select
+            value={settings.providerPreference}
+            onChange={(e) =>
+              void onUpdateSettings(
+                { providerPreference: e.target.value as ProviderPreference },
+                "Provider route updated."
+              )
+            }
+            className="w-full rounded-xl border px-3 py-2 text-xs font-medium outline-none"
+            style={{
+              backgroundColor: "var(--bg-subtle)",
+              borderColor: "var(--border-subtle)",
+              color: "var(--text-primary)",
+            }}
+          >
+            {PROVIDER_ROUTES.map((route) => (
+              <option key={route.value} value={route.value}>
+                {route.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {/* Microphone selector */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block space-y-1">
+          <span
+            className="flex items-center justify-between text-xs font-medium"
+            style={{ color: "var(--text-muted)" }}
+          >
             <span>Microphone</span>
             <button
               type="button"
@@ -402,55 +618,40 @@ export function RecorderPanel({
             ))}
           </select>
         </label>
-      </div>
 
-      {/* Warnings / Feedback / Playback */}
-      {(hotkeyStatus.error || hotkeyStatus.capsLockWarning || errorNote) && (
-        <div
-          className="flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
-          style={{
-            backgroundColor: "rgba(245, 158, 11, 0.1)",
-            borderColor: "rgba(245, 158, 11, 0.3)",
-          }}
-        >
-          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
-          <div className="space-y-0.5">
-            {errorNote && <p>{errorNote}</p>}
-            {hotkeyStatus.error && <p>{hotkeyStatus.error}</p>}
-            {hotkeyStatus.capsLockWarning && (
-              <p>
-                Caps Lock works for testing, though OS caps toggling is not suppressed yet
-                (Right Alt or F9 is recommended).
+        {capturedClip && (
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs"
+            style={{
+              backgroundColor: "var(--bg-subtle)",
+              borderColor: "var(--border-subtle)",
+            }}
+          >
+            <div>
+              <p className="font-medium">
+                Last clip ({(capturedClip.durationMs / 1000).toFixed(1)}s)
               </p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {(statusNote || capturedClip) && (
-        <div
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs"
-          style={{
-            backgroundColor: "var(--bg-subtle)",
-            borderColor: "var(--border-subtle)",
-          }}
-        >
-          <div className="space-y-0.5">
-            {statusNote && <p className="font-medium">{statusNote}</p>}
-            {capturedClip && (
               <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                WAV ready for Step 4 speech API • {(capturedClip.byteLength / 1024).toFixed(1)} KB •{" "}
-                {capturedClip.sampleRate / 1000} kHz mono
+                {(capturedClip.byteLength / 1024).toFixed(1)} KB • 16 kHz WAV
               </p>
-            )}
-          </div>
-
-          {capturedClip && (
-            <div className="flex items-center gap-2">
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={isTranscribing}
+                onClick={() => void runTranscription(capturedClip, speechMode)}
+                className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium disabled:opacity-50"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                <RotateCw className="h-3 w-3" /> Retry
+              </button>
               <button
                 type="button"
                 onClick={handlePlayToggle}
-                className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium"
+                className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium"
                 style={{
                   backgroundColor: "var(--bg-surface)",
                   borderColor: "var(--border-subtle)",
@@ -462,7 +663,7 @@ export function RecorderPanel({
                   </>
                 ) : (
                   <>
-                    <Play className="h-3 w-3 fill-current" /> Play Clip
+                    <Play className="h-3 w-3 fill-current" /> Play
                   </>
                 )}
               </button>
@@ -476,8 +677,50 @@ export function RecorderPanel({
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </div>
+          </div>
+        )}
+      </div>
+
+      {/* Warnings & Error with Retry */}
+      {(hotkeyStatus.error || hotkeyStatus.capsLockWarning || errorNote) && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
+          style={{
+            backgroundColor: "rgba(245, 158, 11, 0.1)",
+            borderColor: "rgba(245, 158, 11, 0.3)",
+          }}
+        >
+          <div className="flex items-start gap-2">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+            <div className="space-y-0.5">
+              {errorNote && <p>{errorNote}</p>}
+              {hotkeyStatus.error && <p>{hotkeyStatus.error}</p>}
+              {hotkeyStatus.capsLockWarning && (
+                <p>
+                  Caps Lock works for testing, though OS caps toggling is not suppressed yet
+                  (Right Alt or F9 is recommended).
+                </p>
+              )}
+            </div>
+          </div>
+
+          {errorNote && capturedClip && !isTranscribing && (
+            <button
+              type="button"
+              onClick={() => void runTranscription(capturedClip, speechMode)}
+              className="inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-medium text-white"
+              style={{ backgroundColor: "var(--accent)" }}
+            >
+              <RotateCw className="h-3 w-3" /> Retry Now
+            </button>
           )}
         </div>
+      )}
+
+      {statusNote && !errorNote && (
+        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+          {statusNote}
+        </p>
       )}
     </section>
   );

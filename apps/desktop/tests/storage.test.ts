@@ -44,12 +44,17 @@ describe("FlowDatabase settings & EncryptedSecretStore", () => {
 
   it("encrypts API keys before storing them in SQLite and hides secrets from key status", () => {
     const db = new FlowDatabase(":memory:");
+    const previousEnv = process.env["SARVAM_API_KEY"];
+    delete process.env["SARVAM_API_KEY"];
+
     try {
       const secrets = new EncryptedSecretStore(db, createMockEncryption(true));
       expect(secrets.getKeyStatus().sarvam).toBe(false);
+      expect(secrets.getKeySources().sarvam).toBe("missing");
 
       secrets.setKey("sarvam", "  sk_test_12345  ");
       expect(secrets.getKeyStatus().sarvam).toBe(true);
+      expect(secrets.getKeySources().sarvam).toBe("keychain");
 
       // Raw database value must never equal plaintext
       const rawStored = db.getEncryptedSecret("sarvam");
@@ -62,6 +67,33 @@ describe("FlowDatabase settings & EncryptedSecretStore", () => {
       expect(secrets.getKeyStatus().sarvam).toBe(false);
       expect(secrets.getDecryptedKey("sarvam")).toBeUndefined();
     } finally {
+      if (previousEnv !== undefined) {
+        process.env["SARVAM_API_KEY"] = previousEnv;
+      }
+      db.close();
+    }
+  });
+
+  it("falls back to environment variables when no keychain key is saved", () => {
+    const db = new FlowDatabase(":memory:");
+    const previousEnv = process.env["GROQ_API_KEY"];
+    process.env["GROQ_API_KEY"] = "gsk_from_env";
+
+    try {
+      const secrets = new EncryptedSecretStore(db, createMockEncryption(true));
+      expect(secrets.getKeySources().groq).toBe("env");
+      expect(secrets.getKeyStatus().groq).toBe(true);
+      expect(secrets.getDecryptedKey("groq")).toBe("gsk_from_env");
+
+      secrets.setKey("groq", "gsk_from_keychain");
+      expect(secrets.getKeySources().groq).toBe("keychain");
+      expect(secrets.getDecryptedKey("groq")).toBe("gsk_from_keychain");
+    } finally {
+      if (previousEnv === undefined) {
+        delete process.env["GROQ_API_KEY"];
+      } else {
+        process.env["GROQ_API_KEY"] = previousEnv;
+      }
       db.close();
     }
   });

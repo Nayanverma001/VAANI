@@ -1,4 +1,13 @@
-import type { ApiKeyProvider, ApiKeyStatus, AppSettings, HotkeyMode } from "@flow/core";
+import type {
+  ApiKeyProvider,
+  ApiKeyStatus,
+  AppSettings,
+  HotkeyMode,
+  ProviderAttempt,
+  ProviderFailureCode,
+  SpeechMode,
+  SpeechTranscribeResult,
+} from "@flow/core";
 
 /**
  * Shared IPC channel names so Main, Preload, and Renderer always stay in sync.
@@ -10,6 +19,7 @@ export const IPC_CHANNELS = {
   SETTINGS_RESET: "flow:settings:reset",
   SETTINGS_CHANGED: "flow:settings:changed",
   KEYS_GET_STATUS: "flow:keys:get-status",
+  KEYS_GET_SOURCES: "flow:keys:get-sources",
   KEYS_SET: "flow:keys:set",
   KEYS_DELETE: "flow:keys:delete",
   HOTKEY_GET_STATUS: "flow:hotkey:get-status",
@@ -19,6 +29,7 @@ export const IPC_CHANNELS = {
   RECORDING_SYNC_STATE: "flow:recording:sync-state",
   MIC_GET_PERMISSION: "flow:mic:get-permission",
   MIC_REQUEST_PERMISSION: "flow:mic:request-permission",
+  AUDIO_TRANSCRIBE: "flow:audio:transcribe",
 } as const;
 
 export interface DesktopAppInfo {
@@ -42,6 +53,30 @@ export interface RecordingCommand {
 }
 
 export type MicPermissionStatus = "granted" | "denied" | "not-determined" | "unknown";
+
+export type KeySource = "keychain" | "env" | "missing";
+export type ApiKeySourceMap = Record<ApiKeyProvider, KeySource>;
+
+export interface TranscribeAudioPayload {
+  wavBytes: Uint8Array;
+  durationMs: number;
+  mode?: SpeechMode;
+}
+
+export type TranscribeIpcResult =
+  | {
+      ok: true;
+      result: SpeechTranscribeResult;
+      usedFallback: boolean;
+      fallbackNotice?: string;
+      attempts: ProviderAttempt[];
+    }
+  | {
+      ok: false;
+      errorMessage: string;
+      retryable: boolean;
+      code?: ProviderFailureCode;
+    };
 
 export interface HotkeyOption {
   value: string;
@@ -67,13 +102,15 @@ export interface FlowDesktopApi {
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
   resetSettings(): Promise<AppSettings>;
   getKeyStatus(): Promise<ApiKeyStatus>;
-  setApiKey(provider: ApiKeyProvider, apiKey: string): Promise<ApiKeyStatus>;
-  deleteApiKey(provider: ApiKeyProvider): Promise<ApiKeyStatus>;
+  getKeySources(): Promise<ApiKeySourceMap>;
+  setApiKey(provider: ApiKeyProvider, apiKey: string): Promise<ApiKeySourceMap>;
+  deleteApiKey(provider: ApiKeyProvider): Promise<ApiKeySourceMap>;
   getHotkeyStatus(): Promise<HotkeyStatus>;
   toggleManualRecording(): Promise<void>;
   syncRecordingState(isRecording: boolean): Promise<void>;
   getMicPermission(): Promise<MicPermissionStatus>;
   requestMicPermission(): Promise<boolean>;
+  transcribeAudio(payload: TranscribeAudioPayload): Promise<TranscribeIpcResult>;
   onSettingsChanged(listener: (settings: AppSettings) => void): () => void;
   onHotkeyStatusChanged(listener: (status: HotkeyStatus) => void): () => void;
   onRecordingCommand(listener: (command: RecordingCommand) => void): () => void;

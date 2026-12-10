@@ -5,6 +5,7 @@ import {
   type FlowDesktopApi,
   type HotkeyStatus,
   type RecordingCommand,
+  type TranscribeAudioPayload,
 } from "../shared/ipc.js";
 
 /**
@@ -17,6 +18,7 @@ const flowApi: FlowDesktopApi = {
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_UPDATE, patch),
   resetSettings: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_RESET),
   getKeyStatus: () => ipcRenderer.invoke(IPC_CHANNELS.KEYS_GET_STATUS),
+  getKeySources: () => ipcRenderer.invoke(IPC_CHANNELS.KEYS_GET_SOURCES),
   setApiKey: (provider: ApiKeyProvider, apiKey: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.KEYS_SET, provider, apiKey),
   deleteApiKey: (provider: ApiKeyProvider) =>
@@ -27,6 +29,8 @@ const flowApi: FlowDesktopApi = {
     ipcRenderer.invoke(IPC_CHANNELS.RECORDING_SYNC_STATE, isRecording),
   getMicPermission: () => ipcRenderer.invoke(IPC_CHANNELS.MIC_GET_PERMISSION),
   requestMicPermission: () => ipcRenderer.invoke(IPC_CHANNELS.MIC_REQUEST_PERMISSION),
+  transcribeAudio: (payload: TranscribeAudioPayload) =>
+    ipcRenderer.invoke(IPC_CHANNELS.AUDIO_TRANSCRIBE, payload),
   onSettingsChanged: (listener) => {
     const wrapped = (_event: Electron.IpcRendererEvent, settings: AppSettings) => {
       listener(settings);

@@ -7,14 +7,18 @@ import {
 } from "@flow/core";
 import {
   IPC_CHANNELS,
+  type ApiKeySourceMap,
   type DesktopAppInfo,
   type HotkeyStatus,
   type MicPermissionStatus,
   type RecordingCommand,
+  type TranscribeAudioPayload,
+  type TranscribeIpcResult,
 } from "../shared/ipc.js";
 import type { FlowDatabase } from "./db.js";
 import type { HotkeyService } from "./hotkey-service.js";
 import type { EncryptedSecretStore } from "./secret-store.js";
+import { transcribeAudioClip } from "./transcriber.js";
 
 const { ipcMain, systemPreferences } = electron;
 
@@ -64,18 +68,33 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
     return deps.secrets.getKeyStatus();
   });
 
+  ipcMain.handle(IPC_CHANNELS.KEYS_GET_SOURCES, (): ApiKeySourceMap => {
+    return deps.secrets.getKeySources();
+  });
+
   ipcMain.handle(
     IPC_CHANNELS.KEYS_SET,
-    (_event, provider: ApiKeyProvider, apiKey: string) => {
+    (_event, provider: ApiKeyProvider, apiKey: string): ApiKeySourceMap => {
       deps.secrets.setKey(provider, apiKey);
-      return deps.secrets.getKeyStatus();
+      return deps.secrets.getKeySources();
     }
   );
 
-  ipcMain.handle(IPC_CHANNELS.KEYS_DELETE, (_event, provider: ApiKeyProvider) => {
-    deps.secrets.deleteKey(provider);
-    return deps.secrets.getKeyStatus();
-  });
+  ipcMain.handle(
+    IPC_CHANNELS.KEYS_DELETE,
+    (_event, provider: ApiKeyProvider): ApiKeySourceMap => {
+      deps.secrets.deleteKey(provider);
+      return deps.secrets.getKeySources();
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.AUDIO_TRANSCRIBE,
+    async (_event, payload: TranscribeAudioPayload): Promise<TranscribeIpcResult> => {
+      const currentSettings = deps.db.getSettings();
+      return transcribeAudioClip(deps.secrets, currentSettings, payload);
+    }
+  );
 
   ipcMain.handle(IPC_CHANNELS.HOTKEY_GET_STATUS, (): HotkeyStatus => {
     return deps.hotkeyService.getStatus();

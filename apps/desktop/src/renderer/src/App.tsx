@@ -18,13 +18,12 @@ import {
   SUPPORTED_LANGUAGES,
   findLanguageByCode,
   type ApiKeyProvider,
-  type ApiKeyStatus,
   type AppSettings,
   type CorrectionLevel,
   type OutputScript,
   type WritingStyle,
 } from "@flow/core";
-import type { DesktopAppInfo, HotkeyStatus } from "../../shared/ipc.js";
+import type { ApiKeySourceMap, DesktopAppInfo, HotkeyStatus } from "../../shared/ipc.js";
 import { RecorderPanel } from "./components/RecorderPanel.js";
 
 const PROVIDER_LABELS: Record<ApiKeyProvider, { name: string; hint: string }> = {
@@ -51,12 +50,12 @@ const CORRECTIONS: Array<{ value: CorrectionLevel; label: string; desc: string }
 export function App() {
   const [appInfo, setAppInfo] = useState<DesktopAppInfo | null>(null);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
-  const [keyStatus, setKeyStatus] = useState<ApiKeyStatus>({
-    sarvam: false,
-    groq: false,
-    gemini: false,
-    openai: false,
-    deepgram: false,
+  const [keySources, setKeySources] = useState<ApiKeySourceMap>({
+    sarvam: "missing",
+    groq: "missing",
+    gemini: "missing",
+    openai: "missing",
+    deepgram: "missing",
   });
   const [keyDrafts, setKeyDrafts] = useState<Partial<Record<ApiKeyProvider, string>>>({});
   const [hotkeyStatus, setHotkeyStatus] = useState<HotkeyStatus>({
@@ -74,16 +73,16 @@ export function App() {
 
     async function loadInitialState() {
       try {
-        const [info, loadedSettings, loadedKeys, loadedHotkeyStatus] = await Promise.all([
+        const [info, loadedSettings, loadedSources, loadedHotkeyStatus] = await Promise.all([
           window.flowApi.getAppInfo(),
           window.flowApi.getSettings(),
-          window.flowApi.getKeyStatus(),
+          window.flowApi.getKeySources(),
           window.flowApi.getHotkeyStatus(),
         ]);
         if (!active) return;
         setAppInfo(info);
         setSettings(loadedSettings);
-        setKeyStatus(loadedKeys);
+        setKeySources(loadedSources);
         setHotkeyStatus(loadedHotkeyStatus);
       } finally {
         if (active) setLoading(false);
@@ -135,8 +134,8 @@ export function App() {
     if (!draft) return;
 
     try {
-      const nextStatus = await window.flowApi.setApiKey(provider, draft);
-      setKeyStatus(nextStatus);
+      const nextSources = await window.flowApi.setApiKey(provider, draft);
+      setKeySources(nextSources);
       setKeyDrafts((prev) => ({ ...prev, [provider]: "" }));
       setStatusMessage(`${PROVIDER_LABELS[provider].name} key encrypted in OS keychain.`);
     } catch (error) {
@@ -145,9 +144,9 @@ export function App() {
   }
 
   async function handleDeleteKey(provider: ApiKeyProvider) {
-    const nextStatus = await window.flowApi.deleteApiKey(provider);
-    setKeyStatus(nextStatus);
-    setStatusMessage(`${PROVIDER_LABELS[provider].name} key removed.`);
+    const nextSources = await window.flowApi.deleteApiKey(provider);
+    setKeySources(nextSources);
+    setStatusMessage(`${PROVIDER_LABELS[provider].name} key removed from OS keychain.`);
   }
 
   async function handleReset() {
@@ -200,7 +199,7 @@ export function App() {
                       color: "var(--accent)",
                     }}
                   >
-                    Step 3 • Mic & Hotkey Ready
+                    Step 4 • Speech-to-Text Ready
                   </span>
                 </div>
                 <p className="text-xs" style={{ color: "var(--text-muted)" }}>
@@ -472,7 +471,9 @@ export function App() {
 
             <div className="space-y-2.5">
               {API_KEY_PROVIDERS.map((provider) => {
-                const isSaved = keyStatus[provider];
+                const source = keySources[provider];
+                const isInKeychain = source === "keychain";
+                const isFromEnv = source === "env";
                 const meta = PROVIDER_LABELS[provider];
                 return (
                   <div
@@ -486,9 +487,14 @@ export function App() {
                     <div>
                       <div className="flex items-center gap-2 text-xs font-semibold">
                         <span>{meta.name}</span>
-                        {isSaved && (
+                        {isInKeychain && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-500">
-                            <Check className="h-3 w-3" /> Saved
+                            <Check className="h-3 w-3" /> Keychain
+                          </span>
+                        )}
+                        {isFromEnv && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-medium text-sky-400">
+                            <Check className="h-3 w-3" /> Loaded from .env
                           </span>
                         )}
                       </div>
@@ -507,7 +513,11 @@ export function App() {
                             [provider]: e.target.value,
                           }))
                         }
-                        placeholder={isSaved ? "Enter new key to replace" : "Paste API key"}
+                        placeholder={
+                          isInKeychain || isFromEnv
+                            ? "Enter new key to override"
+                            : "Paste API key"
+                        }
                         className="w-48 rounded-lg border px-2.5 py-1.5 text-xs outline-none"
                         style={{
                           backgroundColor: "var(--bg-surface)",
@@ -524,7 +534,7 @@ export function App() {
                       >
                         Save
                       </button>
-                      {isSaved && (
+                      {isInKeychain && (
                         <button
                           type="button"
                           onClick={() => void handleDeleteKey(provider)}

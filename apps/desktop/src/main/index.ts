@@ -2,6 +2,7 @@ import path from "node:path";
 import electron from "electron";
 import { APP_NAME, type AppSettings } from "@flow/core";
 import { FlowDatabase } from "./db.js";
+import { loadLocalEnv } from "./env.js";
 import { createElectronHotkeyService } from "./hotkey.js";
 import type { HotkeyService } from "./hotkey-service.js";
 import {
@@ -34,6 +35,9 @@ if (!hasSingleInstanceLock) {
   });
 
   app.whenReady().then(() => {
+    // Load optional local .env in development so keys in .env work out of the box
+    loadLocalEnv([process.cwd(), app.getAppPath()]);
+
     // Allow microphone capture inside Flow's own renderer windows
     session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
       callback(permission === "media");

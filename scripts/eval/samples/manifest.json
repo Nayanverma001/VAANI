@@ -1,0 +1,62 @@
+[
+  {
+    "id": "hindi-to-english",
+    "label": "1. Hindi -> English (Professional)",
+    "audioFile": "hindi-to-english.wav",
+    "fallbackTranscript": "kal subah das baje team ke sath design review rakh lete hain",
+    "expectedOutput": "Let's schedule the design review with the team tomorrow morning at 10 AM.",
+    "outputLanguage": "en",
+    "outputScript": "native",
+    "writingStyle": "professional",
+    "correctionLevel": "light",
+    "spokenLanguageNote": "Hindi speech -> clean English"
+  },
+  {
+    "id": "english-to-english",
+    "label": "2. English -> English (Filler removal)",
+    "audioFile": "english-to-english.wav",
+    "fallbackTranscript": "um hey can you please send the updated pitch deck before five today",
+    "expectedOutput": "Hey, can you please send the updated pitch deck before 5 PM today?",
+    "outputLanguage": "en",
+    "outputScript": "native",
+    "writingStyle": "casual",
+    "correctionLevel": "light",
+    "spokenLanguageNote": "English speech -> clean English"
+  },
+  {
+    "id": "tamil-to-hinglish",
+    "label": "3. Tamil -> Hinglish (Roman Hindi)",
+    "audioFile": "tamil-to-hinglish.wav",
+    "fallbackTranscript": "naalai kaalai office ku seekiram varen traffic adhigama irukum",
+    "expectedOutput": "Main kal subah office jaldi aaunga, traffic zyada hoga.",
+    "outputLanguage": "hi",
+    "outputScript": "roman",
+    "writingStyle": "casual",
+    "correctionLevel": "light",
+    "spokenLanguageNote": "Tamil speech -> Roman Hinglish"
+  },
+  {
+    "id": "marathi-to-english",
+    "label": "4. Marathi -> English (Formal)",
+    "audioFile": "marathi-to-english.wav",
+    "fallbackTranscript": "aaj sandhyakali client sobat call aahe tar report pathva",
+    "expectedOutput": "We have a call with the client this evening, so please send the report.",
+    "outputLanguage": "en",
+    "outputScript": "native",
+    "writingStyle": "formal",
+    "correctionLevel": "light",
+    "spokenLanguageNote": "Marathi speech -> formal English"
+  },
+  {
+    "id": "hinglish-cleanup",
+    "label": "5. Hinglish -> Hinglish (Light cleanup)",
+    "audioFile": "hinglish-cleanup.wav",
+    "fallbackTranscript": "bhai matlab deployment ho gaya hai ab production check kar lo",
+    "expectedOutput": "Bhai, deployment ho gaya hai, ab production check kar lo.",
+    "outputLanguage": "hi",
+    "outputScript": "roman",
+    "writingStyle": "casual",
+    "correctionLevel": "light",
+    "spokenLanguageNote": "Hinglish -> Hinglish cleanup"
+  }
+]

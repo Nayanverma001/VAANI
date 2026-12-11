@@ -157,3 +157,20 @@ export type {
   DictationPipelineOutput,
 } from "./pipeline/dictate-pipeline.js";
 export { runDictationPipeline } from "./pipeline/dictate-pipeline.js";
+
+export type {
+  EvalAccuracyResult,
+  EvalCaseOutcome,
+  EvalCostEstimate,
+  EvalRouteSpec,
+  EvalSampleCase,
+} from "./eval/benchmark.js";
+export {
+  DEFAULT_EVAL_CASES,
+  DEFAULT_EVAL_ROUTES,
+  PROVIDER_REFERENCE_RATES,
+  calculateWordAccuracy,
+  estimateRouteCostUsd,
+  formatEvalSummaryMarkdown,
+  parseWavMetadata,
+} from "./eval/benchmark.js";

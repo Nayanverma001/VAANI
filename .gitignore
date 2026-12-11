@@ -24,9 +24,11 @@ release/
 logs/
 *.log
 
-# Evaluation recordings (keep directory, ignore personal audio)
+# Evaluation recordings (keep templates, ignore personal audio & temporary reports)
 scripts/eval/samples/*
 !scripts/eval/samples/.gitkeep
+!scripts/eval/samples/manifest.json
+scripts/eval/last-report.md
 
 # OS and editor noise
 .DS_Store

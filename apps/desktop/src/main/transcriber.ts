@@ -4,7 +4,9 @@ import {
   GroqTextProvider,
   ProviderError,
   SarvamSpeechProvider,
+  resolveEffectiveDictationConfig,
   runDictationPipeline,
+  type ActiveWindowInfo,
   type DictationHistoryEntry,
   type SpeechProvider,
   type TextTransformProvider,
@@ -26,10 +28,21 @@ export async function runDesktopDictation(
   db: FlowDatabase,
   secrets: EncryptedSecretStore,
   inserter: TextInserterService,
-  payload: DictateAudioPayload
+  payload: DictateAudioPayload,
+  activeWindow?: ActiveWindowInfo
 ): Promise<DictateIpcResult> {
-  const settings = db.getSettings();
+  const baseSettings = db.getSettings();
   const dictionary = db.listDictionary();
+  const customStyles = db.listCustomStyles();
+  const appRules = db.listAppRules();
+
+  // Only apply per-app rules when dictating/pasting outside Flow's own test panel
+  const resolved = resolveEffectiveDictationConfig(baseSettings, {
+    activeWindow: payload.autoInsert ? activeWindow : undefined,
+    appRules: payload.autoInsert ? appRules : [],
+    customStyles,
+  });
+  const settings = resolved.effectiveSettings;
 
   const speechProviders: SpeechProvider[] = [];
   const sarvamKey = secrets.getDecryptedKey("sarvam");
@@ -60,6 +73,7 @@ export async function runDesktopDictation(
       audioWav: wavBytes,
       durationMs: payload.durationMs,
       settings,
+      customStyleInstructions: resolved.customStyleInstructions,
       dictionary,
       speechProviders,
       textProviders,
@@ -96,7 +110,10 @@ export async function runDesktopDictation(
         transformProvider: output.transformProviderName
           ? `${output.transformProviderName} (${output.transformModel ?? ""})`.trim()
           : undefined,
-        targetApp: payload.targetAppLabel ?? (payload.autoInsert ? "Active Window" : "Flow"),
+        targetApp:
+          resolved.targetAppLabel ??
+          payload.targetAppLabel ??
+          (payload.autoInsert ? "Active Window" : "Flow"),
         insertionMethod: insertion.method,
         sttMs: output.latency.sttMs,
         transformMs: output.latency.transformMs,

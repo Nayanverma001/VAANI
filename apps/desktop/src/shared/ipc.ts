@@ -1,12 +1,17 @@
 import type {
+  ActiveWindowInfo,
   ApiKeyProvider,
   ApiKeyStatus,
   AppSettings,
+  AppStyleRule,
+  CustomStyle,
   DictationHistoryEntry,
   DictationPipelineOutput,
   DictionaryEntry,
   HotkeyMode,
   InsertionMethod,
+  NewAppStyleRule,
+  NewCustomStyle,
   NewDictionaryEntry,
   OutputScript,
   ProviderFailureCode,
@@ -32,9 +37,18 @@ export const IPC_CHANNELS = {
   DICT_ADD: "flow:dict:add",
   DICT_DELETE: "flow:dict:delete",
   HISTORY_LIST: "flow:history:list",
+  HISTORY_UPDATE: "flow:history:update",
   HISTORY_DELETE: "flow:history:delete",
   HISTORY_CLEAR: "flow:history:clear",
   HISTORY_CHANGED: "flow:history:changed",
+  STYLES_LIST: "flow:styles:list",
+  STYLES_ADD: "flow:styles:add",
+  STYLES_DELETE: "flow:styles:delete",
+  APP_RULES_LIST: "flow:app-rules:list",
+  APP_RULES_ADD: "flow:app-rules:add",
+  APP_RULES_TOGGLE: "flow:app-rules:toggle",
+  APP_RULES_DELETE: "flow:app-rules:delete",
+  ACTIVE_WINDOW_GET: "flow:active-window:get",
   HOTKEY_GET_STATUS: "flow:hotkey:get-status",
   HOTKEY_STATUS_CHANGED: "flow:hotkey:status-changed",
   RECORDING_COMMAND: "flow:recording:command",
@@ -157,8 +171,17 @@ export interface FlowDesktopApi {
   addDictionaryEntry(entry: NewDictionaryEntry): Promise<DictionaryEntry>;
   deleteDictionaryEntry(id: string): Promise<void>;
   listHistory(limit?: number): Promise<DictationHistoryEntry[]>;
+  updateHistoryEntry(id: string, finalText: string): Promise<DictationHistoryEntry | undefined>;
   deleteHistoryEntry(id: string): Promise<void>;
   clearHistory(): Promise<void>;
+  listCustomStyles(): Promise<CustomStyle[]>;
+  addCustomStyle(style: NewCustomStyle): Promise<CustomStyle>;
+  deleteCustomStyle(id: string): Promise<void>;
+  listAppRules(): Promise<AppStyleRule[]>;
+  addAppRule(rule: NewAppStyleRule): Promise<AppStyleRule>;
+  setAppRuleEnabled(id: string, enabled: boolean): Promise<void>;
+  deleteAppRule(id: string): Promise<void>;
+  getLastActiveWindow(): Promise<ActiveWindowInfo | undefined>;
   getHotkeyStatus(): Promise<HotkeyStatus>;
   toggleManualRecording(): Promise<void>;
   syncRecordingState(isRecording: boolean): Promise<void>;

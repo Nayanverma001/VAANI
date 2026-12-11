@@ -1,6 +1,7 @@
 import path from "node:path";
 import electron from "electron";
-import { APP_NAME, type AppSettings } from "@flow/core";
+import { APP_NAME, type ActiveWindowInfo, type AppSettings } from "@flow/core";
+import { ActiveWindowService } from "./active-window.js";
 import { FlowDatabase } from "./db.js";
 import { loadLocalEnv } from "./env.js";
 import { createElectronHotkeyService } from "./hotkey.js";
@@ -64,6 +65,9 @@ if (!hasSingleInstanceLock) {
     db = new FlowDatabase(dbPath);
     const secrets = createElectronSecretStore(db);
     inserter = createElectronTextInserter();
+    const activeWindow = new ActiveWindowService();
+    let capturedWindowPromise: Promise<ActiveWindowInfo | undefined> =
+      Promise.resolve(undefined);
 
     mainWindow = createMainWindow();
     pillWindow = createPillWindow();
@@ -74,6 +78,9 @@ if (!hasSingleInstanceLock) {
     hotkeyService = createElectronHotkeyService(initialSettings, {
       onRecordingCommand: (command) => {
         if (command.action === "start") {
+          capturedWindowPromise = activeWindow.capture({
+            preferExternal: command.source === "hotkey",
+          });
           pillController?.showListening();
         }
         if (mainWindow) {
@@ -139,6 +146,11 @@ if (!hasSingleInstanceLock) {
       hotkeyService,
       inserter,
       pillController,
+      activeWindow,
+      getCapturedRecordingWindow: async () => {
+        const captured = await capturedWindowPromise;
+        return captured ?? (await activeWindow.capture({ preferExternal: true }));
+      },
       getMainWindow: () => mainWindow!.getWindow(),
       showMainWindow: () => mainWindow?.showAndFocus(),
       onSettingsUpdated: syncAfterSettingsChange,

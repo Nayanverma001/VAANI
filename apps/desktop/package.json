@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@flow/core": "workspace:*",
+    "koffi": "^3.5.0",
     "lucide-react": "^1.89.0",
     "motion": "^15.0.2",
     "react": "^19.3.1",

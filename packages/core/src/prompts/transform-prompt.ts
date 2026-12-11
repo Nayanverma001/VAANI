@@ -9,6 +9,7 @@ export interface PromptBuildInput {
   outputScript: OutputScript;
   writingStyle: WritingStyle;
   correctionLevel: CorrectionLevel;
+  customStyleInstructions?: string;
   dictionary?: readonly DictionaryEntry[];
   detectedInputLanguage?: string;
 }
@@ -23,10 +24,13 @@ export interface BuiltTransformPrompt {
  * for ultra-low-latency raw dictation.
  */
 export function chooseSmartSpeechPlan(
-  settings: Pick<AppSettings, "outputLanguage" | "outputScript" | "correctionLevel">,
+  settings: Pick<AppSettings, "outputLanguage" | "outputScript" | "correctionLevel"> & {
+    customStyleInstructions?: string;
+  },
   primarySpeechProviderId: string
 ): { mode: SpeechMode; canSkipTransform: boolean } {
-  const isRaw = settings.correctionLevel === "raw";
+  const hasCustomInstructions = Boolean(settings.customStyleInstructions?.trim());
+  const isRaw = settings.correctionLevel === "raw" && !hasCustomInstructions;
   const isSarvam = primarySpeechProviderId === "sarvam";
 
   if (isRaw) {
@@ -123,6 +127,13 @@ export function buildTransformPrompt(
   } else {
     rules.push(
       "Style EXACT WORDS: stay as literal and faithful to the speaker's wording as possible within the target language."
+    );
+  }
+
+  const customInstructions = options.customStyleInstructions?.trim();
+  if (customInstructions) {
+    rules.push(
+      `CUSTOM USER STYLE INSTRUCTIONS (apply these consistently while preserving all facts): ${customInstructions}`
     );
   }
 

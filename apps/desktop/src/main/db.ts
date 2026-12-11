@@ -7,9 +7,13 @@ import {
   normalizeSettings,
   type ApiKeyProvider,
   type AppSettings,
+  type AppStyleRule,
+  type CustomStyle,
   type DictationHistoryEntry,
   type DictionaryEntry,
   type InsertionMethod,
+  type NewAppStyleRule,
+  type NewCustomStyle,
   type NewDictationHistoryEntry,
   type NewDictionaryEntry,
   type SettingsStore,
@@ -74,6 +78,27 @@ export class FlowDatabase implements SettingsStore {
         stt_ms INTEGER NOT NULL,
         transform_ms INTEGER NOT NULL,
         total_ms INTEGER NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS custom_styles (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+        base_style TEXT NOT NULL,
+        instructions TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS app_rules (
+        id TEXT PRIMARY KEY,
+        app_pattern TEXT NOT NULL COLLATE NOCASE UNIQUE,
+        label TEXT NOT NULL,
+        writing_style TEXT,
+        custom_style_id TEXT,
+        output_language TEXT,
+        output_script TEXT,
+        correction_level TEXT,
+        enabled INTEGER NOT NULL DEFAULT 1,
         created_at TEXT NOT NULL
       );
     `);
@@ -246,43 +271,44 @@ export class FlowDatabase implements SettingsStore {
          ORDER BY created_at DESC
          LIMIT ?`
       )
-      .all(safeLimit) as Array<{
-      id: string;
-      raw_transcript: string;
-      final_text: string;
-      output_language: string;
-      output_script: DictationHistoryEntry["outputScript"];
-      writing_style: DictationHistoryEntry["writingStyle"];
-      correction_level: DictationHistoryEntry["correctionLevel"];
-      detected_language: string | null;
-      speech_provider: string;
-      transform_provider: string | null;
-      target_app: string | null;
-      insertion_method: InsertionMethod;
-      stt_ms: number;
-      transform_ms: number;
-      total_ms: number;
-      created_at: string;
-    }>;
+      .all(safeLimit) as unknown as HistoryRow[];
 
-    return rows.map((row) => ({
-      id: row.id,
-      rawTranscript: row.raw_transcript,
-      finalText: row.final_text,
-      outputLanguage: row.output_language,
-      outputScript: row.output_script,
-      writingStyle: row.writing_style,
-      correctionLevel: row.correction_level,
-      detectedLanguage: row.detected_language ?? undefined,
-      speechProvider: row.speech_provider,
-      transformProvider: row.transform_provider ?? undefined,
-      targetApp: row.target_app ?? undefined,
-      insertionMethod: row.insertion_method,
-      sttMs: row.stt_ms,
-      transformMs: row.transform_ms,
-      totalMs: row.total_ms,
-      createdAt: row.created_at,
-    }));
+    return rows.map(mapHistoryRow);
+  }
+
+  getHistoryEntry(id: string): DictationHistoryEntry | undefined {
+    const row = this.db
+      .prepare(
+        `SELECT id, raw_transcript, final_text, output_language, output_script,
+                writing_style, correction_level, detected_language, speech_provider,
+                transform_provider, target_app, insertion_method, stt_ms,
+                transform_ms, total_ms, created_at
+         FROM history
+         WHERE id = ?`
+      )
+      .get(id) as unknown as HistoryRow | undefined;
+
+    return row ? mapHistoryRow(row) : undefined;
+  }
+
+  updateHistoryEntry(
+    id: string,
+    patch: { finalText: string }
+  ): DictationHistoryEntry | undefined {
+    const cleanText = patch.finalText.trim();
+    if (!cleanText) {
+      throw new Error("History entry text cannot be empty.");
+    }
+
+    const result = this.db
+      .prepare("UPDATE history SET final_text = ? WHERE id = ?")
+      .run(cleanText, id);
+
+    if (result.changes === 0) {
+      return undefined;
+    }
+
+    return this.getHistoryEntry(id);
   }
 
   addHistoryEntry(entry: NewDictationHistoryEntry): DictationHistoryEntry {
@@ -332,9 +358,265 @@ export class FlowDatabase implements SettingsStore {
     this.db.exec("DELETE FROM history;");
   }
 
+  listCustomStyles(): CustomStyle[] {
+    const rows = this.db
+      .prepare(
+        "SELECT id, name, base_style, instructions, created_at FROM custom_styles ORDER BY created_at DESC"
+      )
+      .all() as unknown as CustomStyleRow[];
+
+    return rows.map(mapCustomStyleRow);
+  }
+
+  addCustomStyle(input: NewCustomStyle): CustomStyle {
+    const name = input.name.trim();
+    const instructions = input.instructions.trim();
+    if (!name || !instructions) {
+      throw new Error("Custom style name and instructions are required.");
+    }
+
+    const baseStyle = input.baseStyle ?? "professional";
+    const existing = this.db
+      .prepare("SELECT id, created_at FROM custom_styles WHERE name = ?")
+      .get(name) as { id: string; created_at: string } | undefined;
+
+    if (existing) {
+      this.db
+        .prepare("UPDATE custom_styles SET name = ?, base_style = ?, instructions = ? WHERE id = ?")
+        .run(name, baseStyle, instructions, existing.id);
+      return {
+        id: existing.id,
+        name,
+        baseStyle,
+        instructions,
+        createdAt: existing.created_at,
+      };
+    }
+
+    const id = randomUUID();
+    const createdAt = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO custom_styles (id, name, base_style, instructions, created_at)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .run(id, name, baseStyle, instructions, createdAt);
+
+    return {
+      id,
+      name,
+      baseStyle,
+      instructions,
+      createdAt,
+    };
+  }
+
+  deleteCustomStyle(id: string): void {
+    this.db.prepare("DELETE FROM custom_styles WHERE id = ?").run(id);
+    this.db
+      .prepare("UPDATE app_rules SET custom_style_id = NULL WHERE custom_style_id = ?")
+      .run(id);
+
+    const current = this.getSettings();
+    if (current.activeCustomStyleId === id) {
+      this.updateSettings({ activeCustomStyleId: undefined });
+    }
+  }
+
+  listAppRules(): AppStyleRule[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id, app_pattern, label, writing_style, custom_style_id,
+                output_language, output_script, correction_level, enabled, created_at
+         FROM app_rules
+         ORDER BY created_at DESC`
+      )
+      .all() as unknown as AppRuleRow[];
+
+    return rows.map(mapAppRuleRow);
+  }
+
+  addAppRule(input: NewAppStyleRule): AppStyleRule {
+    const appPattern = input.appPattern.trim();
+    if (!appPattern) {
+      throw new Error("App pattern cannot be empty.");
+    }
+
+    const label = input.label?.trim() || appPattern;
+    const enabled = input.enabled ?? true;
+    const existing = this.db
+      .prepare("SELECT id, created_at FROM app_rules WHERE app_pattern = ?")
+      .get(appPattern) as { id: string; created_at: string } | undefined;
+
+    if (existing) {
+      this.db
+        .prepare(
+          `UPDATE app_rules
+           SET app_pattern = ?, label = ?, writing_style = ?, custom_style_id = ?,
+               output_language = ?, output_script = ?, correction_level = ?, enabled = ?
+           WHERE id = ?`
+        )
+        .run(
+          appPattern,
+          label,
+          input.writingStyle ?? null,
+          input.customStyleId ?? null,
+          input.outputLanguage ?? null,
+          input.outputScript ?? null,
+          input.correctionLevel ?? null,
+          enabled ? 1 : 0,
+          existing.id
+        );
+
+      return {
+        id: existing.id,
+        appPattern,
+        label,
+        writingStyle: input.writingStyle,
+        customStyleId: input.customStyleId,
+        outputLanguage: input.outputLanguage,
+        outputScript: input.outputScript,
+        correctionLevel: input.correctionLevel,
+        enabled,
+        createdAt: existing.created_at,
+      };
+    }
+
+    const id = randomUUID();
+    const createdAt = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO app_rules (
+          id, app_pattern, label, writing_style, custom_style_id,
+          output_language, output_script, correction_level, enabled, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        id,
+        appPattern,
+        label,
+        input.writingStyle ?? null,
+        input.customStyleId ?? null,
+        input.outputLanguage ?? null,
+        input.outputScript ?? null,
+        input.correctionLevel ?? null,
+        enabled ? 1 : 0,
+        createdAt
+      );
+
+    return {
+      id,
+      appPattern,
+      label,
+      writingStyle: input.writingStyle,
+      customStyleId: input.customStyleId,
+      outputLanguage: input.outputLanguage,
+      outputScript: input.outputScript,
+      correctionLevel: input.correctionLevel,
+      enabled,
+      createdAt,
+    };
+  }
+
+  setAppRuleEnabled(id: string, enabled: boolean): void {
+    this.db
+      .prepare("UPDATE app_rules SET enabled = ? WHERE id = ?")
+      .run(enabled ? 1 : 0, id);
+  }
+
+  deleteAppRule(id: string): void {
+    this.db.prepare("DELETE FROM app_rules WHERE id = ?").run(id);
+  }
+
   close(): void {
     this.db.close();
   }
+}
+
+interface HistoryRow {
+  id: string;
+  raw_transcript: string;
+  final_text: string;
+  output_language: string;
+  output_script: DictationHistoryEntry["outputScript"];
+  writing_style: DictationHistoryEntry["writingStyle"];
+  correction_level: DictationHistoryEntry["correctionLevel"];
+  detected_language: string | null;
+  speech_provider: string;
+  transform_provider: string | null;
+  target_app: string | null;
+  insertion_method: InsertionMethod;
+  stt_ms: number;
+  transform_ms: number;
+  total_ms: number;
+  created_at: string;
+}
+
+interface CustomStyleRow {
+  id: string;
+  name: string;
+  base_style: CustomStyle["baseStyle"];
+  instructions: string;
+  created_at: string;
+}
+
+interface AppRuleRow {
+  id: string;
+  app_pattern: string;
+  label: string;
+  writing_style: AppStyleRule["writingStyle"] | null;
+  custom_style_id: string | null;
+  output_language: string | null;
+  output_script: AppStyleRule["outputScript"] | null;
+  correction_level: AppStyleRule["correctionLevel"] | null;
+  enabled: number;
+  created_at: string;
+}
+
+function mapHistoryRow(row: HistoryRow): DictationHistoryEntry {
+  return {
+    id: row.id,
+    rawTranscript: row.raw_transcript,
+    finalText: row.final_text,
+    outputLanguage: row.output_language,
+    outputScript: row.output_script,
+    writingStyle: row.writing_style,
+    correctionLevel: row.correction_level,
+    detectedLanguage: row.detected_language ?? undefined,
+    speechProvider: row.speech_provider,
+    transformProvider: row.transform_provider ?? undefined,
+    targetApp: row.target_app ?? undefined,
+    insertionMethod: row.insertion_method,
+    sttMs: row.stt_ms,
+    transformMs: row.transform_ms,
+    totalMs: row.total_ms,
+    createdAt: row.created_at,
+  };
+}
+
+function mapCustomStyleRow(row: CustomStyleRow): CustomStyle {
+  return {
+    id: row.id,
+    name: row.name,
+    baseStyle: row.base_style,
+    instructions: row.instructions,
+    createdAt: row.created_at,
+  };
+}
+
+function mapAppRuleRow(row: AppRuleRow): AppStyleRule {
+  return {
+    id: row.id,
+    appPattern: row.app_pattern,
+    label: row.label,
+    writingStyle: row.writing_style ?? undefined,
+    customStyleId: row.custom_style_id ?? undefined,
+    outputLanguage: row.output_language ?? undefined,
+    outputScript: row.output_script ?? undefined,
+    correctionLevel: row.correction_level ?? undefined,
+    enabled: row.enabled === 1,
+    createdAt: row.created_at,
+  };
 }
 
 function parseVariants(rawJson: string): string[] {

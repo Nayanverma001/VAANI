@@ -2,10 +2,15 @@ import electron, { type BrowserWindow } from "electron";
 import {
   APP_NAME,
   APP_VERSION,
+  type ActiveWindowInfo,
   type ApiKeyProvider,
   type AppSettings,
+  type AppStyleRule,
+  type CustomStyle,
   type DictationHistoryEntry,
   type DictionaryEntry,
+  type NewAppStyleRule,
+  type NewCustomStyle,
   type NewDictionaryEntry,
 } from "@flow/core";
 import {
@@ -21,6 +26,7 @@ import {
   type RecordingCommand,
   type UndoInsertionResult,
 } from "../shared/ipc.js";
+import type { ActiveWindowService } from "./active-window.js";
 import type { FlowDatabase } from "./db.js";
 import type { HotkeyService } from "./hotkey-service.js";
 import type { TextInserterService } from "./inserter-service.js";
@@ -40,6 +46,8 @@ interface IpcDependencies {
   hotkeyService: HotkeyService;
   inserter: TextInserterService;
   pillController: PillStateController;
+  activeWindow: ActiveWindowService;
+  getCapturedRecordingWindow: () => Promise<ActiveWindowInfo | undefined>;
   getMainWindow: () => BrowserWindow;
   showMainWindow: () => void;
   onSettingsUpdated: (settings: AppSettings) => void;
@@ -129,6 +137,15 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
     }
   );
 
+  ipcMain.handle(
+    IPC_CHANNELS.HISTORY_UPDATE,
+    (_event, id: string, finalText: string): DictationHistoryEntry | undefined => {
+      const updated = deps.db.updateHistoryEntry(id, { finalText });
+      broadcastHistoryChanged(deps.getMainWindow());
+      return updated;
+    }
+  );
+
   ipcMain.handle(IPC_CHANNELS.HISTORY_DELETE, (_event, id: string): void => {
     deps.db.deleteHistoryEntry(id);
     broadcastHistoryChanged(deps.getMainWindow());
@@ -139,16 +156,68 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
     broadcastHistoryChanged(deps.getMainWindow());
   });
 
+  ipcMain.handle(IPC_CHANNELS.STYLES_LIST, (): CustomStyle[] => {
+    return deps.db.listCustomStyles();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.STYLES_ADD,
+    (_event, style: NewCustomStyle): CustomStyle => {
+      return deps.db.addCustomStyle(style);
+    }
+  );
+
+  ipcMain.handle(IPC_CHANNELS.STYLES_DELETE, (_event, id: string): void => {
+    deps.db.deleteCustomStyle(id);
+    const latestSettings = deps.db.getSettings();
+    deps.onSettingsUpdated(latestSettings);
+    broadcastSettings(deps.getMainWindow(), latestSettings);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.APP_RULES_LIST, (): AppStyleRule[] => {
+    return deps.db.listAppRules();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.APP_RULES_ADD,
+    (_event, rule: NewAppStyleRule): AppStyleRule => {
+      return deps.db.addAppRule(rule);
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.APP_RULES_TOGGLE,
+    (_event, id: string, enabled: boolean): void => {
+      deps.db.setAppRuleEnabled(id, Boolean(enabled));
+    }
+  );
+
+  ipcMain.handle(IPC_CHANNELS.APP_RULES_DELETE, (_event, id: string): void => {
+    deps.db.deleteAppRule(id);
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.ACTIVE_WINDOW_GET,
+    async (): Promise<ActiveWindowInfo | undefined> => {
+      return (await deps.activeWindow.capture({ preferExternal: true })) ??
+        deps.activeWindow.getLastExternalWindow();
+    }
+  );
+
   ipcMain.handle(
     IPC_CHANNELS.DICTATE_RUN,
     async (_event, payload: DictateAudioPayload): Promise<DictateIpcResult> => {
       deps.pillController.showProcessing();
+      const targetWindow = payload.autoInsert
+        ? await deps.getCapturedRecordingWindow()
+        : undefined;
 
       const result = await runDesktopDictation(
         deps.db,
         deps.secrets,
         deps.inserter,
-        payload
+        payload,
+        targetWindow
       );
 
       if (result.ok) {

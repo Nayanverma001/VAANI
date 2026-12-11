@@ -25,6 +25,8 @@ export interface DictationPipelineInput {
   dictionary?: readonly DictionaryEntry[];
   speechProviders: readonly SpeechProvider[];
   textProviders: readonly TextTransformProvider[];
+  /** Optional custom writing style instructions layered onto the LLM transform prompt. */
+  customStyleInstructions?: string;
   /** Optional explicit STT mode override (for testing/evaluation). */
   speechModeOverride?: SpeechMode;
 }
@@ -67,7 +69,15 @@ export async function runDictationPipeline(
     input.settings.providerPreference
   );
   const primarySpeechId = orderedSpeech[0]?.id ?? "none";
-  const plan = chooseSmartSpeechPlan(input.settings, primarySpeechId);
+  const plan = chooseSmartSpeechPlan(
+    {
+      outputLanguage: input.settings.outputLanguage,
+      outputScript: input.settings.outputScript,
+      correctionLevel: input.settings.correctionLevel,
+      customStyleInstructions: input.customStyleInstructions,
+    },
+    primarySpeechId
+  );
   const requestedMode = input.speechModeOverride ?? plan.mode;
 
   const sttOutput = await transcribeWithFallback(
@@ -143,6 +153,7 @@ export async function runDictationPipeline(
       outputScript: input.settings.outputScript,
       writingStyle: input.settings.writingStyle,
       correctionLevel: input.settings.correctionLevel,
+      customStyleInstructions: input.customStyleInstructions,
       dictionary,
     },
     input.settings.providerPreference

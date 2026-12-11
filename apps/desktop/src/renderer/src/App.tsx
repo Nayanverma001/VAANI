@@ -19,9 +19,13 @@ import {
   findLanguageByCode,
   type ApiKeyProvider,
   type AppSettings,
+  type AppStyleRule,
   type CorrectionLevel,
+  type CustomStyle,
   type DictationHistoryEntry,
   type DictionaryEntry,
+  type NewAppStyleRule,
+  type NewCustomStyle,
   type NewDictionaryEntry,
   type OutputScript,
   type WritingStyle,
@@ -30,6 +34,7 @@ import type { ApiKeySourceMap, DesktopAppInfo, HotkeyStatus } from "../../shared
 import { DictionaryPanel } from "./components/DictionaryPanel.js";
 import { HistoryPanel } from "./components/HistoryPanel.js";
 import { RecorderPanel } from "./components/RecorderPanel.js";
+import { StylesPanel } from "./components/StylesPanel.js";
 
 const PROVIDER_LABELS: Record<ApiKeyProvider, { name: string; hint: string }> = {
   sarvam: { name: "Sarvam AI", hint: "Route A — India-first speech & translation" },
@@ -65,6 +70,8 @@ export function App() {
   const [keyDrafts, setKeyDrafts] = useState<Partial<Record<ApiKeyProvider, string>>>({});
   const [dictionary, setDictionary] = useState<DictionaryEntry[]>([]);
   const [history, setHistory] = useState<DictationHistoryEntry[]>([]);
+  const [customStyles, setCustomStyles] = useState<CustomStyle[]>([]);
+  const [appRules, setAppRules] = useState<AppStyleRule[]>([]);
   const [hotkeyStatus, setHotkeyStatus] = useState<HotkeyStatus>({
     active: false,
     hotkey: DEFAULT_APP_SETTINGS.hotkey,
@@ -80,15 +87,25 @@ export function App() {
 
     async function loadInitialState() {
       try {
-        const [info, loadedSettings, loadedSources, loadedHotkeyStatus, loadedDict, loadedHistory] =
-          await Promise.all([
-            window.flowApi.getAppInfo(),
-            window.flowApi.getSettings(),
-            window.flowApi.getKeySources(),
-            window.flowApi.getHotkeyStatus(),
-            window.flowApi.listDictionary(),
-            window.flowApi.listHistory(50),
-          ]);
+        const [
+          info,
+          loadedSettings,
+          loadedSources,
+          loadedHotkeyStatus,
+          loadedDict,
+          loadedHistory,
+          loadedStyles,
+          loadedRules,
+        ] = await Promise.all([
+          window.flowApi.getAppInfo(),
+          window.flowApi.getSettings(),
+          window.flowApi.getKeySources(),
+          window.flowApi.getHotkeyStatus(),
+          window.flowApi.listDictionary(),
+          window.flowApi.listHistory(50),
+          window.flowApi.listCustomStyles(),
+          window.flowApi.listAppRules(),
+        ]);
         if (!active) return;
         setAppInfo(info);
         setSettings(loadedSettings);
@@ -96,6 +113,8 @@ export function App() {
         setHotkeyStatus(loadedHotkeyStatus);
         setDictionary(loadedDict);
         setHistory(loadedHistory);
+        setCustomStyles(loadedStyles);
+        setAppRules(loadedRules);
       } finally {
         if (active) setLoading(false);
       }
@@ -188,6 +207,61 @@ export function App() {
     setStatusMessage("History cleared.");
   }
 
+  async function handleUpdateHistory(id: string, finalText: string) {
+    const updated = await window.flowApi.updateHistoryEntry(id, finalText);
+    if (updated) {
+      setHistory((prev) => prev.map((item) => (item.id === id ? updated : item)));
+      setStatusMessage("History updated — click any detected term below to teach Flow.");
+    }
+    return updated;
+  }
+
+  async function handleSelectCustomStyle(id: string | undefined) {
+    await patchSettings(
+      { activeCustomStyleId: id },
+      id ? "Custom writing style enabled." : "Cleared custom style; using preset."
+    );
+  }
+
+  async function handleAddCustomStyle(style: NewCustomStyle) {
+    const created = await window.flowApi.addCustomStyle(style);
+    const updated = await window.flowApi.listCustomStyles();
+    setCustomStyles(updated);
+    await patchSettings(
+      { activeCustomStyleId: created.id },
+      `Saved & activated "${created.name}".`
+    );
+  }
+
+  async function handleDeleteCustomStyle(id: string) {
+    await window.flowApi.deleteCustomStyle(id);
+    const [updatedStyles, updatedRules] = await Promise.all([
+      window.flowApi.listCustomStyles(),
+      window.flowApi.listAppRules(),
+    ]);
+    setCustomStyles(updatedStyles);
+    setAppRules(updatedRules);
+  }
+
+  async function handleAddAppRule(rule: NewAppStyleRule) {
+    await window.flowApi.addAppRule(rule);
+    const updated = await window.flowApi.listAppRules();
+    setAppRules(updated);
+    setStatusMessage(`Saved app rule for "${rule.appPattern}".`);
+  }
+
+  async function handleToggleAppRule(id: string, enabled: boolean) {
+    await window.flowApi.setAppRuleEnabled(id, enabled);
+    setAppRules((prev) =>
+      prev.map((rule) => (rule.id === id ? { ...rule, enabled } : rule))
+    );
+  }
+
+  async function handleDeleteAppRule(id: string) {
+    await window.flowApi.deleteAppRule(id);
+    setAppRules((prev) => prev.filter((rule) => rule.id !== id));
+  }
+
   async function handleReset() {
     const reset = await window.flowApi.resetSettings();
     setSettings(reset);
@@ -238,7 +312,7 @@ export function App() {
                       color: "var(--accent)",
                     }}
                   >
-                    Step 7 • Floating Pill & Phase 1 Complete
+                    Step A • Learning & App Styles
                   </span>
                 </div>
                 <p className="text-xs" style={{ color: "var(--text-muted)" }}>
@@ -413,7 +487,7 @@ export function App() {
                       type="button"
                       onClick={() =>
                         void patchSettings(
-                          { writingStyle: style.value },
+                          { writingStyle: style.value, activeCustomStyleId: undefined },
                           `Style set to ${style.label}.`
                         )
                       }
@@ -487,11 +561,27 @@ export function App() {
             </div>
           </section>
 
+          {/* Custom Styles & Per-App Auto Rules */}
+          <StylesPanel
+            customStyles={customStyles}
+            activeCustomStyleId={settings.activeCustomStyleId}
+            appRules={appRules}
+            onSelectCustomStyle={handleSelectCustomStyle}
+            onAddCustomStyle={handleAddCustomStyle}
+            onDeleteCustomStyle={handleDeleteCustomStyle}
+            onAddAppRule={handleAddAppRule}
+            onToggleAppRule={handleToggleAppRule}
+            onDeleteAppRule={handleDeleteAppRule}
+            onDetectLastWindow={() => window.flowApi.getLastActiveWindow()}
+          />
+
           {/* Recent History */}
           <HistoryPanel
             entries={history}
             onDelete={handleDeleteHistory}
             onClear={handleClearHistory}
+            onUpdate={handleUpdateHistory}
+            onLearnTerm={handleAddDictionary}
           />
 
           {/* Personal Dictionary */}

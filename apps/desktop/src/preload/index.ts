@@ -1,5 +1,11 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { ApiKeyProvider, AppSettings, NewDictionaryEntry } from "@flow/core";
+import type {
+  ApiKeyProvider,
+  AppSettings,
+  NewAppStyleRule,
+  NewCustomStyle,
+  NewDictionaryEntry,
+} from "@flow/core";
 import {
   IPC_CHANNELS,
   type DictateAudioPayload,
@@ -33,9 +39,24 @@ const flowApi: FlowDesktopApi = {
     ipcRenderer.invoke(IPC_CHANNELS.DICT_DELETE, id),
   listHistory: (limit?: number) =>
     ipcRenderer.invoke(IPC_CHANNELS.HISTORY_LIST, limit),
+  updateHistoryEntry: (id: string, finalText: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HISTORY_UPDATE, id, finalText),
   deleteHistoryEntry: (id: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.HISTORY_DELETE, id),
   clearHistory: () => ipcRenderer.invoke(IPC_CHANNELS.HISTORY_CLEAR),
+  listCustomStyles: () => ipcRenderer.invoke(IPC_CHANNELS.STYLES_LIST),
+  addCustomStyle: (style: NewCustomStyle) =>
+    ipcRenderer.invoke(IPC_CHANNELS.STYLES_ADD, style),
+  deleteCustomStyle: (id: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.STYLES_DELETE, id),
+  listAppRules: () => ipcRenderer.invoke(IPC_CHANNELS.APP_RULES_LIST),
+  addAppRule: (rule: NewAppStyleRule) =>
+    ipcRenderer.invoke(IPC_CHANNELS.APP_RULES_ADD, rule),
+  setAppRuleEnabled: (id: string, enabled: boolean) =>
+    ipcRenderer.invoke(IPC_CHANNELS.APP_RULES_TOGGLE, id, enabled),
+  deleteAppRule: (id: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.APP_RULES_DELETE, id),
+  getLastActiveWindow: () => ipcRenderer.invoke(IPC_CHANNELS.ACTIVE_WINDOW_GET),
   getHotkeyStatus: () => ipcRenderer.invoke(IPC_CHANNELS.HOTKEY_GET_STATUS),
   toggleManualRecording: () => ipcRenderer.invoke(IPC_CHANNELS.RECORDING_TOGGLE_MANUAL),
   syncRecordingState: (isRecording: boolean) =>

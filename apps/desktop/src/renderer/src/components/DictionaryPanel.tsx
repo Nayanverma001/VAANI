@@ -101,10 +101,21 @@ export function DictionaryPanel({ entries, onAdd, onDelete }: DictionaryPanelPro
                 borderColor: "var(--border-subtle)",
               }}
             >
-              <div>
+              <div className="flex items-center gap-1.5">
                 <span className="font-semibold">{entry.term}</span>
+                {entry.autoLearned && (
+                  <span
+                    className="rounded-full px-1.5 py-0.5 text-[10px] font-medium"
+                    style={{
+                      backgroundColor: "var(--accent-soft)",
+                      color: "var(--accent)",
+                    }}
+                  >
+                    Learned
+                  </span>
+                )}
                 {entry.spokenVariants.length > 0 && (
-                  <span className="ml-1.5 text-[11px]" style={{ color: "var(--text-muted)" }}>
+                  <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
                     ← {entry.spokenVariants.join(", ")}
                   </span>
                 )}

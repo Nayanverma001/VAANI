@@ -6,4 +6,5 @@ packages:
 allowBuilds:
   electron: true
   esbuild: true
+  koffi: true
   "uiohook-napi": true

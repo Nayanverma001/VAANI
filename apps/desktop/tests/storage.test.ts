@@ -152,6 +152,12 @@ describe("FlowDatabase settings & EncryptedSecretStore", () => {
       expect(db.listHistory()).toHaveLength(1);
       expect(db.listHistory()[0]?.insertionMethod).toBe("clipboard-paste");
 
+      const updatedHistory = db.updateHistoryEntry(entry.id, {
+        finalText: "Let's meet at 5 PM tomorrow.",
+      });
+      expect(updatedHistory?.finalText).toBe("Let's meet at 5 PM tomorrow.");
+      expect(db.getHistoryEntry(entry.id)?.finalText).toBe("Let's meet at 5 PM tomorrow.");
+
       db.deleteHistoryEntry(entry.id);
       expect(db.listHistory()).toHaveLength(0);
 
@@ -170,6 +176,45 @@ describe("FlowDatabase settings & EncryptedSecretStore", () => {
       });
       db.clearHistory();
       expect(db.listHistory()).toHaveLength(0);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("stores, updates, and deletes custom styles and per-app rules in SQLite", () => {
+    const db = new FlowDatabase(":memory:");
+    try {
+      const style = db.addCustomStyle({
+        name: "Founder crisp",
+        baseStyle: "professional",
+        instructions: "Keep replies under 3 bullet points.",
+      });
+      expect(db.listCustomStyles()).toHaveLength(1);
+      db.updateSettings({ activeCustomStyleId: style.id });
+      expect(db.getSettings().activeCustomStyleId).toBe(style.id);
+
+      const rule = db.addAppRule({
+        appPattern: "whatsapp",
+        label: "WhatsApp",
+        writingStyle: "casual",
+        customStyleId: style.id,
+        outputLanguage: "hi",
+        outputScript: "roman",
+      });
+      expect(db.listAppRules()).toHaveLength(1);
+      expect(rule.enabled).toBe(true);
+
+      db.setAppRuleEnabled(rule.id, false);
+      expect(db.listAppRules()[0]?.enabled).toBe(false);
+
+      // Deleting custom style clears references cleanly
+      db.deleteCustomStyle(style.id);
+      expect(db.listCustomStyles()).toHaveLength(0);
+      expect(db.listAppRules()[0]?.customStyleId).toBeUndefined();
+      expect(db.getSettings().activeCustomStyleId).toBeUndefined();
+
+      db.deleteAppRule(rule.id);
+      expect(db.listAppRules()).toHaveLength(0);
     } finally {
       db.close();
     }

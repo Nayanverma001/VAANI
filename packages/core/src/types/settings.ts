@@ -64,6 +64,8 @@ export interface AppSettings {
   providerPreference: ProviderPreference;
   /** Tracks whether first-run onboarding has been finished. */
   onboardingCompleted: boolean;
+  /** Optional custom writing style preset ID currently selected by the user. */
+  activeCustomStyleId?: string;
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -128,6 +130,12 @@ export function normalizeSettings(input: Partial<AppSettings>): AppSettings {
     ? merged.micDeviceId.trim()
     : DEFAULT_APP_SETTINGS.micDeviceId;
 
+  const activeCustomStyleId =
+    typeof merged.activeCustomStyleId === "string" &&
+    merged.activeCustomStyleId.trim().length > 0
+      ? merged.activeCustomStyleId.trim()
+      : undefined;
+
   return {
     outputLanguage,
     outputScript,
@@ -150,5 +158,6 @@ export function normalizeSettings(input: Partial<AppSettings>): AppSettings {
       ? merged.providerPreference
       : DEFAULT_APP_SETTINGS.providerPreference,
     onboardingCompleted: Boolean(merged.onboardingCompleted),
+    ...(activeCustomStyleId ? { activeCustomStyleId } : {}),
   };
 }

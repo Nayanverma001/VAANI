@@ -8,6 +8,7 @@ export interface TextTransformRequest {
   outputScript: OutputScript;
   writingStyle: WritingStyle;
   correctionLevel: CorrectionLevel;
+  customStyleInstructions?: string;
   dictionary?: readonly DictionaryEntry[];
   timeoutMs?: number;
 }

@@ -68,6 +68,26 @@ export {
   buildKeytermsList,
 } from "./dictionary/dictionary.js";
 
+export type { DictionarySuggestion } from "./dictionary/learning.js";
+export {
+  extractDictionarySuggestions,
+  tokenizeWords,
+} from "./dictionary/learning.js";
+
+export type {
+  ActiveWindowInfo,
+  AppStyleRule,
+  CustomStyle,
+  NewAppStyleRule,
+  NewCustomStyle,
+  ResolvedDictationConfig,
+} from "./types/styles.js";
+export {
+  formatActiveAppLabel,
+  matchAppStyleRule,
+  resolveEffectiveDictationConfig,
+} from "./types/styles.js";
+
 export type {
   BuiltTransformPrompt,
   PromptBuildInput,

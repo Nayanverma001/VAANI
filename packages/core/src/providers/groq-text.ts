@@ -60,6 +60,7 @@ export class GroqTextProvider implements TextTransformProvider {
       outputScript: request.outputScript,
       writingStyle: request.writingStyle,
       correctionLevel: request.correctionLevel,
+      customStyleInstructions: request.customStyleInstructions,
       dictionary: request.dictionary,
       detectedInputLanguage: request.detectedLanguage,
     });

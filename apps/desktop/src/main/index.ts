@@ -15,8 +15,14 @@ import {
   sendRecordingCommand,
 } from "./ipc.js";
 import { createElectronSecretStore } from "./keychain.js";
+import { PillStateController } from "./pill-controller.js";
 import { createTrayController, type TrayController } from "./tray.js";
-import { createMainWindow, type MainWindowController } from "./windows.js";
+import {
+  createMainWindow,
+  createPillWindow,
+  type MainWindowController,
+  type PillWindowController,
+} from "./windows.js";
 
 const { app, globalShortcut, session } = electron;
 
@@ -28,8 +34,10 @@ const UNDO_SHORTCUT = "CommandOrControl+Alt+Z";
 let db: FlowDatabase | null = null;
 let tray: TrayController | null = null;
 let mainWindow: MainWindowController | null = null;
+let pillWindow: PillWindowController | null = null;
 let hotkeyService: HotkeyService | null = null;
 let inserter: TextInserterService | null = null;
+let pillController: PillStateController | null = null;
 
 // Prevent multiple instances so only one tray icon and hotkey manager runs
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
@@ -58,10 +66,16 @@ if (!hasSingleInstanceLock) {
     inserter = createElectronTextInserter();
 
     mainWindow = createMainWindow();
+    pillWindow = createPillWindow();
+
     const initialSettings = db.getSettings();
+    pillController = new PillStateController(initialSettings, pillWindow);
 
     hotkeyService = createElectronHotkeyService(initialSettings, {
       onRecordingCommand: (command) => {
+        if (command.action === "start") {
+          pillController?.showListening();
+        }
         if (mainWindow) {
           sendRecordingCommand(mainWindow.getWindow(), command);
         }
@@ -77,6 +91,9 @@ if (!hasSingleInstanceLock) {
     const triggerUndo = (): void => {
       if (!inserter) return;
       void inserter.undoLastInsertion().then((result) => {
+        if (result.ok) {
+          pillController?.showDone("Undone");
+        }
         if (mainWindow) {
           broadcastUndoNotice(mainWindow.getWindow(), result);
         }
@@ -93,6 +110,7 @@ if (!hasSingleInstanceLock) {
     const syncAfterSettingsChange = (nextSettings: AppSettings): void => {
       tray?.refresh(nextSettings);
       hotkeyService?.applySettings(nextSettings);
+      pillController?.syncSettings(nextSettings);
       if (app.isPackaged) {
         app.setLoginItemSettings({ openAtLogin: nextSettings.launchAtLogin });
       }
@@ -110,6 +128,7 @@ if (!hasSingleInstanceLock) {
       onOpenWindow: () => mainWindow?.showAndFocus(),
       onQuit: () => {
         mainWindow?.markQuitting();
+        pillWindow?.markQuitting();
         app.quit();
       },
     });
@@ -119,7 +138,9 @@ if (!hasSingleInstanceLock) {
       secrets,
       hotkeyService,
       inserter,
+      pillController,
       getMainWindow: () => mainWindow!.getWindow(),
+      showMainWindow: () => mainWindow?.showAndFocus(),
       onSettingsUpdated: syncAfterSettingsChange,
     });
 
@@ -130,10 +151,12 @@ if (!hasSingleInstanceLock) {
 
   app.on("before-quit", () => {
     mainWindow?.markQuitting();
+    pillWindow?.markQuitting();
   });
 
   app.on("will-quit", () => {
     globalShortcut.unregisterAll();
+    pillController?.dispose();
     inserter?.dispose();
     hotkeyService?.stop();
     tray?.destroy();

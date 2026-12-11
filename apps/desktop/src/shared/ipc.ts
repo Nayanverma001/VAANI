@@ -8,8 +8,11 @@ import type {
   HotkeyMode,
   InsertionMethod,
   NewDictionaryEntry,
+  OutputScript,
   ProviderFailureCode,
   SpeechMode,
+  ThemeMode,
+  WritingStyle,
 } from "@flow/core";
 
 /**
@@ -42,7 +45,26 @@ export const IPC_CHANNELS = {
   DICTATE_RUN: "flow:dictate:run",
   DICTATE_UNDO: "flow:dictate:undo",
   DICTATE_UNDO_NOTICE: "flow:dictate:undo-notice",
+  PILL_GET_STATE: "flow:pill:get-state",
+  PILL_STATE_CHANGED: "flow:pill:state-changed",
+  PILL_SET_STATE: "flow:pill:set-state",
+  PILL_AUDIO_LEVEL: "flow:pill:audio-level",
+  PILL_CYCLE_LANGUAGE: "flow:pill:cycle-language",
+  PILL_CYCLE_STYLE: "flow:pill:cycle-style",
+  PILL_OPEN_MAIN: "flow:pill:open-main",
 } as const;
+
+export type PillStatus = "idle" | "listening" | "processing" | "done" | "error";
+
+export interface PillViewState {
+  status: PillStatus;
+  level: number;
+  message?: string;
+  outputLanguage: string;
+  outputScript: OutputScript;
+  writingStyle: WritingStyle;
+  theme: ThemeMode;
+}
 
 export interface DesktopAppInfo {
   name: string;
@@ -144,9 +166,16 @@ export interface FlowDesktopApi {
   requestMicPermission(): Promise<boolean>;
   dictateAudio(payload: DictateAudioPayload): Promise<DictateIpcResult>;
   undoLastDictation(): Promise<UndoInsertionResult>;
+  getPillState(): Promise<PillViewState>;
+  reportPillState(status: PillStatus, message?: string): Promise<void>;
+  sendAudioLevel(level: number): void;
+  cyclePillLanguage(): Promise<AppSettings>;
+  cyclePillStyle(): Promise<AppSettings>;
+  openMainWindow(): Promise<void>;
   onSettingsChanged(listener: (settings: AppSettings) => void): () => void;
   onHotkeyStatusChanged(listener: (status: HotkeyStatus) => void): () => void;
   onRecordingCommand(listener: (command: RecordingCommand) => void): () => void;
   onHistoryChanged(listener: () => void): () => void;
   onUndoNotice(listener: (result: UndoInsertionResult) => void): () => void;
+  onPillStateChanged(listener: (state: PillViewState) => void): () => void;
 }

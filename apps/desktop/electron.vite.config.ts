@@ -39,6 +39,14 @@ export default defineConfig({
         "@renderer": resolve("src/renderer/src"),
       },
     },
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve("src/renderer/index.html"),
+          pill: resolve("src/renderer/pill.html"),
+        },
+      },
+    },
     plugins: [react(), tailwindcss()],
   },
 });

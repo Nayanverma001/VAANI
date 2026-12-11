@@ -78,6 +78,7 @@ export function RecorderPanel({
   const autoPasteRef = useRef(settings.autoPaste);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const startTimeRef = useRef<number>(0);
+  const lastLevelSentAtRef = useRef<number>(0);
 
   const [devices, setDevices] = useState<AudioInputDevice[]>([]);
   const [speechModeChoice, setSpeechModeChoice] = useState<SpeechModeChoice>("auto");
@@ -218,8 +219,14 @@ export function RecorderPanel({
 
       try {
         await window.flowApi.requestMicPermission();
+        await window.flowApi.reportPillState("listening");
         await recorder.start(micDeviceIdRef.current, (level) => {
           setAudioLevel((prev) => prev * 0.45 + level * 0.55);
+          const now = Date.now();
+          if (now - lastLevelSentAtRef.current >= 32) {
+            lastLevelSentAtRef.current = now;
+            window.flowApi.sendAudioLevel(level);
+          }
         });
         startTimeRef.current = Date.now();
         setElapsedMs(0);
@@ -228,9 +235,10 @@ export function RecorderPanel({
       } catch (error) {
         setIsRecording(false);
         setAudioLevel(0);
-        setErrorNote(
-          error instanceof Error ? error.message : "Could not start microphone."
-        );
+        const message =
+          error instanceof Error ? error.message : "Could not start microphone.";
+        setErrorNote(message);
+        void window.flowApi.reportPillState("error", message);
         void window.flowApi.syncRecordingState(false);
       }
     }
@@ -242,6 +250,8 @@ export function RecorderPanel({
 
       const result = await recorder.stop();
       if (!result.accepted || !result.wavBytes) {
+        // Ignore silent or ultra-short clips quietly on the floating pill
+        void window.flowApi.reportPillState("idle");
         setStatusNote(
           result.reason === "silent"
             ? "Ignored: silence only (no speech detected)."
@@ -379,6 +389,19 @@ export function RecorderPanel({
               ? `${hotkeyStatus.mode === "hold" ? "Hold" : "Tap"} ${hotkeyStatus.hotkey} anywhere`
               : "Hotkey inactive"}
           </span>
+
+          <button
+            type="button"
+            onClick={() => void window.flowApi.reportPillState("done", "Pill Ready")}
+            title="Show floating pill briefly to preview its look"
+            className="inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition hover:opacity-85"
+            style={{
+              backgroundColor: "var(--bg-subtle)",
+              borderColor: "var(--border-subtle)",
+            }}
+          >
+            Preview Pill
+          </button>
 
           <button
             type="button"

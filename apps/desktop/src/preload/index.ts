@@ -5,12 +5,14 @@ import {
   type DictateAudioPayload,
   type FlowDesktopApi,
   type HotkeyStatus,
+  type PillStatus,
+  type PillViewState,
   type RecordingCommand,
   type UndoInsertionResult,
 } from "../shared/ipc.js";
 
 /**
- * Exposes a narrow, typed API to the React screen without giving the UI direct Node access.
+ * Exposes a narrow, typed API to the React windows without giving the UI direct Node access.
  */
 const flowApi: FlowDesktopApi = {
   getAppInfo: () => ipcRenderer.invoke(IPC_CHANNELS.APP_GET_INFO),
@@ -43,6 +45,15 @@ const flowApi: FlowDesktopApi = {
   dictateAudio: (payload: DictateAudioPayload) =>
     ipcRenderer.invoke(IPC_CHANNELS.DICTATE_RUN, payload),
   undoLastDictation: () => ipcRenderer.invoke(IPC_CHANNELS.DICTATE_UNDO),
+  getPillState: () => ipcRenderer.invoke(IPC_CHANNELS.PILL_GET_STATE),
+  reportPillState: (status: PillStatus, message?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PILL_SET_STATE, status, message),
+  sendAudioLevel: (level: number) => {
+    ipcRenderer.send(IPC_CHANNELS.PILL_AUDIO_LEVEL, level);
+  },
+  cyclePillLanguage: () => ipcRenderer.invoke(IPC_CHANNELS.PILL_CYCLE_LANGUAGE),
+  cyclePillStyle: () => ipcRenderer.invoke(IPC_CHANNELS.PILL_CYCLE_STYLE),
+  openMainWindow: () => ipcRenderer.invoke(IPC_CHANNELS.PILL_OPEN_MAIN),
   onSettingsChanged: (listener) => {
     const wrapped = (_event: Electron.IpcRendererEvent, settings: AppSettings) => {
       listener(settings);
@@ -86,6 +97,15 @@ const flowApi: FlowDesktopApi = {
     ipcRenderer.on(IPC_CHANNELS.DICTATE_UNDO_NOTICE, wrapped);
     return () => {
       ipcRenderer.removeListener(IPC_CHANNELS.DICTATE_UNDO_NOTICE, wrapped);
+    };
+  },
+  onPillStateChanged: (listener) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, state: PillViewState) => {
+      listener(state);
+    };
+    ipcRenderer.on(IPC_CHANNELS.PILL_STATE_CHANGED, wrapped);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.PILL_STATE_CHANGED, wrapped);
     };
   },
 };

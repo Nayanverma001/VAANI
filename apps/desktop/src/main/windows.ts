@@ -1,12 +1,23 @@
 import path from "node:path";
 import electron, { type BrowserWindow as BrowserWindowType } from "electron";
-
-const { BrowserWindow, shell } = electron;
 import { APP_NAME } from "@flow/core";
+import { IPC_CHANNELS, type PillViewState } from "../shared/ipc.js";
+import type { PillWindowHost } from "./pill-controller.js";
+
+const { BrowserWindow, screen, shell } = electron;
+
+const PILL_WIDTH = 440;
+const PILL_HEIGHT = 112;
+const PILL_BOTTOM_MARGIN = 24;
 
 export interface MainWindowController {
   getWindow(): BrowserWindowType;
   showAndFocus(): void;
+  markQuitting(): void;
+}
+
+export interface PillWindowController extends PillWindowHost {
+  getWindow(): BrowserWindowType;
   markQuitting(): void;
 }
 
@@ -31,6 +42,8 @@ export function createMainWindow(): MainWindowController {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // Keep mic recording and WebAudio active even when hidden to the tray
+      backgroundThrottling: false,
     },
   });
 
@@ -52,9 +65,9 @@ export function createMainWindow(): MainWindowController {
     return { action: "deny" };
   });
 
-  const devUrl = process.env["ELECTRON_RENDERER_URL"];
+  const devUrl = process.env["ELECTRON_RENDERER_URL"]?.replace(/\/$/, "");
   if (devUrl) {
-    void win.loadURL(devUrl);
+    void win.loadURL(`${devUrl}/index.html`);
   } else {
     void win.loadFile(path.join(__dirname, "../renderer/index.html"));
   }
@@ -70,6 +83,95 @@ export function createMainWindow(): MainWindowController {
     },
     markQuitting: () => {
       isQuitting = true;
+    },
+  };
+}
+
+/**
+ * Creates a transparent, non-focusing floating pill window anchored near the bottom center
+ * of the active display so the user's typing cursor never loses focus.
+ */
+export function createPillWindow(): PillWindowController {
+  let isQuitting = false;
+
+  const win = new BrowserWindow({
+    width: PILL_WIDTH,
+    height: PILL_HEIGHT,
+    show: false,
+    frame: false,
+    transparent: true,
+    backgroundColor: "#00000000",
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    closable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    focusable: false,
+    hasShadow: false,
+    ...(process.platform === "darwin" ? { type: "panel" } : {}),
+    webPreferences: {
+      preload: path.join(__dirname, "../preload/index.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      backgroundThrottling: false,
+    },
+  });
+
+  if (process.platform === "darwin") {
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  }
+
+  win.on("close", (event) => {
+    if (!isQuitting) {
+      event.preventDefault();
+      win.hide();
+    }
+  });
+
+  const positionAtBottomCenter = (): void => {
+    const cursorPoint = screen.getCursorScreenPoint();
+    const display = screen.getDisplayNearestPoint(cursorPoint);
+    const { x, y, width, height } = display.workArea;
+    const targetX = Math.round(x + (width - PILL_WIDTH) / 2);
+    const targetY = Math.round(y + height - PILL_HEIGHT - PILL_BOTTOM_MARGIN);
+    win.setBounds({ x: targetX, y: targetY, width: PILL_WIDTH, height: PILL_HEIGHT });
+  };
+
+  const devUrl = process.env["ELECTRON_RENDERER_URL"]?.replace(/\/$/, "");
+  if (devUrl) {
+    void win.loadURL(`${devUrl}/pill.html`);
+  } else {
+    void win.loadFile(path.join(__dirname, "../renderer/pill.html"));
+  }
+
+  return {
+    getWindow: () => win,
+    showInactive: () => {
+      if (win.isDestroyed()) return;
+      positionAtBottomCenter();
+      win.setAlwaysOnTop(true, "screen-saver");
+      if (!win.isVisible()) {
+        win.showInactive();
+      }
+    },
+    hide: () => {
+      if (!win.isDestroyed() && win.isVisible()) {
+        win.hide();
+      }
+    },
+    sendState: (state: PillViewState) => {
+      if (!win.isDestroyed()) {
+        win.webContents.send(IPC_CHANNELS.PILL_STATE_CHANGED, state);
+      }
+    },
+    markQuitting: () => {
+      isQuitting = true;
+      if (!win.isDestroyed()) {
+        win.setClosable(true);
+      }
     },
   };
 }

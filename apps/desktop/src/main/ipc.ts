@@ -16,12 +16,19 @@ import {
   type DictateIpcResult,
   type HotkeyStatus,
   type MicPermissionStatus,
+  type PillStatus,
+  type PillViewState,
   type RecordingCommand,
   type UndoInsertionResult,
 } from "../shared/ipc.js";
 import type { FlowDatabase } from "./db.js";
 import type { HotkeyService } from "./hotkey-service.js";
 import type { TextInserterService } from "./inserter-service.js";
+import {
+  getNextQuickLanguage,
+  getNextWritingStyle,
+  type PillStateController,
+} from "./pill-controller.js";
 import type { EncryptedSecretStore } from "./secret-store.js";
 import { runDesktopDictation } from "./transcriber.js";
 
@@ -32,14 +39,23 @@ interface IpcDependencies {
   secrets: EncryptedSecretStore;
   hotkeyService: HotkeyService;
   inserter: TextInserterService;
+  pillController: PillStateController;
   getMainWindow: () => BrowserWindow;
+  showMainWindow: () => void;
   onSettingsUpdated: (settings: AppSettings) => void;
 }
 
 /**
- * Registers IPC handlers that safely connect the React UI to SQLite, OS Keychain, Hotkeys, Inserter, and AI pipeline.
+ * Registers IPC handlers connecting the Main UI and Floating Pill to SQLite, Keychain, Hotkeys, and AI pipeline.
  */
 export function registerIpcHandlers(deps: IpcDependencies): void {
+  const applySettingsUpdate = (patch: Partial<AppSettings>): AppSettings => {
+    const updated = deps.db.updateSettings(patch);
+    deps.onSettingsUpdated(updated);
+    broadcastSettings(deps.getMainWindow(), updated);
+    return updated;
+  };
+
   ipcMain.handle(
     IPC_CHANNELS.APP_GET_INFO,
     (): DesktopAppInfo => ({
@@ -56,10 +72,7 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
   ipcMain.handle(
     IPC_CHANNELS.SETTINGS_UPDATE,
     (_event, patch: Partial<AppSettings>): AppSettings => {
-      const updated = deps.db.updateSettings(patch ?? {});
-      deps.onSettingsUpdated(updated);
-      broadcastSettings(deps.getMainWindow(), updated);
-      return updated;
+      return applySettingsUpdate(patch ?? {});
     }
   );
 
@@ -129,15 +142,35 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
   ipcMain.handle(
     IPC_CHANNELS.DICTATE_RUN,
     async (_event, payload: DictateAudioPayload): Promise<DictateIpcResult> => {
+      deps.pillController.showProcessing();
+
       const result = await runDesktopDictation(
         deps.db,
         deps.secrets,
         deps.inserter,
         payload
       );
-      if (result.ok && result.historyEntry) {
-        broadcastHistoryChanged(deps.getMainWindow());
+
+      if (result.ok) {
+        if (result.historyEntry) {
+          broadcastHistoryChanged(deps.getMainWindow());
+        }
+
+        if (!result.output.finalText) {
+          deps.pillController.setStatus("idle");
+        } else if (result.insertion.attempted && !result.insertion.ok) {
+          deps.pillController.showError(
+            result.insertion.error ?? "Could not paste — copied instead"
+          );
+        } else {
+          deps.pillController.showDone(
+            result.insertion.attempted && result.insertion.ok ? "Typed" : "Ready"
+          );
+        }
+      } else {
+        deps.pillController.showError(result.errorMessage);
       }
+
       return result;
     }
   );
@@ -162,6 +195,9 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
         Boolean(isRecording),
         settings.hotkeyMode
       );
+      if (!isRecording && deps.pillController.getState().status === "listening") {
+        deps.pillController.setStatus("idle");
+      }
     }
   );
 
@@ -180,6 +216,37 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
       return systemPreferences.askForMediaAccess("microphone");
     }
     return true;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.PILL_GET_STATE, (): PillViewState => {
+    return deps.pillController.getState();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.PILL_SET_STATE,
+    (_event, status: PillStatus, message?: string): void => {
+      deps.pillController.setStatus(status, message);
+    }
+  );
+
+  ipcMain.on(IPC_CHANNELS.PILL_AUDIO_LEVEL, (_event, level: number) => {
+    deps.pillController.updateAudioLevel(level);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.PILL_CYCLE_LANGUAGE, (): AppSettings => {
+    const current = deps.db.getSettings();
+    const nextPatch = getNextQuickLanguage(current);
+    return applySettingsUpdate(nextPatch);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.PILL_CYCLE_STYLE, (): AppSettings => {
+    const current = deps.db.getSettings();
+    const nextStyle = getNextWritingStyle(current.writingStyle);
+    return applySettingsUpdate({ writingStyle: nextStyle });
+  });
+
+  ipcMain.handle(IPC_CHANNELS.PILL_OPEN_MAIN, (): void => {
+    deps.showMainWindow();
   });
 }
 

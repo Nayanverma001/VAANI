@@ -238,7 +238,7 @@ export function App() {
                       color: "var(--accent)",
                     }}
                   >
-                    Step 6 • Auto-Paste, Undo & History Ready
+                    Step 7 • Floating Pill & Phase 1 Complete
                   </span>
                 </div>
                 <p className="text-xs" style={{ color: "var(--text-muted)" }}>

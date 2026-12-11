@@ -36,3 +36,11 @@ body {
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
 }
+
+html.pill-window,
+html.pill-window body,
+html.pill-window #root {
+  background: transparent !important;
+  overflow: hidden;
+  user-select: none;
+}

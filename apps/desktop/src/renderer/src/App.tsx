@@ -30,9 +30,15 @@ import {
   type OutputScript,
   type WritingStyle,
 } from "@flow/core";
-import type { ApiKeySourceMap, DesktopAppInfo, HotkeyStatus } from "../../shared/ipc.js";
+import type {
+  ApiKeySourceMap,
+  DesktopAppInfo,
+  HotkeyStatus,
+  OsReadinessStatus,
+} from "../../shared/ipc.js";
 import { DictionaryPanel } from "./components/DictionaryPanel.js";
 import { HistoryPanel } from "./components/HistoryPanel.js";
+import { OnboardingPanel } from "./components/OnboardingPanel.js";
 import { RecorderPanel } from "./components/RecorderPanel.js";
 import { StylesPanel } from "./components/StylesPanel.js";
 
@@ -80,7 +86,14 @@ export function App() {
     capsLockWarning: false,
   });
   const [statusMessage, setStatusMessage] = useState<string>("");
+  const [osReadiness, setOsReadiness] = useState<OsReadinessStatus | null>(null);
+  const [showSetupGuide, setShowSetupGuide] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
+
+  async function refreshOsReadiness() {
+    const next = await window.flowApi.getOsReadiness();
+    setOsReadiness(next);
+  }
 
   useEffect(() => {
     let active = true;
@@ -96,6 +109,7 @@ export function App() {
           loadedHistory,
           loadedStyles,
           loadedRules,
+          loadedReadiness,
         ] = await Promise.all([
           window.flowApi.getAppInfo(),
           window.flowApi.getSettings(),
@@ -105,6 +119,7 @@ export function App() {
           window.flowApi.listHistory(50),
           window.flowApi.listCustomStyles(),
           window.flowApi.listAppRules(),
+          window.flowApi.getOsReadiness(),
         ]);
         if (!active) return;
         setAppInfo(info);
@@ -115,6 +130,7 @@ export function App() {
         setHistory(loadedHistory);
         setCustomStyles(loadedStyles);
         setAppRules(loadedRules);
+        setOsReadiness(loadedReadiness);
       } finally {
         if (active) setLoading(false);
       }
@@ -127,6 +143,7 @@ export function App() {
     });
     const unsubscribeHotkey = window.flowApi.onHotkeyStatusChanged((nextStatus) => {
       setHotkeyStatus(nextStatus);
+      void window.flowApi.getOsReadiness().then(setOsReadiness);
     });
     const unsubscribeHistory = window.flowApi.onHistoryChanged(() => {
       void window.flowApi.listHistory(50).then(setHistory);
@@ -173,6 +190,7 @@ export function App() {
       setKeySources(nextSources);
       setKeyDrafts((prev) => ({ ...prev, [provider]: "" }));
       setStatusMessage(`${PROVIDER_LABELS[provider].name} key encrypted in OS keychain.`);
+      void refreshOsReadiness();
     } catch (error) {
       setStatusMessage(error instanceof Error ? error.message : "Could not save key.");
     }
@@ -182,6 +200,7 @@ export function App() {
     const nextSources = await window.flowApi.deleteApiKey(provider);
     setKeySources(nextSources);
     setStatusMessage(`${PROVIDER_LABELS[provider].name} key removed from OS keychain.`);
+    void refreshOsReadiness();
   }
 
   async function handleAddDictionary(entry: NewDictionaryEntry) {
@@ -312,7 +331,7 @@ export function App() {
                       color: "var(--accent)",
                     }}
                   >
-                    Step A • Learning & App Styles
+                    Step B • OS Readiness, Queue & Telemetry
                   </span>
                 </div>
                 <p className="text-xs" style={{ color: "var(--text-muted)" }}>
@@ -322,6 +341,18 @@ export function App() {
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSetupGuide((prev) => !prev)}
+                className="rounded-xl border px-3 py-1.5 text-xs font-medium transition hover:opacity-85"
+                style={{
+                  backgroundColor: showSetupGuide ? "var(--accent-soft)" : "var(--bg-subtle)",
+                  borderColor: showSetupGuide ? "var(--accent)" : "var(--border-subtle)",
+                }}
+              >
+                Setup Guide
+              </button>
+
               <button
                 type="button"
                 onClick={() =>
@@ -379,10 +410,28 @@ export function App() {
             </div>
           )}
 
+          {(!settings.onboardingCompleted || showSetupGuide) && (
+            <OnboardingPanel
+              settings={settings}
+              readiness={osReadiness}
+              onRefreshReadiness={refreshOsReadiness}
+              onUpdateSettings={patchSettings}
+              onComplete={async () => {
+                setShowSetupGuide(false);
+                await patchSettings(
+                  { onboardingCompleted: true },
+                  "Setup complete! Hold your hotkey anywhere to dictate."
+                );
+              }}
+              onDismiss={() => setShowSetupGuide(false)}
+            />
+          )}
+
           {/* Global Hotkey & Live Microphone Recorder */}
           <RecorderPanel
             settings={settings}
             hotkeyStatus={hotkeyStatus}
+            historyEntries={history}
             onUpdateSettings={patchSettings}
           />
 
@@ -556,6 +605,22 @@ export function App() {
                     }
                   />
                   <span>Save dictation history locally</span>
+                </label>
+
+                <label className="flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs" style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}>
+                  <input
+                    type="checkbox"
+                    checked={settings.launchAtLogin}
+                    onChange={(e) =>
+                      void patchSettings(
+                        { launchAtLogin: e.target.checked },
+                        e.target.checked
+                          ? "Enabled auto-start on login (minimized to tray)."
+                          : "Disabled auto-start on login."
+                      )
+                    }
+                  />
+                  <span>Launch Flow quietly at login</span>
                 </label>
               </div>
             </div>

@@ -13,6 +13,7 @@ import {
   type HotkeyStatus,
   type PillStatus,
   type PillViewState,
+  type PrivacySettingsTarget,
   type RecordingCommand,
   type UndoInsertionResult,
 } from "../shared/ipc.js";
@@ -63,6 +64,9 @@ const flowApi: FlowDesktopApi = {
     ipcRenderer.invoke(IPC_CHANNELS.RECORDING_SYNC_STATE, isRecording),
   getMicPermission: () => ipcRenderer.invoke(IPC_CHANNELS.MIC_GET_PERMISSION),
   requestMicPermission: () => ipcRenderer.invoke(IPC_CHANNELS.MIC_REQUEST_PERMISSION),
+  getOsReadiness: () => ipcRenderer.invoke(IPC_CHANNELS.OS_READINESS_GET),
+  openOsPrivacySettings: (target: PrivacySettingsTarget) =>
+    ipcRenderer.invoke(IPC_CHANNELS.OS_OPEN_PRIVACY_SETTINGS, target),
   dictateAudio: (payload: DictateAudioPayload) =>
     ipcRenderer.invoke(IPC_CHANNELS.DICTATE_RUN, payload),
   undoLastDictation: () => ipcRenderer.invoke(IPC_CHANNELS.DICTATE_UNDO),

@@ -25,7 +25,9 @@ export interface PillWindowController extends PillWindowHost {
  * Creates the main desktop window and hides it to the system tray on close
  * so dictation stays ready in the background until the user explicitly quits.
  */
-export function createMainWindow(): MainWindowController {
+export function createMainWindow(options?: {
+  startHidden?: boolean;
+}): MainWindowController {
   let isQuitting = false;
 
   const win = new BrowserWindow({
@@ -48,7 +50,9 @@ export function createMainWindow(): MainWindowController {
   });
 
   win.once("ready-to-show", () => {
-    win.show();
+    if (!options?.startHidden) {
+      win.show();
+    }
   });
 
   // Hide to tray instead of quitting unless user chose Quit from tray / OS

@@ -21,8 +21,10 @@ import {
   type DictateIpcResult,
   type HotkeyStatus,
   type MicPermissionStatus,
+  type OsReadinessStatus,
   type PillStatus,
   type PillViewState,
+  type PrivacySettingsTarget,
   type RecordingCommand,
   type UndoInsertionResult,
 } from "../shared/ipc.js";
@@ -35,10 +37,14 @@ import {
   getNextWritingStyle,
   type PillStateController,
 } from "./pill-controller.js";
+import {
+  computeOsReadinessStatus,
+  resolvePrivacySettingsUrl,
+} from "./readiness.js";
 import type { EncryptedSecretStore } from "./secret-store.js";
 import { runDesktopDictation } from "./transcriber.js";
 
-const { ipcMain, systemPreferences } = electron;
+const { app, ipcMain, shell, systemPreferences } = electron;
 
 interface IpcDependencies {
   db: FlowDatabase;
@@ -271,13 +277,7 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
   );
 
   ipcMain.handle(IPC_CHANNELS.MIC_GET_PERMISSION, (): MicPermissionStatus => {
-    if (process.platform === "darwin" || process.platform === "win32") {
-      const status = systemPreferences.getMediaAccessStatus("microphone");
-      if (status === "granted" || status === "denied" || status === "not-determined") {
-        return status;
-      }
-    }
-    return "unknown";
+    return readMicPermissionStatus();
   });
 
   ipcMain.handle(IPC_CHANNELS.MIC_REQUEST_PERMISSION, async (): Promise<boolean> => {
@@ -286,6 +286,46 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
     }
     return true;
   });
+
+  ipcMain.handle(IPC_CHANNELS.OS_READINESS_GET, (): OsReadinessStatus => {
+    const hotkeyStatus = deps.hotkeyService.getStatus();
+    const keyStatus = deps.secrets.getKeyStatus();
+    const settings = deps.db.getSettings();
+    const accessibilityGranted =
+      process.platform === "darwin"
+        ? systemPreferences.isTrustedAccessibilityClient(false)
+        : true;
+    const osLoginItemOpenAtLogin = app.isPackaged
+      ? app.getLoginItemSettings().openAtLogin
+      : settings.launchAtLogin;
+
+    return computeOsReadinessStatus({
+      platform: process.platform,
+      isPackaged: app.isPackaged,
+      micPermission: readMicPermissionStatus(),
+      accessibilityGranted,
+      hotkeyReady: hotkeyStatus.active,
+      hotkeyError: hotkeyStatus.error,
+      launchAtLoginSetting: settings.launchAtLogin,
+      osLoginItemOpenAtLogin,
+      hasSpeechKey: Boolean(keyStatus.sarvam || keyStatus.groq),
+      hasTransformKey: Boolean(keyStatus.gemini || keyStatus.groq),
+    });
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.OS_OPEN_PRIVACY_SETTINGS,
+    async (_event, target: PrivacySettingsTarget): Promise<boolean> => {
+      if (process.platform === "darwin" && target === "accessibility") {
+        // Trigger macOS Accessibility prompt if not yet trusted
+        systemPreferences.isTrustedAccessibilityClient(true);
+      }
+      const url = resolvePrivacySettingsUrl(target, process.platform);
+      if (!url) return false;
+      await shell.openExternal(url);
+      return true;
+    }
+  );
 
   ipcMain.handle(IPC_CHANNELS.PILL_GET_STATE, (): PillViewState => {
     return deps.pillController.getState();
@@ -317,6 +357,16 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
   ipcMain.handle(IPC_CHANNELS.PILL_OPEN_MAIN, (): void => {
     deps.showMainWindow();
   });
+}
+
+function readMicPermissionStatus(): MicPermissionStatus {
+  if (process.platform === "darwin" || process.platform === "win32") {
+    const status = systemPreferences.getMediaAccessStatus("microphone");
+    if (status === "granted" || status === "denied" || status === "not-determined") {
+      return status;
+    }
+  }
+  return "unknown";
 }
 
 export function broadcastSettings(win: BrowserWindow, settings: AppSettings): void {

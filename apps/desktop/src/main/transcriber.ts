@@ -69,6 +69,7 @@ export async function runDesktopDictation(
       : new Uint8Array(payload.wavBytes);
 
   try {
+    const startedAt = Date.now();
     const output = await runDictationPipeline({
       audioWav: wavBytes,
       durationMs: payload.durationMs,
@@ -85,9 +86,12 @@ export async function runDesktopDictation(
       ok: true,
       method: "manual-only",
     };
+    let pasteMs = 0;
 
     if (output.finalText && settings.autoPaste && payload.autoInsert) {
+      const pasteStartedAt = Date.now();
       const insertRes = await inserter.insertText(output.finalText);
+      pasteMs = Math.max(0, Date.now() - pasteStartedAt);
       insertion = {
         attempted: true,
         ok: insertRes.ok,
@@ -95,6 +99,12 @@ export async function runDesktopDictation(
         error: insertRes.error,
       };
     }
+
+    const targetApp =
+      resolved.targetAppLabel ??
+      payload.targetAppLabel ??
+      (payload.autoInsert ? "Active Window" : "Flow");
+    const endToEndMs = Math.max(output.latency.totalMs + pasteMs, Date.now() - startedAt);
 
     let historyEntry: DictationHistoryEntry | undefined;
     if (settings.saveHistory && output.finalText) {
@@ -110,10 +120,7 @@ export async function runDesktopDictation(
         transformProvider: output.transformProviderName
           ? `${output.transformProviderName} (${output.transformModel ?? ""})`.trim()
           : undefined,
-        targetApp:
-          resolved.targetAppLabel ??
-          payload.targetAppLabel ??
-          (payload.autoInsert ? "Active Window" : "Flow"),
+        targetApp,
         insertionMethod: insertion.method,
         sttMs: output.latency.sttMs,
         transformMs: output.latency.transformMs,
@@ -126,6 +133,21 @@ export async function runDesktopDictation(
       output,
       insertion,
       historyEntry,
+      telemetry: {
+        audioDurationMs: payload.durationMs,
+        audioBytes: wavBytes.byteLength,
+        sttMs: output.latency.sttMs,
+        transformMs: output.latency.transformMs,
+        pasteMs,
+        endToEndMs,
+        targetApp,
+        matchedRuleLabel: resolved.matchedRule?.label,
+        activeCustomStyleName: resolved.activeCustomStyle?.name,
+        effectiveLanguage: settings.outputLanguage,
+        effectiveScript: settings.outputScript,
+        effectiveStyle: settings.writingStyle,
+        insertionMethod: insertion.method,
+      },
     };
   } catch (error) {
     if (error instanceof ProviderError) {

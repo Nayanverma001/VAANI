@@ -198,6 +198,18 @@ export function createTrayController(callbacks: TrayCallbacks): TrayController {
         label: "Undo Last Dictation",
         click: () => callbacks.onUndoLast(),
       },
+      ...(process.platform === "win32" || process.platform === "darwin"
+        ? [
+            {
+              label: "Launch at Login",
+              type: "checkbox" as const,
+              checked: settings.launchAtLogin,
+              click: (menuItem: Electron.MenuItem) => {
+                callbacks.onUpdateSettings({ launchAtLogin: menuItem.checked });
+              },
+            },
+          ]
+        : []),
       { type: "separator" },
       {
         label: `Quit ${APP_NAME}`,

@@ -6,6 +6,7 @@ import {
   evaluateRecordedAudio,
   type AudioRejectionReason,
 } from "@flow/core";
+import { classifyMicrophoneError } from "./retry-queue.js";
 
 export interface AudioInputDevice {
   deviceId: string;
@@ -100,21 +101,27 @@ export class MicrophoneRecorder {
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
-    } catch {
+    } catch (primaryError) {
       // Fallback to default mic if a previously saved deviceId was unplugged
       if (deviceId && deviceId !== "default") {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            channelCount: 1,
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-          },
-        });
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              channelCount: 1,
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            },
+          });
+        } catch (fallbackError) {
+          throw new Error(classifyMicrophoneError(fallbackError), {
+            cause: fallbackError,
+          });
+        }
       } else {
-        throw new Error(
-          "Microphone access was denied or no microphone is connected."
-        );
+        throw new Error(classifyMicrophoneError(primaryError), {
+          cause: primaryError,
+        });
       }
     }
 

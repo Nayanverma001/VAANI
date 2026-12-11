@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
+  Activity,
   AlertCircle,
   Check,
   Copy,
@@ -13,15 +14,18 @@ import {
   Trash2,
   Undo2,
   Volume2,
+  WifiOff,
 } from "lucide-react";
 import type {
   AppSettings,
+  DictationHistoryEntry,
   DictationPipelineOutput,
   ProviderPreference,
   SpeechMode,
 } from "@flow/core";
 import {
   SUPPORTED_HOTKEY_OPTIONS,
+  type DictationDebugTelemetry,
   type HotkeyStatus,
   type InsertionOutcome,
 } from "../../../shared/ipc.js";
@@ -30,6 +34,14 @@ import {
   listAudioInputDevices,
   type AudioInputDevice,
 } from "../audio/mic-recorder.js";
+import {
+  LATENCY_TARGET_MS,
+  enqueueAudioRetry,
+  isQueueableFailure,
+  removeQueuedItem,
+  summarizeLatencyTelemetry,
+  type QueuedAudioItem,
+} from "../audio/retry-queue.js";
 
 interface CapturedClip {
   url: string;
@@ -42,6 +54,7 @@ interface CapturedClip {
 interface RecorderPanelProps {
   settings: AppSettings;
   hotkeyStatus: HotkeyStatus;
+  historyEntries: DictationHistoryEntry[];
   onUpdateSettings: (patch: Partial<AppSettings>, feedback?: string) => Promise<void>;
 }
 
@@ -69,6 +82,7 @@ const PROVIDER_ROUTES: Array<{ value: ProviderPreference; label: string }> = [
 export function RecorderPanel({
   settings,
   hotkeyStatus,
+  historyEntries,
   onUpdateSettings,
 }: RecorderPanelProps) {
   const recorderRef = useRef<MicrophoneRecorder | null>(null);
@@ -91,9 +105,22 @@ export function RecorderPanel({
   const [capturedClip, setCapturedClip] = useState<CapturedClip | null>(null);
   const [pipelineOutput, setPipelineOutput] = useState<DictationPipelineOutput | null>(null);
   const [lastInsertion, setLastInsertion] = useState<InsertionOutcome | null>(null);
+  const [latestTelemetry, setLatestTelemetry] = useState<DictationDebugTelemetry | undefined>(
+    undefined
+  );
+  const [queuedClips, setQueuedClips] = useState<QueuedAudioItem[]>([]);
+  const [isOnline, setIsOnline] = useState<boolean>(
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
+  const [showDebug, setShowDebug] = useState<boolean>(false);
   const [tryBoxText, setTryBoxText] = useState<string>("");
   const [isPlaying, setIsPlaying] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const queuedClipsRef = useRef<QueuedAudioItem[]>([]);
+  useEffect(() => {
+    queuedClipsRef.current = queuedClips;
+  }, [queuedClips]);
 
   useEffect(() => {
     micDeviceIdRef.current = settings.micDeviceId;
@@ -147,63 +174,170 @@ export function RecorderPanel({
     };
   }, []);
 
-  async function runPipeline(
-    clip: CapturedClip,
-    modeChoice: SpeechModeChoice,
-    allowAutoInsert: boolean,
-    targetAppLabel: string
-  ) {
-    setIsProcessing(true);
-    setErrorNote("");
-    setCopied(false);
-
-    try {
-      const response = await window.flowApi.dictateAudio({
-        wavBytes: clip.wavBytes,
-        durationMs: clip.durationMs,
-        speechModeOverride: modeChoice === "auto" ? undefined : modeChoice,
-        autoInsert: allowAutoInsert,
-        targetAppLabel,
-      });
-
-      if (!response.ok) {
-        setErrorNote(response.errorMessage);
-        return;
+  const runPipeline = useCallback(
+    async (
+      clip: Pick<CapturedClip, "wavBytes" | "durationMs">,
+      modeChoice: SpeechModeChoice,
+      allowAutoInsert: boolean,
+      targetAppLabel: string,
+      retryQueueId?: string
+    ): Promise<boolean> => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        const offlineMsg = "You appear offline — audio queued safely and will retry when reconnected.";
+        setErrorNote(offlineMsg);
+        void window.flowApi.reportPillState("error", "Offline — clip queued");
+        if (!retryQueueId) {
+          setQueuedClips((prev) =>
+            enqueueAudioRetry(prev, {
+              wavBytes: clip.wavBytes,
+              durationMs: clip.durationMs,
+              modeChoice,
+              allowAutoInsert,
+              targetAppLabel,
+              reason: "Offline",
+            })
+          );
+        }
+        return false;
       }
 
-      setPipelineOutput(response.output);
-      setLastInsertion(response.insertion);
-      const { latency } = response.output;
+      setIsProcessing(true);
+      setErrorNote("");
+      setCopied(false);
 
-      if (!response.output.finalText) {
-        setStatusNote("No speech words detected in this clip.");
-      } else if (response.insertion.attempted && response.insertion.ok) {
-        setStatusNote(
-          `Inserted via ${response.insertion.method} in ${latency.totalMs} ms (clipboard restored).`
-        );
-      } else if (response.insertion.attempted && !response.insertion.ok) {
-        setErrorNote(
-          response.insertion.error ?? "Auto-paste failed. Use Copy Final instead."
-        );
-      } else {
-        setStatusNote(
-          `Ready in ${latency.totalMs} ms (STT ${latency.sttMs} ms${
-            response.output.skippedTransform
-              ? ", 1-step direct"
-              : `, Transform ${latency.transformMs} ms`
-          }).`
-        );
+      const slowTimer = window.setTimeout(() => {
+        setStatusNote("Still working (slow connection or long recording)...");
+      }, 4000);
+
+      try {
+        const response = await window.flowApi.dictateAudio({
+          wavBytes: clip.wavBytes,
+          durationMs: clip.durationMs,
+          speechModeOverride: modeChoice === "auto" ? undefined : modeChoice,
+          autoInsert: allowAutoInsert,
+          targetAppLabel,
+        });
+
+        if (!response.ok) {
+          setErrorNote(response.errorMessage);
+          const onlineNow = typeof navigator === "undefined" || navigator.onLine;
+          if (!retryQueueId && isQueueableFailure(response.code, onlineNow)) {
+            setQueuedClips((prev) =>
+              enqueueAudioRetry(prev, {
+                wavBytes: clip.wavBytes,
+                durationMs: clip.durationMs,
+                modeChoice,
+                allowAutoInsert,
+                targetAppLabel,
+                reason: response.errorMessage,
+              })
+            );
+          }
+          return false;
+        }
+
+        if (retryQueueId) {
+          setQueuedClips((prev) => removeQueuedItem(prev, retryQueueId));
+        }
+
+        setPipelineOutput(response.output);
+        setLastInsertion(response.insertion);
+        setLatestTelemetry(response.telemetry);
+        const { latency } = response.output;
+
+        if (!response.output.finalText) {
+          setStatusNote("No speech words detected in this clip.");
+        } else if (response.insertion.attempted && response.insertion.ok) {
+          setStatusNote(
+            `Inserted via ${response.insertion.method} in ${response.telemetry.endToEndMs} ms (clipboard restored).`
+          );
+        } else if (response.insertion.attempted && !response.insertion.ok) {
+          setErrorNote(
+            response.insertion.error ?? "Auto-paste failed. Use Copy Final instead."
+          );
+        } else {
+          setStatusNote(
+            `Ready in ${latency.totalMs} ms (STT ${latency.sttMs} ms${
+              response.output.skippedTransform
+                ? ", 1-step direct"
+                : `, Transform ${latency.transformMs} ms`
+            }).`
+          );
+        }
+        return true;
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : "Processing failed. Your recording is preserved — click Retry.";
+        setErrorNote(message);
+        if (!retryQueueId) {
+          setQueuedClips((prev) =>
+            enqueueAudioRetry(prev, {
+              wavBytes: clip.wavBytes,
+              durationMs: clip.durationMs,
+              modeChoice,
+              allowAutoInsert,
+              targetAppLabel,
+              reason: message,
+            })
+          );
+        }
+        return false;
+      } finally {
+        window.clearTimeout(slowTimer);
+        setIsProcessing(false);
       }
-    } catch (error) {
-      setErrorNote(
-        error instanceof Error
-          ? error.message
-          : "Processing failed. Your recording is preserved — click Retry."
+    },
+    []
+  );
+
+  const retryAllQueued = useCallback(async () => {
+    const snapshot = [...queuedClipsRef.current];
+    if (snapshot.length === 0) return;
+
+    for (const item of snapshot) {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        break;
+      }
+      const ok = await runPipeline(
+        { wavBytes: item.wavBytes, durationMs: item.durationMs },
+        item.modeChoice,
+        false,
+        `${item.targetAppLabel} (Retry)`,
+        item.id
       );
-    } finally {
-      setIsProcessing(false);
+      if (!ok) break;
     }
-  }
+  }, [runPipeline]);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      if (queuedClipsRef.current.length > 0) {
+        setStatusNote("Back online — retrying queued dictation...");
+        void retryAllQueued();
+      }
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "d") {
+        event.preventDefault();
+        setShowDebug((prev) => !prev);
+      }
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [retryAllQueued]);
 
   useEffect(() => {
     const recorder = new MicrophoneRecorder();
@@ -303,7 +437,7 @@ export function RecorderPanel({
       unsubscribe();
       void recorder.dispose();
     };
-  }, []);
+  }, [runPipeline]);
 
   function handlePlayToggle() {
     if (!capturedClip) return;
@@ -348,6 +482,11 @@ export function RecorderPanel({
     setStatusNote(res.ok ? "Undid last dictation insertion." : (res.reason ?? "Nothing to undo."));
   }
 
+  const telemetrySummary = useMemo(
+    () => summarizeLatencyTelemetry(historyEntries, latestTelemetry),
+    [historyEntries, latestTelemetry]
+  );
+
   const hotkeyLabel =
     SUPPORTED_HOTKEY_OPTIONS.find((opt) => opt.value === hotkeyStatus.hotkey)?.label ??
     hotkeyStatus.hotkey;
@@ -389,6 +528,19 @@ export function RecorderPanel({
               ? `${hotkeyStatus.mode === "hold" ? "Hold" : "Tap"} ${hotkeyStatus.hotkey} anywhere`
               : "Hotkey inactive"}
           </span>
+
+          <button
+            type="button"
+            onClick={() => setShowDebug((prev) => !prev)}
+            title="Toggle latency & debug telemetry (Ctrl+Shift+D)"
+            className="inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition hover:opacity-85"
+            style={{
+              backgroundColor: showDebug ? "var(--accent-soft)" : "var(--bg-subtle)",
+              borderColor: showDebug ? "var(--accent)" : "var(--border-subtle)",
+            }}
+          >
+            <Activity className="h-3.5 w-3.5" /> Debug
+          </button>
 
           <button
             type="button"
@@ -787,6 +939,11 @@ export function RecorderPanel({
               </option>
             ))}
           </select>
+          {devices.length === 0 && (
+            <span className="block text-[11px] text-amber-500">
+              No microphone detected yet. Connect a mic or allow permission, then click Refresh.
+            </span>
+          )}
         </label>
 
         {capturedClip && (
@@ -850,6 +1007,107 @@ export function RecorderPanel({
           </div>
         )}
       </div>
+
+      {/* Offline & Queued Clips Banner */}
+      {(!isOnline || queuedClips.length > 0) && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
+          style={{
+            backgroundColor: "var(--bg-subtle)",
+            borderColor: "var(--border-subtle)",
+          }}
+        >
+          <div className="flex items-center gap-2">
+            <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+            <span>
+              {!isOnline
+                ? "Offline — recordings will be kept locally in the retry queue."
+                : `${queuedClips.length} failed recording${queuedClips.length === 1 ? "" : "s"} waiting in retry queue.`}
+            </span>
+          </div>
+
+          {queuedClips.length > 0 && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={isProcessing || !isOnline}
+                onClick={() => void retryAllQueued()}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium text-white disabled:opacity-40"
+                style={{ backgroundColor: "var(--accent)" }}
+              >
+                <RotateCw className="h-3 w-3" /> Retry Queued ({queuedClips.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setQueuedClips([])}
+                className="rounded-lg border px-2 py-1 text-[11px]"
+                style={{ borderColor: "var(--border-subtle)" }}
+              >
+                Discard
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Hidden Latency & Debug Panel (toggle with button or Ctrl+Shift+D) */}
+      {showDebug && (
+        <div
+          className="space-y-2 rounded-xl border p-3.5 text-[11px]"
+          style={{
+            backgroundColor: "var(--bg-subtle)",
+            borderColor: "var(--border-subtle)",
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
+            <span>Latency & Pipeline Telemetry (Target: ≤ {LATENCY_TARGET_MS} ms)</span>
+            <span style={{ color: "var(--text-muted)" }}>Shortcut: Ctrl+Shift+D</span>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-4">
+            <div className="rounded-lg border px-2.5 py-1.5" style={{ borderColor: "var(--border-subtle)" }}>
+              <span className="block opacity-70">Last STT / Transform</span>
+              <span className="font-semibold">
+                {telemetrySummary.latest
+                  ? `${telemetrySummary.latest.sttMs} ms / ${telemetrySummary.latest.transformMs} ms`
+                  : "—"}
+              </span>
+            </div>
+            <div className="rounded-lg border px-2.5 py-1.5" style={{ borderColor: "var(--border-subtle)" }}>
+              <span className="block opacity-70">Last Paste / Total</span>
+              <span className="font-semibold">
+                {telemetrySummary.latest
+                  ? `${telemetrySummary.latest.pasteMs} ms / ${telemetrySummary.latest.endToEndMs} ms`
+                  : "—"}
+              </span>
+            </div>
+            <div className="rounded-lg border px-2.5 py-1.5" style={{ borderColor: "var(--border-subtle)" }}>
+              <span className="block opacity-70">Rolling Avg ({telemetrySummary.sampleCount} runs)</span>
+              <span className="font-semibold">{telemetrySummary.avgTotalMs} ms avg</span>
+            </div>
+            <div className="rounded-lg border px-2.5 py-1.5" style={{ borderColor: "var(--border-subtle)" }}>
+              <span className="block opacity-70">Under 1.5s Target</span>
+              <span className="font-semibold">{telemetrySummary.targetHitRatePct}%</span>
+            </div>
+          </div>
+
+          {telemetrySummary.latest && (
+            <p style={{ color: "var(--text-muted)" }}>
+              Audio: {(telemetrySummary.latest.audioDurationMs / 1000).toFixed(1)}s (
+              {(telemetrySummary.latest.audioBytes / 1024).toFixed(1)} KB WAV) • App:{" "}
+              {telemetrySummary.latest.targetApp ?? "—"} • Effective:{" "}
+              {telemetrySummary.latest.effectiveLanguage}/{telemetrySummary.latest.effectiveScript} •{" "}
+              {telemetrySummary.latest.effectiveStyle}
+              {telemetrySummary.latest.matchedRuleLabel
+                ? ` • Rule: ${telemetrySummary.latest.matchedRuleLabel}`
+                : ""}
+              {telemetrySummary.latest.activeCustomStyleName
+                ? ` • Custom: ${telemetrySummary.latest.activeCustomStyleName}`
+                : ""}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Warnings & Error with Retry */}
       {(hotkeyStatus.error || hotkeyStatus.capsLockWarning || errorNote) && (

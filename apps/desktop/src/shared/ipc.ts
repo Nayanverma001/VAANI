@@ -56,6 +56,8 @@ export const IPC_CHANNELS = {
   RECORDING_SYNC_STATE: "flow:recording:sync-state",
   MIC_GET_PERMISSION: "flow:mic:get-permission",
   MIC_REQUEST_PERMISSION: "flow:mic:request-permission",
+  OS_READINESS_GET: "flow:os:readiness",
+  OS_OPEN_PRIVACY_SETTINGS: "flow:os:open-privacy",
   DICTATE_RUN: "flow:dictate:run",
   DICTATE_UNDO: "flow:dictate:undo",
   DICTATE_UNDO_NOTICE: "flow:dictate:undo-notice",
@@ -101,6 +103,37 @@ export interface RecordingCommand {
 }
 
 export type MicPermissionStatus = "granted" | "denied" | "not-determined" | "unknown";
+export type PrivacySettingsTarget = "microphone" | "accessibility";
+
+export interface OsReadinessStatus {
+  platform: NodeJS.Platform;
+  isPackaged: boolean;
+  micPermission: MicPermissionStatus;
+  accessibilityGranted: boolean;
+  accessibilityRequired: boolean;
+  hotkeyReady: boolean;
+  hotkeyError?: string;
+  launchAtLoginSupported: boolean;
+  launchAtLoginActive: boolean;
+  hasSpeechKey: boolean;
+  hasTransformKey: boolean;
+}
+
+export interface DictationDebugTelemetry {
+  audioDurationMs: number;
+  audioBytes: number;
+  sttMs: number;
+  transformMs: number;
+  pasteMs: number;
+  endToEndMs: number;
+  targetApp?: string;
+  matchedRuleLabel?: string;
+  activeCustomStyleName?: string;
+  effectiveLanguage: string;
+  effectiveScript: OutputScript;
+  effectiveStyle: WritingStyle;
+  insertionMethod: InsertionMethod;
+}
 
 export type KeySource = "keychain" | "env" | "missing";
 export type ApiKeySourceMap = Record<ApiKeyProvider, KeySource>;
@@ -132,6 +165,7 @@ export type DictateIpcResult =
       output: DictationPipelineOutput;
       insertion: InsertionOutcome;
       historyEntry?: DictationHistoryEntry;
+      telemetry: DictationDebugTelemetry;
     }
   | {
       ok: false;
@@ -187,6 +221,8 @@ export interface FlowDesktopApi {
   syncRecordingState(isRecording: boolean): Promise<void>;
   getMicPermission(): Promise<MicPermissionStatus>;
   requestMicPermission(): Promise<boolean>;
+  getOsReadiness(): Promise<OsReadinessStatus>;
+  openOsPrivacySettings(target: PrivacySettingsTarget): Promise<boolean>;
   dictateAudio(payload: DictateAudioPayload): Promise<DictateIpcResult>;
   undoLastDictation(): Promise<UndoInsertionResult>;
   getPillState(): Promise<PillViewState>;

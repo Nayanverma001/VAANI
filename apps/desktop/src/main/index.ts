@@ -17,6 +17,7 @@ import {
 } from "./ipc.js";
 import { createElectronSecretStore } from "./keychain.js";
 import { PillStateController } from "./pill-controller.js";
+import { buildLoginItemOptions, shouldStartHidden } from "./readiness.js";
 import { createTrayController, type TrayController } from "./tray.js";
 import {
   createMainWindow,
@@ -69,10 +70,26 @@ if (!hasSingleInstanceLock) {
     let capturedWindowPromise: Promise<ActiveWindowInfo | undefined> =
       Promise.resolve(undefined);
 
-    mainWindow = createMainWindow();
+    const startHidden = shouldStartHidden(
+      process.argv,
+      process.platform,
+      app.isPackaged ? Boolean(app.getLoginItemSettings().wasOpenedAtLogin) : false
+    );
+
+    mainWindow = createMainWindow({ startHidden });
     pillWindow = createPillWindow();
 
+    const applyLoginItemSetting = (openAtLogin: boolean): void => {
+      if (!app.isPackaged) return;
+      try {
+        app.setLoginItemSettings(buildLoginItemOptions(openAtLogin, process.platform));
+      } catch {
+        // Ignore if OS policy blocks login items
+      }
+    };
+
     const initialSettings = db.getSettings();
+    applyLoginItemSetting(initialSettings.launchAtLogin);
     pillController = new PillStateController(initialSettings, pillWindow);
 
     hotkeyService = createElectronHotkeyService(initialSettings, {
@@ -118,9 +135,7 @@ if (!hasSingleInstanceLock) {
       tray?.refresh(nextSettings);
       hotkeyService?.applySettings(nextSettings);
       pillController?.syncSettings(nextSettings);
-      if (app.isPackaged) {
-        app.setLoginItemSettings({ openAtLogin: nextSettings.launchAtLogin });
-      }
+      applyLoginItemSetting(nextSettings.launchAtLogin);
     };
 
     tray = createTrayController({

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#161311" />
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="#F3EDE4" stroke-opacity="0.12" stroke-width="1.5" />
+  <!-- Devanagari shirorekha bar merging into pen cursor -->
+  <path data-anim="stroke" d="M16 19H44.5C47 19 49 21 49 23.5V27" stroke="#F3EDE4" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Voice waveform flowing into curved speech loop -->
+  <path data-anim="stroke" d="M22 19V34C22 41.2 27.4 46 33.8 46C38.6 46 42.4 43.2 44.5 39" stroke="#E8923A" stroke-width="3.4" stroke-linecap="round" />
+  <path data-anim="stroke" d="M31 27V37" stroke="#E8923A" stroke-width="3.2" stroke-linecap="round" />
+  <path data-anim="stroke" d="M38 24.5V39.5" stroke="#F3EDE4" stroke-width="3.2" stroke-linecap="round" />
+  <path data-anim="stroke" d="M49 34V45.5" stroke="#E8923A" stroke-width="3.2" stroke-linecap="round" />
+</svg>

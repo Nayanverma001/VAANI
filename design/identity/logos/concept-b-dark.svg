@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#161311" />
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="#F3EDE4" stroke-opacity="0.12" stroke-width="1.5" />
+  <!-- Acoustic speech loop echoing curved Devanagari bowl + Latin V sweep -->
+  <path data-anim="stroke" d="M17 24C17 18.5 23.5 16 28 20.5C30.8 23.3 29.5 28.5 24 30.5C30 32.5 31.5 39.5 26 44C21.5 47.6 15.5 44.5 15.5 38.5" stroke="#F3EDE4" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <path data-anim="stroke" d="M36 22L42.5 43L49 22" stroke="#E8923A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+  <path data-anim="stroke" d="M33.5 29V36" stroke="#1D8A82" stroke-width="2.8" stroke-linecap="round" />
+  <circle data-anim="dot" cx="49.5" cy="43" r="2.3" fill="#F3EDE4" />
+</svg>

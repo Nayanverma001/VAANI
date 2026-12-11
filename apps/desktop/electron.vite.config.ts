@@ -37,6 +37,7 @@ export default defineConfig({
       conditions: ["development"],
       alias: {
         "@renderer": resolve("src/renderer/src"),
+        "@": resolve("src/renderer/src"),
       },
     },
     build: {

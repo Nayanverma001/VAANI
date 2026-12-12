@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { motion } from "motion/react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -6,7 +7,6 @@ import {
   Mic,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import {
   SAME_AS_SPOKEN_CODE,
@@ -20,6 +20,9 @@ import {
   type OsReadinessStatus,
 } from "../../../shared/ipc.js";
 import { classifyMicrophoneError } from "../audio/retry-queue.js";
+import { SPRING_SMOOTH } from "../design/motion.js";
+import { VaaniLogo } from "./VaaniLogo.js";
+import { Button } from "./ui/button.js";
 
 interface OnboardingPanelProps {
   settings: AppSettings;
@@ -55,7 +58,7 @@ export function OnboardingPanel({
       for (const track of stream.getTracks()) {
         track.stop();
       }
-      setMicCheckNote("Microphone access confirmed and ready.");
+      setMicCheckNote("Microphone is working cleanly.");
       await onRefreshReadiness();
     } catch (error) {
       setMicCheckNote(classifyMicrophoneError(error));
@@ -68,183 +71,139 @@ export function OnboardingPanel({
   const micDenied = readiness?.micPermission === "denied";
 
   return (
-    <section
-      className="space-y-4 rounded-2xl border p-5"
+    <motion.section
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={SPRING_SMOOTH}
+      className="mx-auto mb-6 max-w-2xl space-y-5 rounded-2xl border p-6"
       style={{
-        backgroundColor: "var(--bg-surface)",
+        backgroundColor: "var(--surface)",
         borderColor: "var(--accent)",
       }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4" style={{ color: "var(--accent)" }} />
-          <h2 className="text-sm font-semibold">
-            Welcome to Flow — First-Run Setup & OS Readiness
-          </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3.5">
+          <VaaniLogo size={44} animateDraw />
+          <div>
+            <h2 className="font-display text-lg font-bold tracking-tight">
+              Welcome to Vaani
+            </h2>
+            <p className="text-xs" style={{ color: "var(--muted)" }}>
+              Two quick checks so dictation works in every app right away.
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void onRefreshReadiness()}
-            className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium"
-            style={{
-              backgroundColor: "var(--bg-subtle)",
-              borderColor: "var(--border-subtle)",
-            }}
-          >
-            <RefreshCw className="h-3 w-3" /> Re-check OS
-          </button>
+          <Button variant="outline" size="xs" onClick={() => void onRefreshReadiness()}>
+            <RefreshCw className="h-3 w-3" /> Re-check
+          </Button>
           {settings.onboardingCompleted && onDismiss && (
-            <button
-              type="button"
-              onClick={onDismiss}
-              className="rounded-lg border px-2.5 py-1 text-[11px] font-medium"
-              style={{ borderColor: "var(--border-subtle)" }}
-            >
+            <Button variant="ghost" size="xs" onClick={onDismiss}>
               Close
-            </button>
+            </Button>
           )}
         </div>
       </div>
 
-      {/* Step 1: Permissions & Key Status */}
-      <div className="grid gap-2.5 sm:grid-cols-3">
+      {/* Permissions row */}
+      <div className="grid gap-3 sm:grid-cols-2">
         <div
-          className="space-y-2 rounded-xl border p-3 text-xs"
+          className="space-y-2 rounded-xl border p-3.5 text-xs"
           style={{
-            backgroundColor: "var(--bg-subtle)",
+            backgroundColor: "var(--surface-2)",
             borderColor: "var(--border-subtle)",
           }}
         >
-          <div className="flex items-center justify-between gap-2 font-semibold">
-            <span>1. Microphone</span>
+          <div className="flex items-center justify-between font-semibold">
+            <span>Microphone Access</span>
             {micGranted ? (
-              <span className="inline-flex items-center gap-1 text-[11px] text-emerald-500">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Granted
+              <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: "var(--accent-2)" }}>
+                <CheckCircle2 className="h-3.5 w-3.5" /> Ready
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-[11px] text-amber-500">
-                <AlertCircle className="h-3.5 w-3.5" />{" "}
-                {micDenied ? "Denied" : "Check needed"}
+              <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: "var(--accent)" }}>
+                <AlertCircle className="h-3.5 w-3.5" /> {micDenied ? "Blocked" : "Test needed"}
               </span>
             )}
           </div>
-          <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-            Required only while holding your hotkey to capture speech.
+          <p className="text-[11px]" style={{ color: "var(--muted)" }}>
+            Listens only while you hold your hotkey.
           </p>
           <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="xs"
               disabled={checkingMic}
               onClick={() => void handleCheckMicrophone()}
-              className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium"
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                borderColor: "var(--border-subtle)",
-              }}
             >
-              <Mic className="h-3 w-3" /> {checkingMic ? "Checking..." : "Test Mic Access"}
-            </button>
+              <Mic className="h-3 w-3" /> {checkingMic ? "Testing..." : "Test Mic"}
+            </Button>
             {micDenied && (
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="xs"
                 onClick={() => void window.flowApi.openOsPrivacySettings("microphone")}
-                className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium"
-                style={{
-                  backgroundColor: "var(--bg-surface)",
-                  borderColor: "var(--border-subtle)",
-                }}
               >
-                Open OS Settings <ExternalLink className="h-3 w-3" />
-              </button>
+                OS Settings <ExternalLink className="h-3 w-3" />
+              </Button>
             )}
           </div>
           {micCheckNote && (
-            <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+            <p className="text-[11px]" style={{ color: "var(--muted)" }}>
               {micCheckNote}
             </p>
           )}
         </div>
 
         <div
-          className="space-y-2 rounded-xl border p-3 text-xs"
+          className="space-y-2 rounded-xl border p-3.5 text-xs"
           style={{
-            backgroundColor: "var(--bg-subtle)",
+            backgroundColor: "var(--surface-2)",
             borderColor: "var(--border-subtle)",
           }}
         >
-          <div className="flex items-center justify-between gap-2 font-semibold">
-            <span>2. Accessibility & Paste</span>
+          <div className="flex items-center justify-between font-semibold">
+            <span>Cursor Typing & Hotkey</span>
             {readiness && !readiness.accessibilityRequired && readiness.hotkeyReady ? (
-              <span className="inline-flex items-center gap-1 text-[11px] text-emerald-500">
+              <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: "var(--accent-2)" }}>
                 <CheckCircle2 className="h-3.5 w-3.5" /> Ready
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-[11px] text-amber-500">
-                <AlertCircle className="h-3.5 w-3.5" /> Action needed
+              <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: "var(--accent)" }}>
+                <AlertCircle className="h-3.5 w-3.5" /> Allow access
               </span>
             )}
           </div>
-          <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-            Lets Flow detect your global hotkey and paste translated text into any active app.
+          <p className="text-[11px]" style={{ color: "var(--muted)" }}>
+            Allows Vaani to hear your Alt shortcut and paste directly at your cursor.
           </p>
           {readiness?.accessibilityRequired && (
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="xs"
               onClick={() => void window.flowApi.openOsPrivacySettings("accessibility")}
-              className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium"
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                borderColor: "var(--border-subtle)",
-              }}
             >
               Grant Accessibility <ExternalLink className="h-3 w-3" />
-            </button>
+            </Button>
           )}
-        </div>
-
-        <div
-          className="space-y-2 rounded-xl border p-3 text-xs"
-          style={{
-            backgroundColor: "var(--bg-subtle)",
-            borderColor: "var(--border-subtle)",
-          }}
-        >
-          <div className="flex items-center justify-between gap-2 font-semibold">
-            <span>3. Speech Providers</span>
-            {readiness?.hasSpeechKey ? (
-              <span className="inline-flex items-center gap-1 text-[11px] text-emerald-500">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Connected
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[11px] text-amber-500">
-                <AlertCircle className="h-3.5 w-3.5" /> Add key below
-              </span>
-            )}
-          </div>
-          <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-            {readiness?.hasSpeechKey
-              ? "API keys loaded safely (Keychain or .env)."
-              : "Paste at least one Sarvam or Groq API key in Settings below."}
-          </p>
         </div>
       </div>
 
-      {/* Step 2: Language, Hotkey, & Launch at Login */}
+      {/* Quick setup controls */}
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="block space-y-1">
-          <span className="text-[11px] font-medium" style={{ color: "var(--text-muted)" }}>
-            Default output language
+          <span className="text-[11px]" style={{ color: "var(--muted)" }}>
+            Type output in
           </span>
           <select
             value={settings.outputLanguage}
             onChange={(e) => void onUpdateSettings({ outputLanguage: e.target.value })}
             className="w-full rounded-xl border px-3 py-2 text-xs outline-none"
             style={{
-              backgroundColor: "var(--bg-subtle)",
+              backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
-              color: "var(--text-primary)",
+              color: "var(--text)",
             }}
           >
             <option value={SAME_AS_SPOKEN_CODE}>Same as spoken</option>
@@ -257,7 +216,7 @@ export function OnboardingPanel({
         </label>
 
         <label className="block space-y-1">
-          <span className="text-[11px] font-medium" style={{ color: "var(--text-muted)" }}>
+          <span className="text-[11px]" style={{ color: "var(--muted)" }}>
             Script
           </span>
           <select
@@ -268,28 +227,28 @@ export function OnboardingPanel({
             }
             className="w-full rounded-xl border px-3 py-2 text-xs outline-none disabled:opacity-50"
             style={{
-              backgroundColor: "var(--bg-subtle)",
+              backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
-              color: "var(--text-primary)",
+              color: "var(--text)",
             }}
           >
             <option value="native">Native script</option>
-            <option value="roman">Roman (Hinglish / Tanglish)</option>
+            <option value="roman">Roman (Hinglish)</option>
           </select>
         </label>
 
         <label className="block space-y-1">
-          <span className="text-[11px] font-medium" style={{ color: "var(--text-muted)" }}>
-            Global hotkey
+          <span className="text-[11px]" style={{ color: "var(--muted)" }}>
+            Speak shortcut
           </span>
           <select
             value={settings.hotkey}
             onChange={(e) => void onUpdateSettings({ hotkey: e.target.value })}
             className="w-full rounded-xl border px-3 py-2 text-xs outline-none"
             style={{
-              backgroundColor: "var(--bg-subtle)",
+              backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
-              color: "var(--text-primary)",
+              color: "var(--text)",
             }}
           >
             {SUPPORTED_HOTKEY_OPTIONS.map((opt) => (
@@ -301,46 +260,25 @@ export function OnboardingPanel({
         </label>
       </div>
 
-      {/* Step 3: Guided test & Privacy */}
+      {/* Footer finish bar */}
       <div
         className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs"
         style={{
-          backgroundColor: "var(--bg-subtle)",
+          backgroundColor: "var(--surface-2)",
           borderColor: "var(--border-subtle)",
         }}
       >
-        <div className="space-y-1">
-          <div className="flex items-center gap-1.5 font-medium">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-            <span>
-              Your API keys stay in OS encrypted storage. Audio is never saved after transcription.
-            </span>
-          </div>
-          <label className="flex items-center gap-2 text-[11px]" style={{ color: "var(--text-muted)" }}>
-            <input
-              type="checkbox"
-              checked={settings.launchAtLogin}
-              onChange={(e) =>
-                void onUpdateSettings({ launchAtLogin: e.target.checked })
-              }
-            />
-            <span>
-              Start Flow quietly in the tray when logging into{" "}
-              {readiness?.platform === "darwin" ? "macOS" : "Windows"}
-              {readiness && !readiness.isPackaged ? " (active in packaged app)" : ""}
-            </span>
-          </label>
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="h-4 w-4 shrink-0" style={{ color: "var(--accent-2)" }} />
+          <span className="text-[11px]" style={{ color: "var(--muted)" }}>
+            Audio is never kept on disk after your text is typed.
+          </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void onComplete()}
-          className="rounded-xl px-3.5 py-2 text-xs font-medium text-white"
-          style={{ backgroundColor: "var(--accent)" }}
-        >
-          Finish Setup & Try Speaking
-        </button>
+        <Button size="sm" onClick={() => void onComplete()}>
+          Start Using Vaani
+        </Button>
       </div>
-    </section>
+    </motion.section>
   );
 }

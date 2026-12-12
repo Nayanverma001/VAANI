@@ -19,6 +19,13 @@ This file tracks every UI, animation, 3D, font, and desktop runtime library used
 - **@react-three/drei** (`10.7.9`) — MIT License *(3D helpers, distort materials & lighting)*
 - **animejs** (`5.0.1`) — MIT License *(used strictly for SVG logo draw-on & stagger sequences)*
 
+## Typography (Self-Hosted Offline via Fontsource)
+- **@fontsource/bricolage-grotesque** (`5.3.1`) — SIL Open Font License 1.1 *(Display headings)*
+- **@fontsource/instrument-sans** (`5.3.1`) — SIL Open Font License 1.1 *(UI & body typography)*
+- **@fontsource/noto-sans-devanagari** (`5.3.2`) — SIL Open Font License 1.1 *(Hindi & Marathi script rendering)*
+- **@fontsource/noto-sans-tamil** (`5.3.1`) — SIL Open Font License 1.1 *(Tamil script rendering)*
+- **@fontsource/jetbrains-mono** (`5.3.1`) — SIL Open Font License 1.1 *(Hotkeys & timing figures)*
+
 ## Desktop & System Integration
 - **Electron** (`45.6.1`) — MIT License
 - **uiohook-napi** (`1.5.5`) — MIT License *(global hotkey capture & paste key taps)*

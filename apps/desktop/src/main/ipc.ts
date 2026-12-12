@@ -342,6 +342,10 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
     deps.pillController.updateAudioLevel(level);
   });
 
+  ipcMain.on(IPC_CHANNELS.PILL_SET_INTERACTIVE, (_event, interactive: boolean) => {
+    deps.pillController.setInteractive(Boolean(interactive));
+  });
+
   ipcMain.handle(IPC_CHANNELS.PILL_CYCLE_LANGUAGE, (): AppSettings => {
     const current = deps.db.getSettings();
     const nextPatch = getNextQuickLanguage(current);

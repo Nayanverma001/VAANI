@@ -12,14 +12,16 @@ function createFakeHost() {
   const states: PillViewState[] = [];
   const showInactive = vi.fn();
   const hide = vi.fn();
+  const setInteractive = vi.fn();
 
   const host: PillWindowHost = {
     showInactive,
     hide,
+    setInteractive,
     sendState: (state) => states.push(state),
   };
 
-  return { host, states, showInactive, hide };
+  return { host, states, showInactive, hide, setInteractive };
 }
 
 describe("PillStateController", () => {
@@ -27,14 +29,18 @@ describe("PillStateController", () => {
     vi.useRealTimers();
   });
 
-  it("cycles through listening, processing, done, and hides automatically after doneMs", () => {
+  it("cycles through listening, processing, done, and hides automatically when dock is disabled", () => {
     vi.useFakeTimers();
     const fake = createFakeHost();
-    const controller = new PillStateController(DEFAULT_APP_SETTINGS, fake.host, {
-      doneMs: 500,
-      errorMs: 1000,
-      exitAnimationMs: 100,
-    });
+    const controller = new PillStateController(
+      { ...DEFAULT_APP_SETTINGS, showFloatingDock: false },
+      fake.host,
+      {
+        doneMs: 500,
+        errorMs: 1000,
+        exitAnimationMs: 100,
+      }
+    );
 
     controller.showListening();
     expect(fake.showInactive).toHaveBeenCalledTimes(1);
@@ -62,6 +68,25 @@ describe("PillStateController", () => {
 
     vi.advanceTimersByTime(100);
     expect(fake.hide).toHaveBeenCalledTimes(1);
+    controller.dispose();
+  });
+
+  it("keeps the floating dock visible and click-through when showFloatingDock is true", () => {
+    vi.useFakeTimers();
+    const fake = createFakeHost();
+    const controller = new PillStateController(
+      { ...DEFAULT_APP_SETTINGS, showFloatingDock: true },
+      fake.host,
+      { doneMs: 500, errorMs: 1000, exitAnimationMs: 100 }
+    );
+
+    expect(fake.showInactive).toHaveBeenCalledTimes(1);
+    expect(fake.setInteractive).toHaveBeenCalledWith(false);
+
+    controller.showDone("Typed");
+    vi.advanceTimersByTime(650);
+    expect(controller.getState().status).toBe("idle");
+    expect(fake.hide).not.toHaveBeenCalled();
     controller.dispose();
   });
 

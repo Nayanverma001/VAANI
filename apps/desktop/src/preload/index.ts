@@ -73,6 +73,9 @@ const flowApi: FlowDesktopApi = {
   getPillState: () => ipcRenderer.invoke(IPC_CHANNELS.PILL_GET_STATE),
   reportPillState: (status: PillStatus, message?: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.PILL_SET_STATE, status, message),
+  setPillInteractive: (interactive: boolean) => {
+    ipcRenderer.send(IPC_CHANNELS.PILL_SET_INTERACTIVE, interactive);
+  },
   sendAudioLevel: (level: number) => {
     ipcRenderer.send(IPC_CHANNELS.PILL_AUDIO_LEVEL, level);
   },

@@ -1,40 +1,136 @@
 @import "tailwindcss";
 
+/*
+ * Direction 1: Warm Obsidian & Saffron Instrument
+ * Light fallback: Warm Khadi Paper
+ */
 :root {
   color-scheme: light;
-  --bg-canvas: #f7f7f8;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f1f2f5;
-  --border-subtle: rgba(15, 23, 42, 0.1);
-  --text-primary: #0f172a;
-  --text-muted: #64748b;
-  --accent: #4f46e5;
-  --accent-soft: rgba(79, 70, 229, 0.12);
+  --bg: #f6f1e8;
+  --surface: #fffdf9;
+  --surface-2: #ebe3d5;
+  --text: #1b1714;
+  --muted: #6e655a;
+  --accent: #c76a15;
+  --accent-soft: rgba(199, 106, 21, 0.12);
+  --accent-2: #0f766e;
+  --accent-2-soft: rgba(15, 118, 110, 0.13);
+  --danger: #b43c2f;
+  --danger-soft: rgba(180, 60, 47, 0.12);
+  --border-subtle: rgba(27, 23, 20, 0.11);
+
+  /* Backward-compatible semantic aliases + shadcn/ui theme variables */
+  --bg-canvas: var(--bg);
+  --bg-surface: var(--surface);
+  --bg-subtle: var(--surface-2);
+  --text-primary: var(--text);
+  --text-muted: var(--muted);
+
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --primary: var(--accent);
+  --primary-foreground: #fffdf9;
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--text);
+  --muted-foreground: var(--muted);
+  --accent-foreground: var(--text);
+  --destructive: var(--danger);
+  --border: var(--border-subtle);
+  --input: var(--border-subtle);
+  --ring: var(--accent);
+  --radius: 0.875rem;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg-canvas: #09090b;
-  --bg-surface: #121216;
-  --bg-subtle: #1c1c22;
-  --border-subtle: rgba(255, 255, 255, 0.1);
-  --text-primary: #f4f4f5;
-  --text-muted: #a1a1aa;
-  --accent: #6366f1;
-  --accent-soft: rgba(99, 102, 241, 0.16);
+  --bg: #0c0a09;
+  --surface: #161311;
+  --surface-2: #1f1a17;
+  --text: #f3ede4;
+  --muted: #a39a8e;
+  --accent: #e8923a;
+  --accent-soft: rgba(232, 146, 58, 0.15);
+  --accent-2: #1d8a82;
+  --accent-2-soft: rgba(29, 138, 130, 0.18);
+  --danger: #e06c58;
+  --danger-soft: rgba(224, 108, 88, 0.15);
+  --border-subtle: rgba(243, 237, 228, 0.09);
+
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --primary: var(--accent);
+  --primary-foreground: #0c0a09;
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--text);
+  --muted-foreground: var(--muted);
+  --accent-foreground: var(--text);
+  --destructive: var(--danger);
+  --border: var(--border-subtle);
+  --input: var(--border-subtle);
+  --ring: var(--accent);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--surface-2);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--surface-2);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-display: "Bricolage Grotesque", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif;
+  --font-sans: "Instrument Sans", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
 }
 
 body {
   margin: 0;
-  font-family:
-    "Inter",
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
+  font-family: "Instrument Sans", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: "Bricolage Grotesque", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif;
+}
+
+.font-mono-key {
+  font-family: "JetBrains Mono", monospace;
+}
+
+/* Subtle organic surface grain using inline SVG noise filter without network assets */
+.vaani-grain::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.028;
+  z-index: 40;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 html.pill-window,
@@ -43,4 +139,9 @@ html.pill-window #root {
   background: transparent !important;
   overflow: hidden;
   user-select: none;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-subtle) transparent;
 }

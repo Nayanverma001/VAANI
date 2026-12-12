@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { motion } from "motion/react";
 import { Check, Laptop, Plus, Sparkles, Trash2 } from "lucide-react";
 import {
   SUPPORTED_LANGUAGES,
@@ -9,6 +10,8 @@ import {
   type NewCustomStyle,
   type WritingStyle,
 } from "@flow/core";
+import { SPRING_SMOOTH } from "../design/motion.js";
+import { Button } from "./ui/button.js";
 
 interface StylesPanelProps {
   customStyles: CustomStyle[];
@@ -75,7 +78,7 @@ export function StylesPanel({
   async function handleUseLastWindow() {
     const win = await onDetectLastWindow();
     if (!win) {
-      setDetectedHint("Switch to another app first, then click again.");
+      setDetectedHint("Switch briefly to Chrome, WhatsApp, Notepad, or VS Code, then click again.");
       return;
     }
 
@@ -115,27 +118,35 @@ export function StylesPanel({
   }
 
   return (
-    <section
-      className="space-y-5 rounded-2xl border p-5"
-      style={{
-        backgroundColor: "var(--bg-surface)",
-        borderColor: "var(--border-subtle)",
-      }}
-    >
+    <div className="mx-auto max-w-3xl space-y-6 pb-12">
+      <div>
+        <h1 className="font-display text-2xl font-bold tracking-tight">Styles & App Rules</h1>
+        <p className="text-xs" style={{ color: "var(--muted)" }}>
+          Write plain-language tone presets and switch writing styles automatically per app.
+        </p>
+      </div>
+
       {/* Custom Writing Styles */}
-      <div className="space-y-3">
+      <section
+        className="space-y-4 rounded-2xl border p-5"
+        style={{
+          backgroundColor: "var(--surface)",
+          borderColor: "var(--border-subtle)",
+        }}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4" style={{ color: "var(--accent)" }} />
-            <h2 className="text-sm font-semibold">Custom Writing Styles</h2>
+            <h2 className="font-display text-sm font-semibold">Custom Writing Styles</h2>
           </div>
           {activeCustomStyleId && (
             <button
               type="button"
               onClick={() => void onSelectCustomStyle(undefined)}
-              className="text-[11px] underline opacity-75 hover:opacity-100"
+              className="text-xs underline-offset-2 hover:underline"
+              style={{ color: "var(--muted)" }}
             >
-              Clear active custom style
+              Use standard tone preset instead
             </button>
           )}
         </div>
@@ -145,12 +156,12 @@ export function StylesPanel({
             type="text"
             value={styleName}
             onChange={(e) => setStyleName(e.target.value)}
-            placeholder="Style name (e.g. Founder crisp)"
+            placeholder="Name (e.g. Founder crisp)"
             className="rounded-xl border px-3 py-2 text-xs outline-none sm:col-span-2"
             style={{
-              backgroundColor: "var(--bg-subtle)",
+              backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
-              color: "var(--text-primary)",
+              color: "var(--text)",
             }}
           />
           <select
@@ -158,9 +169,9 @@ export function StylesPanel({
             onChange={(e) => setBaseStyle(e.target.value as WritingStyle)}
             className="rounded-xl border px-2.5 py-2 text-xs outline-none"
             style={{
-              backgroundColor: "var(--bg-subtle)",
+              backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
-              color: "var(--text-primary)",
+              color: "var(--text)",
             }}
           >
             {BASE_STYLES.map((item) => (
@@ -173,38 +184,40 @@ export function StylesPanel({
             type="text"
             value={instructions}
             onChange={(e) => setInstructions(e.target.value)}
-            placeholder="Prompt instructions (e.g. Concise bullet points, direct CTA)"
+            placeholder="e.g. Concise bullet points, friendly sign-off"
             className="rounded-xl border px-3 py-2 text-xs outline-none sm:col-span-2"
             style={{
-              backgroundColor: "var(--bg-subtle)",
+              backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
-              color: "var(--text-primary)",
+              color: "var(--text)",
             }}
           />
-          <button
+          <Button
             type="submit"
             disabled={savingStyle || !styleName.trim() || !instructions.trim()}
-            className="inline-flex items-center justify-center gap-1 rounded-xl px-3 py-2 text-xs font-medium text-white disabled:opacity-40"
-            style={{ backgroundColor: "var(--accent)" }}
+            className="h-9"
           >
             <Plus className="h-3.5 w-3.5" /> Add
-          </button>
+          </Button>
         </form>
 
         {customStyles.length === 0 ? (
-          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-            No custom styles yet. Create reusable tone instructions for emails, chat, or coding notes.
+          <p className="text-xs" style={{ color: "var(--muted)" }}>
+            No custom styles yet. Create reusable tone instructions for emails, messages, or notes.
           </p>
         ) : (
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             {customStyles.map((style) => {
               const active = activeCustomStyleId === style.id;
               return (
-                <div
+                <motion.div
                   key={style.id}
-                  className="flex items-start justify-between gap-2 rounded-xl border p-3 text-xs"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={SPRING_SMOOTH}
+                  className="flex items-start justify-between gap-2 rounded-xl border p-3.5 text-xs"
                   style={{
-                    backgroundColor: active ? "var(--accent-soft)" : "var(--bg-subtle)",
+                    backgroundColor: active ? "var(--accent-soft)" : "var(--surface-2)",
                     borderColor: active ? "var(--accent)" : "var(--border-subtle)",
                   }}
                 >
@@ -218,12 +231,12 @@ export function StylesPanel({
                       <span>{style.name}</span>
                       <span
                         className="rounded-full border px-1.5 py-0.5 text-[10px] font-normal"
-                        style={{ borderColor: "var(--border-subtle)" }}
+                        style={{ borderColor: "var(--border-subtle)", color: "var(--muted)" }}
                       >
                         {style.baseStyle}
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
+                    <p className="mt-1 text-[11px]" style={{ color: "var(--muted)" }}>
                       {style.instructions}
                     </p>
                   </button>
@@ -231,40 +244,37 @@ export function StylesPanel({
                     type="button"
                     onClick={() => void onDeleteCustomStyle(style.id)}
                     title={`Delete ${style.name}`}
-                    className="rounded-lg border p-1 opacity-70 hover:opacity-100"
-                    style={{ borderColor: "var(--border-subtle)" }}
+                    className="rounded-lg p-1 opacity-60 hover:opacity-100"
                   >
-                    <Trash2 className="h-3 w-3" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
-                </div>
+                </motion.div>
               );
             })}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Per-App Auto Style Rules */}
-      <div className="space-y-3 border-t pt-4" style={{ borderColor: "var(--border-subtle)" }}>
+      {/* Per-App Automatic Style Rules */}
+      <section
+        className="space-y-4 rounded-2xl border p-5"
+        style={{
+          backgroundColor: "var(--surface)",
+          borderColor: "var(--border-subtle)",
+        }}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Laptop className="h-4 w-4" style={{ color: "var(--accent)" }} />
-            <h2 className="text-sm font-semibold">Per-App Automatic Rules</h2>
+            <h2 className="font-display text-sm font-semibold">Per-App Automatic Rules</h2>
           </div>
-          <button
-            type="button"
-            onClick={() => void handleUseLastWindow()}
-            className="rounded-lg border px-2.5 py-1 text-[11px] font-medium hover:opacity-85"
-            style={{
-              backgroundColor: "var(--bg-subtle)",
-              borderColor: "var(--border-subtle)",
-            }}
-          >
+          <Button variant="outline" size="xs" onClick={() => void handleUseLastWindow()}>
             Use Last External App
-          </button>
+          </Button>
         </div>
 
         {detectedHint && (
-          <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+          <p className="text-[11px]" style={{ color: "var(--muted)" }}>
             {detectedHint}
           </p>
         )}
@@ -274,12 +284,12 @@ export function StylesPanel({
             type="text"
             value={appPattern}
             onChange={(e) => setAppPattern(e.target.value)}
-            placeholder="Match app/title (e.g. whatsapp, gmail, code)"
+            placeholder="Match app/title (e.g. whatsapp, gmail)"
             className="rounded-xl border px-3 py-2 text-xs outline-none sm:col-span-2"
             style={{
-              backgroundColor: "var(--bg-subtle)",
+              backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
-              color: "var(--text-primary)",
+              color: "var(--text)",
             }}
           />
           <select
@@ -296,15 +306,15 @@ export function StylesPanel({
             }}
             className="rounded-xl border px-2.5 py-2 text-xs outline-none sm:col-span-2"
             style={{
-              backgroundColor: "var(--bg-subtle)",
+              backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
-              color: "var(--text-primary)",
+              color: "var(--text)",
             }}
           >
-            <option value="">Keep global style</option>
+            <option value="">Keep default tone</option>
             {BASE_STYLES.map((item) => (
               <option key={item.value} value={item.value}>
-                Preset: {item.label}
+                Tone: {item.label}
               </option>
             ))}
             {customStyles.map((style) => (
@@ -318,12 +328,12 @@ export function StylesPanel({
             onChange={(e) => setRuleLanguage(e.target.value)}
             className="rounded-xl border px-2.5 py-2 text-xs outline-none"
             style={{
-              backgroundColor: "var(--bg-subtle)",
+              backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
-              color: "var(--text-primary)",
+              color: "var(--text)",
             }}
           >
-            <option value="">Keep global lang</option>
+            <option value="">Keep language</option>
             <option value="auto">Same as spoken</option>
             {SUPPORTED_LANGUAGES.map((lang) => (
               <option key={lang.code} value={lang.code}>
@@ -331,23 +341,18 @@ export function StylesPanel({
               </option>
             ))}
           </select>
-          <button
-            type="submit"
-            disabled={savingRule || !appPattern.trim()}
-            className="inline-flex items-center justify-center gap-1 rounded-xl px-3 py-2 text-xs font-medium text-white disabled:opacity-40"
-            style={{ backgroundColor: "var(--accent)" }}
-          >
+          <Button type="submit" disabled={savingRule || !appPattern.trim()} className="h-9">
             <Plus className="h-3.5 w-3.5" /> Add Rule
-          </button>
+          </Button>
         </form>
 
         {appRules.length === 0 ? (
-          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-            No per-app rules yet. Example: match &ldquo;whatsapp&rdquo; for Casual Hinglish or
-            &ldquo;gmail&rdquo; for Professional English.
+          <p className="text-xs" style={{ color: "var(--muted)" }}>
+            Example: match &ldquo;whatsapp&rdquo; for Casual Hinglish or &ldquo;gmail&rdquo; for
+            Professional English.
           </p>
         ) : (
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {appRules.map((rule) => {
               const linkedStyle = rule.customStyleId
                 ? customStyles.find((s) => s.id === rule.customStyleId)?.name
@@ -356,11 +361,11 @@ export function StylesPanel({
               return (
                 <div
                   key={rule.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
                   style={{
-                    backgroundColor: "var(--bg-subtle)",
+                    backgroundColor: "var(--surface-2)",
                     borderColor: "var(--border-subtle)",
-                    opacity: rule.enabled ? 1 : 0.6,
+                    opacity: rule.enabled ? 1 : 0.55,
                   }}
                 >
                   <div className="flex flex-wrap items-center gap-2">
@@ -370,7 +375,7 @@ export function StylesPanel({
                       onChange={(e) => void onToggleAppRule(rule.id, e.target.checked)}
                     />
                     <span className="font-semibold">{rule.label}</span>
-                    <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                    <span className="text-[11px]" style={{ color: "var(--muted)" }}>
                       matches &ldquo;{rule.appPattern}&rdquo;
                     </span>
                     {linkedStyle && (
@@ -397,17 +402,16 @@ export function StylesPanel({
                     type="button"
                     onClick={() => void onDeleteAppRule(rule.id)}
                     title={`Remove ${rule.label}`}
-                    className="rounded-lg border p-1 opacity-70 hover:opacity-100"
-                    style={{ borderColor: "var(--border-subtle)" }}
+                    className="rounded-lg p-1 opacity-60 hover:opacity-100"
                   >
-                    <Trash2 className="h-3 w-3" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               );
             })}
           </div>
         )}
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }

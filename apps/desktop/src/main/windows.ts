@@ -6,9 +6,9 @@ import type { PillWindowHost } from "./pill-controller.js";
 
 const { BrowserWindow, screen, shell } = electron;
 
-const PILL_WIDTH = 440;
-const PILL_HEIGHT = 112;
-const PILL_BOTTOM_MARGIN = 24;
+const PILL_WIDTH = 460;
+const PILL_HEIGHT = 120;
+const PILL_BOTTOM_MARGIN = 16;
 
 export interface MainWindowController {
   getWindow(): BrowserWindowType;
@@ -144,6 +144,18 @@ export function createPillWindow(): PillWindowController {
     win.setBounds({ x: targetX, y: targetY, width: PILL_WIDTH, height: PILL_HEIGHT });
   };
 
+  let interactiveMode = false;
+
+  const applyInteractiveFlag = (): void => {
+    if (!win.isDestroyed()) {
+      win.setIgnoreMouseEvents(!interactiveMode, { forward: true });
+    }
+  };
+
+  // Transparent background remains click-through unless hovering directly over the pill
+  win.once("ready-to-show", applyInteractiveFlag);
+  applyInteractiveFlag();
+
   const devUrl = process.env["ELECTRON_RENDERER_URL"]?.replace(/\/$/, "");
   if (devUrl) {
     void win.loadURL(`${devUrl}/pill.html`);
@@ -157,6 +169,7 @@ export function createPillWindow(): PillWindowController {
       if (win.isDestroyed()) return;
       positionAtBottomCenter();
       win.setAlwaysOnTop(true, "screen-saver");
+      applyInteractiveFlag();
       if (!win.isVisible()) {
         win.showInactive();
       }
@@ -165,6 +178,10 @@ export function createPillWindow(): PillWindowController {
       if (!win.isDestroyed() && win.isVisible()) {
         win.hide();
       }
+    },
+    setInteractive: (interactive: boolean) => {
+      interactiveMode = interactive;
+      applyInteractiveFlag();
     },
     sendState: (state: PillViewState) => {
       if (!win.isDestroyed()) {

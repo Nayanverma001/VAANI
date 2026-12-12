@@ -9,6 +9,7 @@ import type { PillStatus, PillViewState } from "../shared/ipc.js";
 export interface PillWindowHost {
   showInactive(): void;
   hide(): void;
+  setInteractive?(interactive: boolean): void;
   sendState(state: PillViewState): void;
 }
 
@@ -59,16 +60,24 @@ export function getNextWritingStyle(current: WritingStyle): WritingStyle {
  * Coordinates floating pill visibility, animations, and auto-hide timers
  * without holding Electron BrowserWindow references directly.
  */
+type PillSettingsSlice = Pick<
+  AppSettings,
+  | "outputLanguage"
+  | "outputScript"
+  | "writingStyle"
+  | "theme"
+  | "showFloatingDock"
+  | "hotkey"
+  | "hotkeyMode"
+>;
+
 export class PillStateController {
   private state: PillViewState;
   private hideTimer: ReturnType<typeof setTimeout> | null = null;
   private windowHideTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
-    initialSettings: Pick<
-      AppSettings,
-      "outputLanguage" | "outputScript" | "writingStyle" | "theme"
-    >,
+    initialSettings: PillSettingsSlice,
     private readonly host: PillWindowHost,
     private readonly durations = {
       doneMs: 1150,
@@ -83,26 +92,47 @@ export class PillStateController {
       outputScript: initialSettings.outputScript,
       writingStyle: initialSettings.writingStyle,
       theme: initialSettings.theme,
+      showFloatingDock: initialSettings.showFloatingDock,
+      hotkey: initialSettings.hotkey,
+      hotkeyMode: initialSettings.hotkeyMode,
     };
+
+    if (initialSettings.showFloatingDock) {
+      this.host.setInteractive?.(false);
+      this.host.showInactive();
+      this.host.sendState(this.state);
+    }
+  }
+
+  setInteractive(interactive: boolean): void {
+    this.host.setInteractive?.(interactive);
   }
 
   getState(): PillViewState {
     return this.state;
   }
 
-  syncSettings(
-    settings: Pick<
-      AppSettings,
-      "outputLanguage" | "outputScript" | "writingStyle" | "theme"
-    >
-  ): void {
+  syncSettings(settings: PillSettingsSlice): void {
     this.state = {
       ...this.state,
       outputLanguage: settings.outputLanguage,
       outputScript: settings.outputScript,
       writingStyle: settings.writingStyle,
       theme: settings.theme,
+      showFloatingDock: settings.showFloatingDock,
+      hotkey: settings.hotkey,
+      hotkeyMode: settings.hotkeyMode,
     };
+
+    if (this.state.status === "idle") {
+      if (settings.showFloatingDock) {
+        this.host.setInteractive?.(false);
+        this.host.showInactive();
+      } else {
+        this.host.hide();
+      }
+    }
+
     this.host.sendState(this.state);
   }
 
@@ -198,10 +228,16 @@ export class PillStateController {
     };
     this.host.sendState(this.state);
 
+    if (this.state.showFloatingDock) {
+      this.host.setInteractive?.(false);
+      this.host.showInactive();
+      return;
+    }
+
     // Wait briefly so Motion exit animation plays cleanly before hiding the OS window
     this.windowHideTimer = setTimeout(() => {
       this.windowHideTimer = null;
-      if (this.state.status === "idle") {
+      if (this.state.status === "idle" && !this.state.showFloatingDock) {
         this.host.hide();
       }
     }, this.durations.exitAnimationMs);

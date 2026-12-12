@@ -21,8 +21,16 @@ export const HOTKEY_KEYCODES: Readonly<Record<string, number>> = {
 
 export { SUPPORTED_HOTKEY_OPTIONS };
 
+export function resolveHotkeyCodes(hotkeyName: string): number[] {
+  if (hotkeyName === "AnyAlt") {
+    return [HOTKEY_KEYCODES["RightAlt"]!, HOTKEY_KEYCODES["LeftAlt"]!];
+  }
+  const single = HOTKEY_KEYCODES[hotkeyName];
+  return single !== undefined ? [single] : [];
+}
+
 export function resolveHotkeyCode(hotkeyName: string): number | undefined {
-  return HOTKEY_KEYCODES[hotkeyName];
+  return resolveHotkeyCodes(hotkeyName)[0];
 }
 
 export interface GlobalHookAdapter {
@@ -44,7 +52,8 @@ export interface HotkeyServiceCallbacks {
 export class HotkeyService {
   private readonly machine: HotkeyStateMachine;
   private targetHotkey: string;
-  private targetKeycode: number | undefined;
+  private targetKeycodes: Set<number>;
+  private activeKeycode: number | null = null;
   private started = false;
   private status: HotkeyStatus;
 
@@ -55,7 +64,7 @@ export class HotkeyService {
   ) {
     this.machine = new HotkeyStateMachine(initialSettings.hotkeyMode);
     this.targetHotkey = initialSettings.hotkey;
-    this.targetKeycode = resolveHotkeyCode(initialSettings.hotkey);
+    this.targetKeycodes = new Set(resolveHotkeyCodes(initialSettings.hotkey));
     this.status = {
       active: false,
       hotkey: initialSettings.hotkey,
@@ -65,9 +74,13 @@ export class HotkeyService {
     };
 
     this.hook.onKeyDown((keycode) => {
-      if (this.targetKeycode === undefined || keycode !== this.targetKeycode) {
+      if (!this.targetKeycodes.has(keycode)) {
         return;
       }
+      if (this.activeKeycode !== null && this.activeKeycode !== keycode) {
+        return;
+      }
+      this.activeKeycode = keycode;
       const action = this.machine.handleKeyDown();
       if (action === "start" || action === "stop") {
         this.callbacks.onRecordingCommand({ action, source: "hotkey" });
@@ -75,9 +88,13 @@ export class HotkeyService {
     });
 
     this.hook.onKeyUp((keycode) => {
-      if (this.targetKeycode === undefined || keycode !== this.targetKeycode) {
+      if (!this.targetKeycodes.has(keycode)) {
         return;
       }
+      if (this.activeKeycode !== null && this.activeKeycode !== keycode) {
+        return;
+      }
+      this.activeKeycode = null;
       const action = this.machine.handleKeyUp();
       if (action === "stop") {
         this.callbacks.onRecordingCommand({ action: "stop", source: "hotkey" });
@@ -103,14 +120,14 @@ export class HotkeyService {
       return this.status;
     }
 
-    if (this.targetKeycode === undefined) {
+    if (this.targetKeycodes.size === 0) {
       this.status = {
         active: false,
         hotkey: this.targetHotkey,
         mode: this.machine.getState().mode,
         accessibilityRequired: false,
         capsLockWarning: false,
-        error: `Unsupported hotkey "${this.targetHotkey}". Choose RightAlt or F9.`,
+        error: `Unsupported hotkey "${this.targetHotkey}". Choose RightAlt or AnyAlt.`,
       };
       this.callbacks.onStatusChanged?.(this.status);
       return this.status;
@@ -157,19 +174,20 @@ export class HotkeyService {
     }
 
     this.targetHotkey = settings.hotkey;
-    this.targetKeycode = resolveHotkeyCode(settings.hotkey);
+    this.targetKeycodes = new Set(resolveHotkeyCodes(settings.hotkey));
+    this.activeKeycode = null;
     this.machine.setMode(settings.hotkeyMode as HotkeyMode);
 
     if (this.started) {
       this.status = {
-        active: this.targetKeycode !== undefined,
+        active: this.targetKeycodes.size > 0,
         hotkey: this.targetHotkey,
         mode: settings.hotkeyMode,
         accessibilityRequired: false,
         capsLockWarning: this.targetHotkey === "CapsLock",
         error:
-          this.targetKeycode === undefined
-            ? `Unsupported hotkey "${this.targetHotkey}". Choose RightAlt or F9.`
+          this.targetKeycodes.size === 0
+            ? `Unsupported hotkey "${this.targetHotkey}". Choose RightAlt or AnyAlt.`
             : undefined,
       };
       this.callbacks.onStatusChanged?.(this.status);

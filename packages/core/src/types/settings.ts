@@ -64,6 +64,10 @@ export interface AppSettings {
   providerPreference: ProviderPreference;
   /** Tracks whether first-run onboarding has been finished. */
   onboardingCompleted: boolean;
+  /** Uses a lightweight 2D orb instead of the 3D WebGL scene. */
+  lowPowerVisuals: boolean;
+  /** Keeps the resting Wispr-style indicator capsule visible at the bottom of the screen. */
+  showFloatingDock: boolean;
   /** Optional custom writing style preset ID currently selected by the user. */
   activeCustomStyleId?: string;
 }
@@ -82,6 +86,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   launchAtLogin: false,
   providerPreference: "auto",
   onboardingCompleted: false,
+  lowPowerVisuals: false,
+  showFloatingDock: true,
 };
 
 const VALID_SCRIPTS = new Set<OutputScript>(["native", "roman"]);
@@ -158,6 +164,11 @@ export function normalizeSettings(input: Partial<AppSettings>): AppSettings {
       ? merged.providerPreference
       : DEFAULT_APP_SETTINGS.providerPreference,
     onboardingCompleted: Boolean(merged.onboardingCompleted),
+    lowPowerVisuals: Boolean(merged.lowPowerVisuals),
+    showFloatingDock:
+      typeof merged.showFloatingDock === "boolean"
+        ? merged.showFloatingDock
+        : DEFAULT_APP_SETTINGS.showFloatingDock,
     ...(activeCustomStyleId ? { activeCustomStyleId } : {}),
   };
 }

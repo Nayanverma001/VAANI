@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { motion } from "motion/react";
 import { Check, Copy, History, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
   extractDictionarySuggestions,
@@ -6,6 +7,8 @@ import {
   type DictionarySuggestion,
   type NewDictionaryEntry,
 } from "@flow/core";
+import { SPRING_SMOOTH } from "../design/motion.js";
+import { Button } from "./ui/button.js";
 
 interface HistoryPanelProps {
   entries: DictationHistoryEntry[];
@@ -83,108 +86,89 @@ export function HistoryPanel({
   }
 
   return (
-    <section
-      className="space-y-4 rounded-2xl border p-5"
-      style={{
-        backgroundColor: "var(--bg-surface)",
-        borderColor: "var(--border-subtle)",
-      }}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <History className="h-4 w-4" style={{ color: "var(--accent)" }} />
-          <h2 className="text-sm font-semibold">Recent Dictation History</h2>
+    <div className="mx-auto max-w-3xl space-y-6 pb-12">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight">History</h1>
+          <p className="text-xs" style={{ color: "var(--muted)" }}>
+            Review past dictations, fix spellings inline, and teach Vaani your vocabulary.
+          </p>
         </div>
 
         {entries.length > 0 && (
-          <button
-            type="button"
-            onClick={() => void onClear()}
-            className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium opacity-80 hover:opacity-100"
-            style={{ borderColor: "var(--border-subtle)" }}
-          >
+          <Button variant="outline" size="xs" onClick={() => void onClear()}>
             <Trash2 className="h-3 w-3" /> Clear All
-          </button>
+          </Button>
         )}
       </div>
 
       {entries.length === 0 ? (
-        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-          No history yet. Speak with your hotkey or Test Speak to log transcripts, final text,
-          insertion method, and latency.
-        </p>
+        <div
+          className="flex flex-col items-center justify-center rounded-2xl border py-14 text-center"
+          style={{
+            backgroundColor: "var(--surface)",
+            borderColor: "var(--border-subtle)",
+          }}
+        >
+          <History className="mb-3 h-7 w-7 opacity-45" style={{ color: "var(--accent)" }} />
+          <p className="text-sm font-medium">No dictations yet</p>
+          <p className="mt-1 max-w-sm text-xs" style={{ color: "var(--muted)" }}>
+            Hold your hotkey and speak in any language — your spoken words and final typed text
+            will appear side by side here.
+          </p>
+        </div>
       ) : (
-        <div className="space-y-2.5">
-          {entries.slice(0, 10).map((entry) => {
+        <div className="space-y-3">
+          {entries.slice(0, 20).map((entry, idx) => {
             const isEditing = editingId === entry.id;
             const suggestions = suggestionsByEntry[entry.id] ?? [];
 
             return (
-              <div
+              <motion.div
                 key={entry.id}
-                className="space-y-2 rounded-xl border p-3.5"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ ...SPRING_SMOOTH, delay: Math.min(idx * 0.03, 0.2) }}
+                className="space-y-3 rounded-2xl border p-4"
                 style={{
-                  backgroundColor: "var(--bg-subtle)",
+                  backgroundColor: "var(--surface)",
                   borderColor: "var(--border-subtle)",
                 }}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span
-                      className="rounded-full px-2 py-0.5 font-medium"
+                      className="rounded-full px-2.5 py-0.5 font-medium"
                       style={{
                         backgroundColor: "var(--accent-soft)",
                         color: "var(--accent)",
                       }}
                     >
-                      {entry.outputLanguage.toUpperCase()} ({entry.outputScript}) •{" "}
-                      {entry.writingStyle}
+                      {entry.outputLanguage.toUpperCase()} ({entry.outputScript}) • {entry.writingStyle}
                     </span>
                     {entry.targetApp && (
                       <span
                         className="rounded-full border px-2 py-0.5"
-                        style={{ borderColor: "var(--border-subtle)" }}
+                        style={{
+                          backgroundColor: "var(--surface-2)",
+                          borderColor: "var(--border-subtle)",
+                        }}
                       >
                         {entry.targetApp}
                       </span>
                     )}
-                    <span
-                      className="rounded-full border px-2 py-0.5"
-                      style={{ borderColor: "var(--border-subtle)" }}
-                    >
-                      {entry.insertionMethod}
-                    </span>
-                    <span
-                      className="rounded-full border px-2 py-0.5"
-                      style={{ borderColor: "var(--border-subtle)" }}
-                    >
+                    <span className="font-mono-key text-[10px]" style={{ color: "var(--muted)" }}>
                       {entry.totalMs} ms
                     </span>
                   </div>
 
                   <div className="flex items-center gap-1.5">
                     {!isEditing && (
-                      <button
-                        type="button"
-                        onClick={() => startEditing(entry)}
-                        className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px]"
-                        style={{
-                          backgroundColor: "var(--bg-surface)",
-                          borderColor: "var(--border-subtle)",
-                        }}
-                      >
+                      <Button variant="ghost" size="xs" onClick={() => startEditing(entry)}>
                         <Pencil className="h-3 w-3" /> Edit
-                      </button>
+                      </Button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => void handleCopy(entry)}
-                      className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px]"
-                      style={{
-                        backgroundColor: "var(--bg-surface)",
-                        borderColor: "var(--border-subtle)",
-                      }}
-                    >
+                    <Button variant="outline" size="xs" onClick={() => void handleCopy(entry)}>
                       {copiedId === entry.id ? (
                         <>
                           <Check className="h-3 w-3 text-emerald-500" /> Copied
@@ -194,70 +178,73 @@ export function HistoryPanel({
                           <Copy className="h-3 w-3" /> Copy
                         </>
                       )}
-                    </button>
+                    </Button>
                     <button
                       type="button"
                       onClick={() => void onDelete(entry.id)}
                       title="Delete entry"
-                      className="rounded-lg border p-1 opacity-70 hover:opacity-100"
-                      style={{ borderColor: "var(--border-subtle)" }}
+                      className="rounded-lg p-1.5 opacity-60 hover:opacity-100"
                     >
-                      <Trash2 className="h-3 w-3" />
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
 
                 {isEditing ? (
-                  <div className="space-y-2 pt-1">
+                  <div className="space-y-2">
                     <textarea
                       value={editDraft}
                       onChange={(e) => setEditDraft(e.target.value)}
                       rows={2}
                       className="w-full rounded-xl border px-3 py-2 text-xs outline-none"
                       style={{
-                        backgroundColor: "var(--bg-surface)",
+                        backgroundColor: "var(--surface-2)",
                         borderColor: "var(--border-subtle)",
-                        color: "var(--text-primary)",
+                        color: "var(--text)",
                       }}
                     />
                     <div className="flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={cancelEditing}
-                        className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px]"
-                        style={{ borderColor: "var(--border-subtle)" }}
-                      >
+                      <Button variant="outline" size="xs" onClick={cancelEditing}>
                         <X className="h-3 w-3" /> Cancel
-                      </button>
-                      <button
-                        type="button"
+                      </Button>
+                      <Button
+                        size="xs"
                         disabled={savingId === entry.id || !editDraft.trim()}
                         onClick={() => void saveEdit(entry)}
-                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium text-white disabled:opacity-40"
-                        style={{ backgroundColor: "var(--accent)" }}
                       >
-                        <Check className="h-3 w-3" /> Save & Detect Terms
-                      </button>
+                        <Check className="h-3 w-3" /> Save & Detect Words
+                      </Button>
                     </div>
                   </div>
                 ) : (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <p className="text-xs opacity-75">
-                      <span className="font-semibold">Spoken: </span>
-                      {entry.rawTranscript}
-                    </p>
-                    <p className="text-xs font-medium">
-                      <span style={{ color: "var(--accent)" }}>Typed: </span>
-                      {entry.finalText}
-                    </p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div
+                      className="rounded-xl px-3 py-2"
+                      style={{ backgroundColor: "var(--surface-2)" }}
+                    >
+                      <span className="block text-[10px] uppercase tracking-wide" style={{ color: "var(--muted)" }}>
+                        Spoken
+                      </span>
+                      <p className="mt-0.5 text-xs opacity-85">{entry.rawTranscript}</p>
+                    </div>
+                    <div
+                      className="rounded-xl border px-3 py-2"
+                      style={{
+                        backgroundColor: "var(--surface-2)",
+                        borderColor: "var(--border-subtle)",
+                      }}
+                    >
+                      <span className="block text-[10px] uppercase tracking-wide" style={{ color: "var(--accent)" }}>
+                        Written
+                      </span>
+                      <p className="mt-0.5 text-xs font-medium">{entry.finalText}</p>
+                    </div>
                   </div>
                 )}
 
                 {suggestions.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
-                    <span style={{ color: "var(--text-muted)" }}>
-                      Learn spelling for next time:
-                    </span>
+                    <span style={{ color: "var(--muted)" }}>Remember spelling:</span>
                     {suggestions.map((suggestion) => {
                       const key = `${entry.id}:${suggestion.term.toLowerCase()}`;
                       const learned = learnedKeys.has(key);
@@ -269,9 +256,7 @@ export function HistoryPanel({
                           onClick={() => void acceptSuggestion(entry.id, suggestion)}
                           className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium disabled:opacity-65"
                           style={{
-                            backgroundColor: learned
-                              ? "rgba(16, 185, 129, 0.14)"
-                              : "var(--bg-surface)",
+                            backgroundColor: learned ? "var(--accent-2-soft)" : "var(--surface-2)",
                             borderColor: "var(--border-subtle)",
                           }}
                         >
@@ -285,7 +270,7 @@ export function HistoryPanel({
                               <Plus className="h-3 w-3" style={{ color: "var(--accent)" }} />
                               Add &ldquo;{suggestion.term}&rdquo;
                               {suggestion.spokenVariants.length > 0 && (
-                                <span style={{ color: "var(--text-muted)" }}>
+                                <span style={{ color: "var(--muted)" }}>
                                   (was &ldquo;{suggestion.spokenVariants[0]}&rdquo;)
                                 </span>
                               )}
@@ -296,11 +281,11 @@ export function HistoryPanel({
                     })}
                   </div>
                 )}
-              </div>
+              </motion.div>
             );
           })}
         </div>
       )}
-    </section>
+    </div>
   );
 }

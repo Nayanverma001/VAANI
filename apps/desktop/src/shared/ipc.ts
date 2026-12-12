@@ -64,6 +64,7 @@ export const IPC_CHANNELS = {
   PILL_GET_STATE: "flow:pill:get-state",
   PILL_STATE_CHANGED: "flow:pill:state-changed",
   PILL_SET_STATE: "flow:pill:set-state",
+  PILL_SET_INTERACTIVE: "flow:pill:set-interactive",
   PILL_AUDIO_LEVEL: "flow:pill:audio-level",
   PILL_CYCLE_LANGUAGE: "flow:pill:cycle-language",
   PILL_CYCLE_STYLE: "flow:pill:cycle-style",
@@ -80,6 +81,9 @@ export interface PillViewState {
   outputScript: OutputScript;
   writingStyle: WritingStyle;
   theme: ThemeMode;
+  showFloatingDock: boolean;
+  hotkey: string;
+  hotkeyMode: HotkeyMode;
 }
 
 export interface DesktopAppInfo {
@@ -181,11 +185,12 @@ export interface HotkeyOption {
 
 export const SUPPORTED_HOTKEY_OPTIONS: readonly HotkeyOption[] = [
   { value: "RightAlt", label: "Right Alt (recommended)" },
+  { value: "AnyAlt", label: "Any Alt (Left or Right Alt)" },
+  { value: "LeftAlt", label: "Left Alt" },
   { value: "F9", label: "F9" },
   { value: "F8", label: "F8" },
   { value: "F10", label: "F10" },
   { value: "RightCtrl", label: "Right Ctrl" },
-  { value: "LeftAlt", label: "Left Alt" },
   { value: "CapsLock", label: "Caps Lock (no OS suppression yet)" },
 ];
 
@@ -227,6 +232,7 @@ export interface FlowDesktopApi {
   undoLastDictation(): Promise<UndoInsertionResult>;
   getPillState(): Promise<PillViewState>;
   reportPillState(status: PillStatus, message?: string): Promise<void>;
+  setPillInteractive(interactive: boolean): void;
   sendAudioLevel(level: number): void;
   cyclePillLanguage(): Promise<AppSettings>;
   cyclePillStyle(): Promise<AppSettings>;

@@ -87,6 +87,30 @@ describe("HotkeyService", () => {
     ]);
   });
 
+  it("supports AnyAlt (Left Alt or Right Alt) seamlessly without conflict", () => {
+    const fake = createFakeHook();
+    const commands: RecordingCommand[] = [];
+
+    const service = new HotkeyService(
+      { hotkey: "AnyAlt", hotkeyMode: "hold" },
+      fake.adapter,
+      { onRecordingCommand: (cmd) => commands.push(cmd) }
+    );
+    service.start();
+
+    fake.press(HOTKEY_KEYCODES["LeftAlt"]!);
+    fake.release(HOTKEY_KEYCODES["LeftAlt"]!);
+    fake.press(HOTKEY_KEYCODES["RightAlt"]!);
+    fake.release(HOTKEY_KEYCODES["RightAlt"]!);
+
+    expect(commands).toEqual([
+      { action: "start", source: "hotkey" },
+      { action: "stop", source: "hotkey" },
+      { action: "start", source: "hotkey" },
+      { action: "stop", source: "hotkey" },
+    ]);
+  });
+
   it("reports accessibility requirement instead of starting hook when untrusted", () => {
     const fake = createFakeHook();
     const service = new HotkeyService(

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_APP_SETTINGS } from "@flow/core";
 import { FlowDatabase } from "../src/main/db.js";
+import { parseEnvApiKeys } from "../src/main/env.js";
 import { EncryptedSecretStore, type EncryptionBackend } from "../src/main/secret-store.js";
 
 function createMockEncryption(available = true): EncryptionBackend {
@@ -228,5 +229,22 @@ describe("FlowDatabase settings & EncryptedSecretStore", () => {
     } finally {
       db.close();
     }
+  });
+
+  it("parses supported API keys cleanly from .env file content while ignoring comments and placeholders", () => {
+    const parsed = parseEnvApiKeys(`
+# Comment line
+export SARVAM_API_KEY="sk_live_sarvam_1"
+GROQ_API_KEY='gsk_live_groq_2'
+GEMINI_API_KEY=AIza_live_3 # inline comment
+OPENAI_API_KEY=your_openai_api_key_here
+UNRELATED_VAR=hello
+`);
+
+    expect(parsed).toEqual({
+      sarvam: "sk_live_sarvam_1",
+      groq: "gsk_live_groq_2",
+      gemini: "AIza_live_3",
+    });
   });
 });

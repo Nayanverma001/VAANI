@@ -3,6 +3,7 @@ import {
   Activity,
   ChevronDown,
   ChevronUp,
+  KeyRound,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
@@ -28,6 +29,7 @@ interface SettingsViewProps {
   onUpdateSettings: (patch: Partial<AppSettings>, feedback?: string) => Promise<void>;
   onResetDefaults: () => Promise<void>;
   onOpenSetupGuide: () => void;
+  onImportEnvFile: () => Promise<void>;
 }
 
 const PROVIDER_ROUTES: Array<{ value: ProviderPreference; label: string; desc: string }> = [
@@ -55,8 +57,19 @@ export function SettingsView({
   onUpdateSettings,
   onResetDefaults,
   onOpenSetupGuide,
+  onImportEnvFile,
 }: SettingsViewProps) {
   const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const [importingKeys, setImportingKeys] = useState(false);
+
+  async function handleImportKeysClick() {
+    setImportingKeys(true);
+    try {
+      await onImportEnvFile();
+    } finally {
+      setImportingKeys(false);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 pb-12">
@@ -313,9 +326,30 @@ export function SettingsView({
           >
             <ShieldCheck className="h-3.5 w-3.5" />
             {osReadiness?.hasSpeechKey
-              ? "Environment credentials connected"
-              : "Add API keys to local .env file"}
+              ? "Encrypted credentials active"
+              : "Import your .env keys file"}
           </span>
+        </div>
+
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5"
+          style={{ backgroundColor: "var(--surface-2)", borderColor: "var(--border-subtle)" }}
+        >
+          <div>
+            <div className="font-medium">OS Keychain API import</div>
+            <div className="text-[11px]" style={{ color: "var(--muted)" }}>
+              Load keys from a <code className="font-mono-key">.env</code> file into encrypted OS storage. Keys never render on screen.
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="xs"
+            disabled={importingKeys}
+            onClick={() => void handleImportKeysClick()}
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            {importingKeys ? "Importing..." : "Import .env Keys"}
+          </Button>
         </div>
 
         <label

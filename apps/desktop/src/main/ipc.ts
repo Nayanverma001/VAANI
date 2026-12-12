@@ -1,6 +1,7 @@
+import { readFile } from "node:fs/promises";
 import electron, { type BrowserWindow } from "electron";
 import {
-  APP_NAME,
+  BRAND_NAME,
   APP_VERSION,
   type ActiveWindowInfo,
   type ApiKeyProvider,
@@ -20,6 +21,7 @@ import {
   type DictateAudioPayload,
   type DictateIpcResult,
   type HotkeyStatus,
+  type ImportEnvKeysResult,
   type MicPermissionStatus,
   type OsReadinessStatus,
   type PillStatus,
@@ -29,6 +31,7 @@ import {
   type UndoInsertionResult,
 } from "../shared/ipc.js";
 import type { ActiveWindowService } from "./active-window.js";
+import { parseEnvApiKeys } from "./env.js";
 import type { FlowDatabase } from "./db.js";
 import type { HotkeyService } from "./hotkey-service.js";
 import type { TextInserterService } from "./inserter-service.js";
@@ -44,7 +47,7 @@ import {
 import type { EncryptedSecretStore } from "./secret-store.js";
 import { runDesktopDictation } from "./transcriber.js";
 
-const { app, ipcMain, shell, systemPreferences } = electron;
+const { app, dialog, ipcMain, shell, systemPreferences } = electron;
 
 interface IpcDependencies {
   db: FlowDatabase;
@@ -73,7 +76,7 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
   ipcMain.handle(
     IPC_CHANNELS.APP_GET_INFO,
     (): DesktopAppInfo => ({
-      name: APP_NAME,
+      name: BRAND_NAME,
       version: APP_VERSION,
       platform: process.platform,
     })
@@ -118,6 +121,65 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
     (_event, provider: ApiKeyProvider): ApiKeySourceMap => {
       deps.secrets.deleteKey(provider);
       return deps.secrets.getKeySources();
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.KEYS_IMPORT_FILE,
+    async (): Promise<ImportEnvKeysResult> => {
+      try {
+        const picker = await dialog.showOpenDialog(deps.getMainWindow(), {
+          title: "Import Vaani API Keys (.env)",
+          buttonLabel: "Import Keys",
+          properties: ["openFile", "showHiddenFiles"],
+          filters: [
+            { name: "Environment files", extensions: ["env", "txt"] },
+            { name: "All files", extensions: ["*"] },
+          ],
+        });
+
+        if (picker.canceled || picker.filePaths.length === 0) {
+          return { canceled: true, importedProviders: [] };
+        }
+
+        const filePath = picker.filePaths[0];
+        if (!filePath) {
+          return { canceled: true, importedProviders: [] };
+        }
+
+        const raw = await readFile(filePath, "utf8");
+        const parsed = parseEnvApiKeys(raw);
+        const entries = Object.entries(parsed) as Array<[ApiKeyProvider, string]>;
+        if (entries.length === 0) {
+          return {
+            canceled: false,
+            importedProviders: [],
+            error:
+              "No supported keys found in that file (expected SARVAM_API_KEY, GROQ_API_KEY, or GEMINI_API_KEY).",
+          };
+        }
+
+        const importedProviders: ApiKeyProvider[] = [];
+        for (const [provider, value] of entries) {
+          deps.secrets.setKey(provider, value);
+          importedProviders.push(provider);
+        }
+
+        return {
+          canceled: false,
+          importedProviders,
+          sources: deps.secrets.getKeySources(),
+        };
+      } catch (error) {
+        return {
+          canceled: false,
+          importedProviders: [],
+          error:
+            error instanceof Error
+              ? error.message
+              : "Could not import keys into OS keychain.",
+        };
+      }
     }
   );
 

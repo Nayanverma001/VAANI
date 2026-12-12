@@ -51,8 +51,10 @@ if (!hasSingleInstanceLock) {
   });
 
   app.whenReady().then(() => {
-    // Load optional local .env in development so keys in .env work out of the box
-    loadLocalEnv([process.cwd(), app.getAppPath()]);
+    // Load optional local .env only during development so packaged builds stay clean
+    if (!app.isPackaged) {
+      loadLocalEnv([process.cwd(), app.getAppPath()]);
+    }
 
     // Allow microphone capture inside Flow's own renderer windows
     session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {

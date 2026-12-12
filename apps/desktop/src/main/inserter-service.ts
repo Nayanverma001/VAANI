@@ -4,6 +4,41 @@ export interface ClipboardSnapshot {
   rawItems?: unknown[];
 }
 
+export interface AppPasteTimings {
+  settleMs: number;
+  restoreMs: number;
+}
+
+const DEFAULT_PASTE_TIMINGS: AppPasteTimings = {
+  settleMs: 65,
+  restoreMs: 420,
+};
+
+const SLOW_RICH_APP_PATTERN =
+  /\b(winword|word|excel|powerpnt|outlook|whatsapp|teams|slack|discord|chrome|msedge|edge|firefox|gmail|docs|notion|obsidian|code)\b/i;
+
+/**
+ * Returns conservative clipboard settle and restore timings for slow, Office, browser,
+ * or Electron apps that read the system clipboard slightly after Ctrl+V / Cmd+V arrives.
+ */
+export function resolveAppPasteTimings(
+  targetApp?: string,
+  baseTimings: AppPasteTimings = DEFAULT_PASTE_TIMINGS
+): AppPasteTimings {
+  if (!targetApp) {
+    return baseTimings;
+  }
+
+  if (SLOW_RICH_APP_PATTERN.test(targetApp)) {
+    return {
+      settleMs: Math.max(baseTimings.settleMs, 80),
+      restoreMs: Math.max(baseTimings.restoreMs, 580),
+    };
+  }
+
+  return baseTimings;
+}
+
 export interface ClipboardAdapter {
   capture(): Promise<ClipboardSnapshot>;
   writeText(text: string): Promise<void>;
@@ -103,12 +138,12 @@ export class TextInserterService {
     private readonly platform: NodeJS.Platform = process.platform,
     private readonly delayFn: (ms: number) => Promise<void> = (ms) =>
       new Promise((resolve) => setTimeout(resolve, ms)),
-    private readonly timings = { settleMs: 60, restoreMs: 350 }
+    private readonly timings: AppPasteTimings = DEFAULT_PASTE_TIMINGS
   ) {}
 
   async insertText(
     text: string,
-    options: { preferTyped?: boolean } = {}
+    options: { preferTyped?: boolean; targetApp?: string } = {}
   ): Promise<InsertTextResult> {
     if (!text) {
       return { ok: false, method: "failed", error: "Nothing to insert." };
@@ -124,9 +159,10 @@ export class TextInserterService {
     }
 
     try {
+      const resolvedTimings = resolveAppPasteTimings(options.targetApp, this.timings);
       const previous = await this.clipboard.capture();
       await this.clipboard.writeText(text);
-      await this.delayFn(this.timings.settleMs);
+      await this.delayFn(resolvedTimings.settleMs);
 
       const pasteModifier = this.platform === "darwin" ? KEY.Meta : KEY.Ctrl;
       this.keyboard.keyTap(KEY.V, [pasteModifier]);
@@ -138,7 +174,7 @@ export class TextInserterService {
       };
 
       // Restore previous clipboard asynchronously only if user didn't overwrite it in the meantime
-      this.scheduleClipboardRestore(text, previous);
+      this.scheduleClipboardRestore(text, previous, resolvedTimings.restoreMs);
 
       return { ok: true, method: "clipboard-paste" };
     } catch (pasteError) {
@@ -188,12 +224,13 @@ export class TextInserterService {
 
   private scheduleClipboardRestore(
     expectedText: string,
-    previous: ClipboardSnapshot
+    previous: ClipboardSnapshot,
+    restoreMs = this.timings.restoreMs
   ): void {
     this.pendingRestoreTimer = setTimeout(() => {
       this.pendingRestoreTimer = null;
       void this.restoreIfUnchanged(expectedText, previous);
-    }, this.timings.restoreMs);
+    }, restoreMs);
   }
 
   async restoreIfUnchanged(

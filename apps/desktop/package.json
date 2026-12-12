@@ -8,6 +8,10 @@
     "dev": "node scripts/run-electron-vite.mjs dev",
     "build": "electron-vite build",
     "preview": "node scripts/run-electron-vite.mjs preview",
+    "icons": "node scripts/generate-icons.mjs",
+    "package:dir": "electron-vite build && electron-builder --win --dir",
+    "package:win": "electron-vite build && electron-builder --win",
+    "package:mac": "electron-vite build && electron-builder --mac",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run"
   },
@@ -41,9 +45,63 @@
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.8.2",
     "vitest": "^3.1.0"
+  },
+  "build": {
+    "appId": "dev.nayan.vaani",
+    "productName": "Vaani",
+    "npmRebuild": false,
+    "directories": {
+      "buildResources": "assets",
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "assets/icon.*",
+      "package.json",
+      "!**/.env*",
+      "!**/design/**",
+      "!**/tests/**",
+      "!**/scripts/**",
+      "!**/*.map"
+    ],
+    "asarUnpack": [
+      "node_modules/koffi/**",
+      "node_modules/uiohook-napi/**",
+      "**/*.node"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "${productName}-Setup-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg"
+      ],
+      "icon": "assets/icon.png",
+      "darkModeSupport": true,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Vaani needs microphone access while you hold your dictation hotkey."
+      }
+    }
   }
 }

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   TextInserterService,
   canTypeTextAsKeystrokes,
+  resolveAppPasteTimings,
   type ClipboardAdapter,
   type ClipboardSnapshot,
   type KeyboardAdapter,
@@ -158,5 +159,32 @@ describe("TextInserterService", () => {
   it("detects ASCII vs Unicode keystroke capability cleanly", () => {
     expect(canTypeTextAsKeystrokes("Hello, world! 123\n")).toBe(true);
     expect(canTypeTextAsKeystrokes("नमस्ते")).toBe(false);
+  });
+
+  it("uses extended settle and restore delays for rich apps like Word and WhatsApp Web", () => {
+    const notepadTimings = resolveAppPasteTimings("Notepad");
+    const wordTimings = resolveAppPasteTimings("Microsoft Word WINWORD");
+    const whatsappTimings = resolveAppPasteTimings("Google Chrome WhatsApp Web");
+
+    expect(wordTimings.settleMs).toBeGreaterThan(notepadTimings.settleMs);
+    expect(wordTimings.restoreMs).toBeGreaterThan(notepadTimings.restoreMs);
+    expect(whatsappTimings.restoreMs).toBe(wordTimings.restoreMs);
+  });
+
+  it("passes targetApp settle delay when inserting into a slow target app", async () => {
+    const clip = createFakeClipboard("prior");
+    const delays: number[] = [];
+    const inserter = new TextInserterService(
+      clip.adapter,
+      { keyTap: vi.fn() },
+      "win32",
+      async (ms) => {
+        delays.push(ms);
+      }
+    );
+
+    await inserter.insertText("Namaste team", { targetApp: "WhatsApp Web" });
+    inserter.dispose();
+    expect(delays[0]).toBeGreaterThanOrEqual(80);
   });
 });

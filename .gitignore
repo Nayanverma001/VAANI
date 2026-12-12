@@ -24,11 +24,12 @@ release/
 logs/
 *.log
 
-# Evaluation recordings (keep templates, ignore personal audio & temporary reports)
+# Evaluation & visual QA outputs
 scripts/eval/samples/*
 !scripts/eval/samples/.gitkeep
 !scripts/eval/samples/manifest.json
 scripts/eval/last-report.md
+design/screenshots/
 
 # OS and editor noise
 .DS_Store

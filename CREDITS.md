@@ -28,5 +28,6 @@ This file tracks every UI, animation, 3D, font, and desktop runtime library used
 
 ## Desktop & System Integration
 - **Electron** (`45.6.1`) — MIT License
+- **electron-builder** (`26.18.0`) — MIT License *(Windows NSIS `.exe` & macOS `.dmg` desktop packaging)*
 - **uiohook-napi** (`1.5.5`) — MIT License *(global hotkey capture & paste key taps)*
 - **koffi** (`3.5.0`) — MIT License *(fast Win32 foreground app detection)*

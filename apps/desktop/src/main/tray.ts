@@ -3,7 +3,7 @@ import electron, { type Menu as MenuType, type MenuItemConstructorOptions } from
 
 const { Menu, Tray, nativeImage } = electron;
 import {
-  APP_NAME,
+  BRAND_NAME,
   APP_VERSION,
   SAME_AS_SPOKEN_CODE,
   findLanguageByCode,
@@ -42,39 +42,53 @@ function createTrayPngBuffer(): Buffer {
     raw[offset + 3] = a;
   };
 
-  // Draw a rounded indigo-violet square with 3 clean white soundwave bars
+  // Draw a Warm Obsidian (#161311) rounded tile with subtle border and Saffron Concept A Shiro-Wave bars
   for (let y = 0; y < size; y++) {
     raw[y * (size * 4 + 1)] = 0; // PNG filter type 0
     for (let x = 0; x < size; x++) {
       const margin = 2;
-      const radius = 8;
+      const radius = 7;
       const inBounds = x >= margin && x < size - margin && y >= margin && y < size - margin;
       if (!inBounds) continue;
 
       const dx = Math.max(margin + radius - x, 0, x - (size - margin - 1 - radius));
       const dy = Math.max(margin + radius - y, 0, y - (size - margin - 1 - radius));
-      if (dx * dx + dy * dy <= radius * radius) {
-        // Subtle vertical gradient from #6366f1 to #4f46e5
-        const t = y / size;
-        const r = Math.round(99 - t * 20);
-        const g = Math.round(102 - t * 32);
-        const b = Math.round(241 - t * 12);
-        setPixel(x, y, r, g, b, 255);
+      const distSq = dx * dx + dy * dy;
+      if (distSq <= radius * radius) {
+        const isRim =
+          x === margin ||
+          x === size - margin - 1 ||
+          y === margin ||
+          y === size - margin - 1 ||
+          distSq > (radius - 1) * (radius - 1);
+        if (isRim) {
+          setPixel(x, y, 66, 54, 46, 255);
+        } else {
+          setPixel(x, y, 22, 19, 17, 255);
+        }
       }
     }
   }
 
-  const drawBar = (cx: number, halfHeight: number): void => {
-    for (let y = 16 - halfHeight; y <= 16 + halfHeight; y++) {
+  // Saffron shirorekha top bar (#F5B062 -> #E8923A)
+  for (let y = 7; y <= 9; y++) {
+    for (let x = 7; x <= 24; x++) {
+      setPixel(x, y, 245, 176, 98, 255);
+    }
+  }
+
+  // Three crisp Saffron soundwave stems anchored under the shirorekha
+  const drawStem = (cx: number, bottomY: number): void => {
+    for (let y = 11; y <= bottomY; y++) {
       for (let x = cx - 1; x <= cx + 1; x++) {
-        setPixel(x, y, 255, 255, 255, 255);
+        setPixel(x, y, 232, 146, 58, 255);
       }
     }
   };
 
-  drawBar(10, 4);
-  drawBar(16, 7);
-  drawBar(22, 4);
+  drawStem(10, 19);
+  drawStem(16, 24);
+  drawStem(22, 17);
 
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(size, 0);
@@ -179,11 +193,11 @@ export function createTrayController(callbacks: TrayCallbacks): TrayController {
     }));
 
     return Menu.buildFromTemplate([
-      { label: `${APP_NAME} v${APP_VERSION} — Ready`, enabled: false },
+      { label: `${BRAND_NAME} v${APP_VERSION} — Ready`, enabled: false },
       { label: `Output: ${formatLanguageLabel(settings)}`, enabled: false },
       { type: "separator" },
       {
-        label: "Open Flow",
+        label: `Open ${BRAND_NAME}`,
         click: () => callbacks.onOpenWindow(),
       },
       {
@@ -212,14 +226,14 @@ export function createTrayController(callbacks: TrayCallbacks): TrayController {
         : []),
       { type: "separator" },
       {
-        label: `Quit ${APP_NAME}`,
+        label: `Quit ${BRAND_NAME}`,
         click: () => callbacks.onQuit(),
       },
     ]);
   };
 
   const refresh = (settings: AppSettings): void => {
-    tray.setToolTip(`${APP_NAME} — ${formatLanguageLabel(settings)} • ${settings.writingStyle}`);
+    tray.setToolTip(`${BRAND_NAME} — ${formatLanguageLabel(settings)} • ${settings.writingStyle}`);
     tray.setContextMenu(buildMenu(settings));
   };
 

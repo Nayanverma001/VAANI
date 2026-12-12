@@ -1,4 +1,5 @@
 import {
+  BRAND_NAME,
   GeminiTextProvider,
   GroqSpeechProvider,
   GroqTextProvider,
@@ -90,7 +91,17 @@ export async function runDesktopDictation(
 
     if (output.finalText && settings.autoPaste && payload.autoInsert) {
       const pasteStartedAt = Date.now();
-      const insertRes = await inserter.insertText(output.finalText);
+      const targetAppHint = [
+        resolved.targetAppLabel,
+        activeWindow?.appName,
+        activeWindow?.windowTitle,
+        payload.targetAppLabel,
+      ]
+        .filter(Boolean)
+        .join(" ");
+      const insertRes = await inserter.insertText(output.finalText, {
+        targetApp: targetAppHint || undefined,
+      });
       pasteMs = Math.max(0, Date.now() - pasteStartedAt);
       insertion = {
         attempted: true,
@@ -103,7 +114,7 @@ export async function runDesktopDictation(
     const targetApp =
       resolved.targetAppLabel ??
       payload.targetAppLabel ??
-      (payload.autoInsert ? "Active Window" : "Flow");
+      (payload.autoInsert ? "Active Window" : BRAND_NAME);
     const endToEndMs = Math.max(output.latency.totalMs + pasteMs, Date.now() - startedAt);
 
     let historyEntry: DictationHistoryEntry | undefined;

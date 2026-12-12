@@ -33,6 +33,7 @@ export const IPC_CHANNELS = {
   KEYS_GET_SOURCES: "flow:keys:get-sources",
   KEYS_SET: "flow:keys:set",
   KEYS_DELETE: "flow:keys:delete",
+  KEYS_IMPORT_FILE: "flow:keys:import-file",
   DICT_LIST: "flow:dict:list",
   DICT_ADD: "flow:dict:add",
   DICT_DELETE: "flow:dict:delete",
@@ -142,6 +143,13 @@ export interface DictationDebugTelemetry {
 export type KeySource = "keychain" | "env" | "missing";
 export type ApiKeySourceMap = Record<ApiKeyProvider, KeySource>;
 
+export interface ImportEnvKeysResult {
+  canceled: boolean;
+  importedProviders: ApiKeyProvider[];
+  sources?: ApiKeySourceMap;
+  error?: string;
+}
+
 export interface DictateAudioPayload {
   wavBytes: Uint8Array;
   durationMs: number;
@@ -206,6 +214,7 @@ export interface FlowDesktopApi {
   getKeySources(): Promise<ApiKeySourceMap>;
   setApiKey(provider: ApiKeyProvider, apiKey: string): Promise<ApiKeySourceMap>;
   deleteApiKey(provider: ApiKeyProvider): Promise<ApiKeySourceMap>;
+  importEnvKeysFile(): Promise<ImportEnvKeysResult>;
   listDictionary(): Promise<DictionaryEntry[]>;
   addDictionaryEntry(entry: NewDictionaryEntry): Promise<DictionaryEntry>;
   deleteDictionaryEntry(id: string): Promise<void>;

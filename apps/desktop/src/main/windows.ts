@@ -1,6 +1,7 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import electron, { type BrowserWindow as BrowserWindowType } from "electron";
-import { APP_NAME } from "@flow/core";
+import { BRAND_NAME } from "@flow/core";
 import { IPC_CHANNELS, type PillViewState } from "../shared/ipc.js";
 import type { PillWindowHost } from "./pill-controller.js";
 
@@ -30,15 +31,19 @@ export function createMainWindow(options?: {
 }): MainWindowController {
   let isQuitting = false;
 
+  const iconCandidate = path.join(__dirname, "../../assets/icon.png");
+  const windowIcon = existsSync(iconCandidate) ? iconCandidate : undefined;
+
   const win = new BrowserWindow({
     width: 980,
     height: 700,
     minWidth: 800,
     minHeight: 560,
     show: false,
-    title: APP_NAME,
+    title: BRAND_NAME,
+    ...(windowIcon ? { icon: windowIcon } : {}),
     autoHideMenuBar: true,
-    backgroundColor: "#09090b",
+    backgroundColor: "#0c0a09",
     webPreferences: {
       preload: path.join(__dirname, "../preload/index.cjs"),
       contextIsolation: true,

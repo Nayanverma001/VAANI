@@ -1,4 +1,5 @@
 export const APP_NAME = "Flow";
+export const BRAND_NAME = "Vaani";
 export const APP_VERSION = "0.1.0";
 
 export type {

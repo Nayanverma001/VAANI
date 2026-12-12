@@ -4,6 +4,7 @@ import {
   AlertCircle,
   CheckCircle2,
   ExternalLink,
+  KeyRound,
   Mic,
   RefreshCw,
   ShieldCheck,
@@ -29,6 +30,7 @@ interface OnboardingPanelProps {
   readiness: OsReadinessStatus | null;
   onRefreshReadiness: () => Promise<void>;
   onUpdateSettings: (patch: Partial<AppSettings>, feedback?: string) => Promise<void>;
+  onImportEnvFile: () => Promise<void>;
   onComplete: () => Promise<void>;
   onDismiss?: () => void;
 }
@@ -38,11 +40,22 @@ export function OnboardingPanel({
   readiness,
   onRefreshReadiness,
   onUpdateSettings,
+  onImportEnvFile,
   onComplete,
   onDismiss,
 }: OnboardingPanelProps) {
   const [micCheckNote, setMicCheckNote] = useState<string>("");
   const [checkingMic, setCheckingMic] = useState(false);
+  const [importingKeys, setImportingKeys] = useState(false);
+
+  async function handleImportKeys() {
+    setImportingKeys(true);
+    try {
+      await onImportEnvFile();
+    } finally {
+      setImportingKeys(false);
+    }
+  }
 
   const selectedLang = findLanguageByCode(settings.outputLanguage);
   const canUseRoman =
@@ -189,6 +202,32 @@ export function OnboardingPanel({
           )}
         </div>
       </div>
+
+      {readiness && (!readiness.hasSpeechKey || !readiness.hasTransformKey) && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs"
+          style={{
+            backgroundColor: "var(--surface-2)",
+            borderColor: "var(--accent)",
+          }}
+        >
+          <div>
+            <div className="font-semibold">Import API Keys (.env)</div>
+            <p className="text-[11px]" style={{ color: "var(--muted)" }}>
+              Choose a <code className="font-mono-key">.env</code> file to encrypt keys in your OS keychain without storing plaintext files.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="xs"
+            disabled={importingKeys}
+            onClick={() => void handleImportKeys()}
+          >
+            <KeyRound className="h-3 w-3" />
+            {importingKeys ? "Importing..." : "Import .env Keys"}
+          </Button>
+        </div>
+      )}
 
       {/* Quick setup controls */}
       <div className="grid gap-3 sm:grid-cols-3">

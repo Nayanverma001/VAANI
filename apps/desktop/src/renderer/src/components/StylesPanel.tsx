@@ -151,13 +151,13 @@ export function StylesPanel({
           )}
         </div>
 
-        <form onSubmit={(e) => void handleCreateStyle(e)} className="grid gap-2 sm:grid-cols-6">
+        <form onSubmit={(e) => void handleCreateStyle(e)} className="grid gap-2 sm:grid-cols-12">
           <input
             type="text"
             value={styleName}
             onChange={(e) => setStyleName(e.target.value)}
             placeholder="Name (e.g. Founder crisp)"
-            className="rounded-xl border px-3 py-2 text-xs outline-none sm:col-span-2"
+            className="rounded-xl border px-3 py-2 text-xs outline-none sm:col-span-3"
             style={{
               backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
@@ -165,9 +165,10 @@ export function StylesPanel({
             }}
           />
           <select
+            aria-label="Base writing style"
             value={baseStyle}
             onChange={(e) => setBaseStyle(e.target.value as WritingStyle)}
-            className="rounded-xl border px-2.5 py-2 text-xs outline-none"
+            className="rounded-xl border px-2.5 py-2 text-xs outline-none sm:col-span-3"
             style={{
               backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
@@ -176,7 +177,7 @@ export function StylesPanel({
           >
             {BASE_STYLES.map((item) => (
               <option key={item.value} value={item.value}>
-                Base: {item.label}
+                {item.label}
               </option>
             ))}
           </select>
@@ -184,8 +185,8 @@ export function StylesPanel({
             type="text"
             value={instructions}
             onChange={(e) => setInstructions(e.target.value)}
-            placeholder="e.g. Concise bullet points, friendly sign-off"
-            className="rounded-xl border px-3 py-2 text-xs outline-none sm:col-span-2"
+            placeholder="e.g. Concise bullets, friendly sign-off"
+            className="rounded-xl border px-3 py-2 text-xs outline-none sm:col-span-4"
             style={{
               backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
@@ -195,7 +196,7 @@ export function StylesPanel({
           <Button
             type="submit"
             disabled={savingStyle || !styleName.trim() || !instructions.trim()}
-            className="h-9"
+            className="h-9 sm:col-span-2"
           >
             <Plus className="h-3.5 w-3.5" /> Add
           </Button>
@@ -279,13 +280,13 @@ export function StylesPanel({
           </p>
         )}
 
-        <form onSubmit={(e) => void handleCreateRule(e)} className="grid gap-2 sm:grid-cols-6">
+        <form onSubmit={(e) => void handleCreateRule(e)} className="grid gap-2 sm:grid-cols-12">
           <input
             type="text"
             value={appPattern}
             onChange={(e) => setAppPattern(e.target.value)}
-            placeholder="Match app/title (e.g. whatsapp, gmail)"
-            className="rounded-xl border px-3 py-2 text-xs outline-none sm:col-span-2"
+            placeholder="Match app (e.g. whatsapp, gmail)"
+            className="rounded-xl border px-3 py-2 text-xs outline-none sm:col-span-4"
             style={{
               backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
@@ -293,6 +294,7 @@ export function StylesPanel({
             }}
           />
           <select
+            aria-label="Rule writing style"
             value={ruleCustomStyleId ? `custom:${ruleCustomStyleId}` : ruleWritingStyle}
             onChange={(e) => {
               const val = e.target.value;
@@ -304,14 +306,14 @@ export function StylesPanel({
                 setRuleWritingStyle(val as WritingStyle | "");
               }
             }}
-            className="rounded-xl border px-2.5 py-2 text-xs outline-none sm:col-span-2"
+            className="rounded-xl border px-2.5 py-2 text-xs outline-none sm:col-span-3"
             style={{
               backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
               color: "var(--text)",
             }}
           >
-            <option value="">Keep default tone</option>
+            <option value="">Default tone</option>
             {BASE_STYLES.map((item) => (
               <option key={item.value} value={item.value}>
                 Tone: {item.label}
@@ -324,16 +326,17 @@ export function StylesPanel({
             ))}
           </select>
           <select
+            aria-label="Rule output language"
             value={ruleLanguage}
             onChange={(e) => setRuleLanguage(e.target.value)}
-            className="rounded-xl border px-2.5 py-2 text-xs outline-none"
+            className="rounded-xl border px-2.5 py-2 text-xs outline-none sm:col-span-3"
             style={{
               backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
               color: "var(--text)",
             }}
           >
-            <option value="">Keep language</option>
+            <option value="">Any language</option>
             <option value="auto">Same as spoken</option>
             {SUPPORTED_LANGUAGES.map((lang) => (
               <option key={lang.code} value={lang.code}>
@@ -341,7 +344,7 @@ export function StylesPanel({
               </option>
             ))}
           </select>
-          <Button type="submit" disabled={savingRule || !appPattern.trim()} className="h-9">
+          <Button type="submit" disabled={savingRule || !appPattern.trim()} className="h-9 sm:col-span-2">
             <Plus className="h-3.5 w-3.5" /> Add Rule
           </Button>
         </form>

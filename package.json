@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "pnpm --filter @flow/desktop dev",
     "build": "pnpm -r build",
+    "package:win": "pnpm --filter @flow/core build && pnpm --filter @flow/desktop package:win",
     "eval": "pnpm --filter @flow/core build && node scripts/eval/run-eval.mjs",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",

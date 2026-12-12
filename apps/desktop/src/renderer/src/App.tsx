@@ -220,6 +220,21 @@ export function App() {
     setBannerNote("Settings restored to defaults.");
   }
 
+  async function handleImportEnvFile() {
+    const res = await window.flowApi.importEnvKeysFile();
+    if (res.canceled) return;
+    if (res.error) {
+      setBannerNote(res.error);
+      return;
+    }
+    await refreshOsReadiness();
+    setBannerNote(
+      `Imported ${res.importedProviders.length} provider key${
+        res.importedProviders.length === 1 ? "" : "s"
+      } securely into OS keychain (${res.importedProviders.join(", ")}).`
+    );
+  }
+
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center text-sm opacity-65">
@@ -266,6 +281,7 @@ export function App() {
               readiness={osReadiness}
               onRefreshReadiness={refreshOsReadiness}
               onUpdateSettings={patchSettings}
+              onImportEnvFile={handleImportEnvFile}
               onComplete={async () => {
                 setShowSetupGuide(false);
                 await patchSettings(
@@ -330,6 +346,7 @@ export function App() {
                   session={session}
                   onUpdateSettings={patchSettings}
                   onResetDefaults={handleReset}
+                  onImportEnvFile={handleImportEnvFile}
                   onOpenSetupGuide={() => {
                     setShowSetupGuide(true);
                     setActiveTab("home");

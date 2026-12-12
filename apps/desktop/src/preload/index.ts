@@ -33,6 +33,7 @@ const flowApi: FlowDesktopApi = {
     ipcRenderer.invoke(IPC_CHANNELS.KEYS_SET, provider, apiKey),
   deleteApiKey: (provider: ApiKeyProvider) =>
     ipcRenderer.invoke(IPC_CHANNELS.KEYS_DELETE, provider),
+  importEnvKeysFile: () => ipcRenderer.invoke(IPC_CHANNELS.KEYS_IMPORT_FILE),
   listDictionary: () => ipcRenderer.invoke(IPC_CHANNELS.DICT_LIST),
   addDictionaryEntry: (entry: NewDictionaryEntry) =>
     ipcRenderer.invoke(IPC_CHANNELS.DICT_ADD, entry),

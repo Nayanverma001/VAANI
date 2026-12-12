@@ -25,8 +25,8 @@ export const SPRING_BOUNCY: Transition = {
 };
 
 export const PAGE_TRANSITION = {
-  initial: { opacity: 0, y: 10 },
+  initial: { opacity: 0, y: 6 },
   animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -6 },
-  transition: SPRING_SMOOTH,
+  exit: { opacity: 0, y: -4 },
+  transition: { duration: 0.14, ease: "easeOut" as const },
 };

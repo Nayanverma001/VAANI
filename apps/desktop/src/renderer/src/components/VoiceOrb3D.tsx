@@ -1,5 +1,5 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Float, Lightformer, MeshDistortMaterial, Sparkles } from "@react-three/drei";
 import { motion } from "motion/react";
 import * as THREE from "three";
@@ -21,10 +21,10 @@ const STATE_COLORS: Record<
   { core: string; emissive: string; rim: string; distort: number; speed: number }
 > = {
   idle: {
-    core: "#2c221d",
-    emissive: "#e8923a",
+    core: "#1b1411",
+    emissive: "#d97b24",
     rim: "#f3c189",
-    distort: 0.24,
+    distort: 0.3,
     speed: 1.15,
   },
   listening: {
@@ -113,12 +113,12 @@ function LivingOrbMesh({
       materialRef.current.emissive.lerp(targetEmissive, dt * 6);
       materialRef.current.emissiveIntensity =
         state === "listening"
-          ? 0.55 + levelBoost * 0.85
+          ? 0.52 + levelBoost * 0.85
           : state === "processing"
-            ? 0.68
+            ? 0.62
             : state === "done"
-              ? 0.65
-              : 0.34;
+              ? 0.58
+              : 0.24;
       materialRef.current.distort = THREE.MathUtils.lerp(
         materialRef.current.distort,
         config.distort + levelBoost * 0.28,
@@ -132,7 +132,7 @@ function LivingOrbMesh({
     <group ref={groupRef}>
       <Float speed={state === "idle" ? 1.6 : 2.6} rotationIntensity={0.22} floatIntensity={0.28}>
         <mesh>
-          <sphereGeometry args={[1.18, 64, 64]} />
+          <sphereGeometry args={[1.18, 48, 48]} />
           <MeshDistortMaterial
             ref={materialRef}
             color={STATE_COLORS[state].core}
@@ -307,7 +307,7 @@ export function VoiceOrb3D({
     return fallback2D;
   }
 
-  // Pause WebGL render loop cleanly when window is hidden or idle in background
+  // Keep 1 resting demand frame when unfocused+idle so WebGL renders frame 1 cleanly without background loops
   const pauseCanvas = !isVisible || (!isFocused && state === "idle");
 
   return (
@@ -336,12 +336,26 @@ export function VoiceOrb3D({
           borderColor: "var(--ring)",
         }}
       >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-5 rounded-full blur-2xl transition-opacity duration-500"
+          style={{
+            backgroundColor:
+              state === "listening"
+                ? "var(--accent-2)"
+                : state === "error"
+                  ? "var(--danger)"
+                  : "var(--accent)",
+            opacity: state === "listening" ? 0.28 : 0.14,
+          }}
+        />
         <Canvas
           dpr={[1, 1.5]}
-          frameloop={pauseCanvas ? "never" : "always"}
+          frameloop={pauseCanvas ? "demand" : "always"}
           camera={{ position: [0, 0, 3.65], fov: 40 }}
           gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
         >
+          <OrbDemandInvalidator trigger={`${state}:${pauseCanvas}:${size}`} />
           <ambientLight intensity={0.55} />
           <pointLight
             position={[2.5, 2.5, 3]}
@@ -353,8 +367,8 @@ export function VoiceOrb3D({
             intensity={9}
             color={state === "processing" ? "#ffcf8c" : "#1d8a82"}
           />
-          {/* Procedural lighting environment (100% offline, zero external HDR network requests) */}
-          <Environment resolution={64}>
+          {/* Procedural lighting environment (100% offline, baked once cleanly) */}
+          <Environment resolution={64} frames={1}>
             <Lightformer
               form="circle"
               intensity={2.4}
@@ -375,6 +389,14 @@ export function VoiceOrb3D({
       </motion.div>
     </OrbErrorBoundary>
   );
+}
+
+function OrbDemandInvalidator({ trigger }: { trigger: string }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    invalidate();
+  }, [invalidate, trigger]);
+  return null;
 }
 
 const SPRING_SNAPPY_FALLBACK = {

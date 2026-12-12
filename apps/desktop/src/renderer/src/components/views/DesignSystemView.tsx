@@ -18,12 +18,12 @@ interface DesignSystemViewProps {
 }
 
 const TOKEN_SWATCHES = [
-  { name: "--bg (Canvas)", varName: "var(--bg)", hexDark: "#0C0A09", hexLight: "#F6F1E8" },
-  { name: "--surface", varName: "var(--surface)", hexDark: "#161311", hexLight: "#FFFDF9" },
-  { name: "--surface-2", varName: "var(--surface-2)", hexDark: "#1F1A17", hexLight: "#EBE3D5" },
-  { name: "--accent (Saffron)", varName: "var(--accent)", hexDark: "#E8923A", hexLight: "#C76A15" },
-  { name: "--accent-2 (Listening Teal)", varName: "var(--accent-2)", hexDark: "#1D8A82", hexLight: "#0F766E" },
-  { name: "--text", varName: "var(--text)", hexDark: "#F3EDE4", hexLight: "#1B1714" },
+  { name: "--bg (Canvas)", varName: "var(--bg)", hexDark: "#09090B", hexLight: "#FAFAFA" },
+  { name: "--surface", varName: "var(--surface)", hexDark: "#111114", hexLight: "#FFFFFF" },
+  { name: "--surface-2", varName: "var(--surface-2)", hexDark: "#18181B", hexLight: "#F1F1F4" },
+  { name: "--accent (Emerald Signal)", varName: "var(--accent)", hexDark: "#10B981", hexLight: "#059669" },
+  { name: "--accent-2 (Listening Pulse)", varName: "var(--accent-2)", hexDark: "#34D399", hexLight: "#10B981" },
+  { name: "--text", varName: "var(--text)", hexDark: "#FAFAFA", hexLight: "#09090B" },
 ];
 
 const ORB_STATES: OrbVisualState[] = ["idle", "listening", "processing", "done", "error"];
@@ -51,12 +51,12 @@ export function DesignSystemView({
             Vaani Design Language
           </h1>
           <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
-            Warm Obsidian &amp; Saffron Instrument paired with Warm Khadi Paper
+            Midnight Zinc Monochrome &amp; Emerald Signal paired with Crisp Light
           </p>
         </div>
 
         <Button variant="outline" size="sm" onClick={onToggleTheme}>
-          Theme: {resolvedTheme === "dark" ? "Obsidian Dark" : "Khadi Light"}
+          Theme: {resolvedTheme === "dark" ? "Midnight Zinc" : "Crisp Light"}
         </Button>
       </div>
 
@@ -205,7 +205,7 @@ export function DesignSystemView({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <Button size="sm">Primary Saffron</Button>
+            <Button size="sm">Primary Action</Button>
             <Button variant="secondary" size="sm">Secondary</Button>
             <Button variant="outline" size="sm">Hairline Outline</Button>
             <Button variant="ghost" size="sm">Ghost</Button>

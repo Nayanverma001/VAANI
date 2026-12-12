@@ -9,3 +9,5 @@ allowBuilds:
   koffi: true
   "uiohook-napi": true
   "electron-winstaller": false
+  "@vgpu/adapter-node": false
+  webgpu: false

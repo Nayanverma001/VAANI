@@ -35,15 +35,15 @@ export function createMainWindow(options?: {
   const windowIcon = existsSync(iconCandidate) ? iconCandidate : undefined;
 
   const win = new BrowserWindow({
-    width: 980,
-    height: 700,
-    minWidth: 800,
-    minHeight: 560,
+    width: 1180,
+    height: 780,
+    minWidth: 860,
+    minHeight: 600,
     show: false,
     title: BRAND_NAME,
     ...(windowIcon ? { icon: windowIcon } : {}),
     autoHideMenuBar: true,
-    backgroundColor: "#0c0a09",
+    backgroundColor: "#09090b",
     webPreferences: {
       preload: path.join(__dirname, "../preload/index.cjs"),
       contextIsolation: true,

@@ -154,8 +154,8 @@ export function PillApp() {
               className="pointer-events-auto relative flex items-center overflow-hidden rounded-full border backdrop-blur-xl [transition:border-color_150ms_ease]"
               style={{
                 backgroundColor: isDark
-                  ? "rgba(22, 19, 17, 0.94)"
-                  : "rgba(255, 253, 249, 0.95)",
+                  ? "rgba(17, 17, 20, 0.94)"
+                  : "rgba(255, 255, 255, 0.96)",
                 borderColor,
                 color: "var(--text)",
                 height: pill.status === "idle" ? 36 : 48,
@@ -163,8 +163,8 @@ export function PillApp() {
                 paddingRight: pill.status === "idle" ? 12 : 14,
                 gap: pill.status === "idle" ? 8 : 12,
                 boxShadow: isDark
-                  ? "0 8px 24px -6px rgba(0, 0, 0, 0.52)"
-                  : "0 8px 24px -6px rgba(27, 23, 20, 0.14)",
+                  ? "0 8px 24px -6px rgba(0, 0, 0, 0.56)"
+                  : "0 8px 24px -6px rgba(9, 9, 11, 0.12)",
               }}
             >
               {/* Idle resting dock capsule */}

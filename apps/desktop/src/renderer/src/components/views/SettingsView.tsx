@@ -232,8 +232,8 @@ export function SettingsView({
             value={settings.theme}
             onChange={(mode) => void onUpdateSettings({ theme: mode as ThemeMode })}
             items={[
-              { value: "dark", label: "Warm Obsidian" },
-              { value: "light", label: "Khadi Paper" },
+              { value: "dark", label: "Midnight Zinc" },
+              { value: "light", label: "Crisp Light" },
               { value: "system", label: "Follow OS" },
             ]}
           />

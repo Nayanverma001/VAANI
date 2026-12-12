@@ -5,10 +5,10 @@ import { deflateSync } from "node:zlib";
 const ASSETS_DIR = path.resolve("assets");
 const SIZES_FOR_ICO = [16, 24, 32, 48, 64, 128, 256];
 
-const BG_COLOR = [22, 19, 17]; // #161311 Warm Obsidian
-const RIM_COLOR = [243, 237, 228, 0.14]; // #F3EDE4 Subtle border
-const IVORY = [243, 237, 228]; // #F3EDE4
-const SAFFRON = [232, 146, 58]; // #E8923A
+const BG_COLOR = [17, 17, 20]; // #111114 Midnight Zinc
+const RIM_COLOR = [250, 250, 250, 0.14]; // #FAFAFA Subtle border
+const IVORY = [250, 250, 250]; // #FAFAFA Crisp White
+const EMERALD = [16, 185, 129]; // #10B981 Emerald Signal
 
 function clamp01(v) {
   return v < 0 ? 0 : v > 1 ? 1 : v;
@@ -126,21 +126,21 @@ function rasterizeIconRgba(size) {
         const shiroCov = coverStroke(minDistToSegments(px, py, SHIROREKHA_SEGS), 3.4);
         blendOver(pixel, IVORY[0], IVORY[1], IVORY[2], shiroCov);
 
-        // Voice waveform loop (Saffron)
+        // Voice waveform loop (Emerald)
         const loopCov = coverStroke(minDistToSegments(px, py, LOOP_SEGS), 3.6);
-        blendOver(pixel, SAFFRON[0], SAFFRON[1], SAFFRON[2], loopCov);
+        blendOver(pixel, EMERALD[0], EMERALD[1], EMERALD[2], loopCov);
 
-        // Acoustic bar 1 (Saffron)
+        // Acoustic bar 1 (Emerald)
         const b1Cov = coverStroke(sdSegment(px, py, 31, 27, 31, 37), 3.3);
-        blendOver(pixel, SAFFRON[0], SAFFRON[1], SAFFRON[2], b1Cov);
+        blendOver(pixel, EMERALD[0], EMERALD[1], EMERALD[2], b1Cov);
 
-        // Acoustic bar 2 (Ivory)
+        // Acoustic bar 2 (White)
         const b2Cov = coverStroke(sdSegment(px, py, 38, 24.5, 38, 39.5), 3.3);
         blendOver(pixel, IVORY[0], IVORY[1], IVORY[2], b2Cov);
 
-        // Acoustic bar 3 (Saffron)
+        // Acoustic bar 3 (Emerald)
         const b3Cov = coverStroke(sdSegment(px, py, 49, 34, 49, 45.5), 3.3);
-        blendOver(pixel, SAFFRON[0], SAFFRON[1], SAFFRON[2], b3Cov);
+        blendOver(pixel, EMERALD[0], EMERALD[1], EMERALD[2], b3Cov);
       }
 
       const off = (y * size + x) * 4;

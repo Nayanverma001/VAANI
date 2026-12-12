@@ -212,7 +212,7 @@ export function NavigationRail({
           </WarmTooltip>
 
           <WarmTooltip
-            content={resolvedTheme === "dark" ? "Khadi Paper light" : "Warm Obsidian dark"}
+            content={resolvedTheme === "dark" ? "Crisp Light mode" : "Midnight Zinc dark"}
             side="right"
           >
             <motion.button
@@ -234,7 +234,7 @@ export function NavigationRail({
                 <Moon className="h-4 w-4 shrink-0" strokeWidth={1.5} />
               )}
               <span className="hidden md:inline">
-                {resolvedTheme === "dark" ? "Light paper" : "Obsidian dark"}
+                {resolvedTheme === "dark" ? "Crisp light" : "Midnight dark"}
               </span>
             </motion.button>
           </WarmTooltip>

@@ -28,6 +28,7 @@ import { formatHotkeyLabel } from "../../design/format.js";
 import { SPRING_SNAPPY } from "../../design/motion.js";
 import { useResolvedTheme } from "../../design/theme.js";
 import type { DictationSession } from "../../hooks/useDictationSession.js";
+import { ShapeWavesBanner } from "../ShapeWavesBanner.js";
 import { VoiceOrb3D } from "../VoiceOrb3D.js";
 import CountUp from "../react-bits/CountUp.js";
 import { RubberSegment } from "../react-bits/RubberSegment.js";
@@ -76,6 +77,7 @@ export function HomeView({
   const resolvedTheme = useResolvedTheme();
   const [tryBoxText, setTryBoxText] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [waveIntroKey, setWaveIntroKey] = useState(0);
 
   const selectedLanguage = findLanguageByCode(settings.outputLanguage);
   const canUseRomanScript =
@@ -124,23 +126,23 @@ export function HomeView({
   const specularPalette =
     resolvedTheme === "dark"
       ? {
-          tint: session.isRecording ? "#1D8A82" : "#E8923A",
-          textColor: "#F3EDE4",
-          lineColor: session.isRecording ? "#5EEAD4" : "#F6B97A",
-          baseColor: "#3A2E26",
+          tint: session.isRecording ? "#10b981" : "#27272a",
+          textColor: "#fafafa",
+          lineColor: session.isRecording ? "#6ee7b7" : "#34d399",
+          baseColor: "#27272a",
         }
       : {
-          tint: session.isRecording ? "#0F766E" : "#C76A15",
-          textColor: "#1C1917",
-          lineColor: session.isRecording ? "#0F766E" : "#C76A15",
-          baseColor: "#CFC5B4",
+          tint: session.isRecording ? "#059669" : "#18181b",
+          textColor: "#09090b",
+          lineColor: "#059669",
+          baseColor: "#d4d4d8",
         };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 pt-1">
-      {/* Quiet Studio Header + Tabular Metrics */}
+    <div className="mx-auto max-w-6xl space-y-5 pt-1">
+      {/* Studio Header + Tabular Metrics */}
       <header
-        className="flex flex-wrap items-end justify-between gap-4 border-b pb-4"
+        className="flex flex-wrap items-end justify-between gap-4 border-b pb-3.5"
         style={{ borderColor: "var(--border-subtle)" }}
       >
         <div className="space-y-1">
@@ -230,7 +232,7 @@ export function HomeView({
       {/* Offline or hotkey notice if needed */}
       {(!session.isOnline || session.queuedClips.length > 0 || hotkeyStatus.error) && (
         <div
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2 text-xs"
           style={{
             backgroundColor: "var(--surface)",
             borderColor: "var(--border-subtle)",
@@ -262,103 +264,143 @@ export function HomeView({
         </div>
       )}
 
-      {/* Desktop 2-Column Studio Workbench */}
-      <div className="grid items-start gap-6 lg:grid-cols-12">
-        {/* Left Stage: Acoustic Voice Orb + Integrated Controls */}
+      {/* Interactive Hero Stage: React Bits ShapeWaves with "Vaani" Glyph Cutout */}
+      <section
+        className="relative h-[250px] w-full overflow-hidden rounded-2xl border sm:h-[268px]"
+        style={{
+          backgroundColor: "var(--bg)",
+          borderColor: "var(--border-subtle)",
+        }}
+      >
+        <ShapeWavesBanner
+          theme={resolvedTheme}
+          state={session.orbState}
+          audioLevel={session.audioLevel}
+          lowPower={settings.lowPowerVisuals}
+          introKey={waveIntroKey}
+        />
+
+        <div className="pointer-events-none absolute inset-x-4 top-3 z-10 flex items-center justify-between text-[11px]">
+          <span
+            className="rounded-full border px-2.5 py-0.5 font-medium"
+            style={{
+              backgroundColor: "var(--surface)",
+              borderColor: "var(--border-subtle)",
+              color: "var(--text)",
+            }}
+          >
+            {activeCustomStyle
+              ? `Style · ${activeCustomStyle.name}`
+              : `${settings.outputLanguage.toUpperCase()} · ${settings.writingStyle}`}
+          </span>
+          <span
+            className="rounded-full border px-2.5 py-0.5"
+            style={{
+              backgroundColor: "var(--surface)",
+              borderColor: "var(--border-subtle)",
+              color: "var(--muted)",
+            }}
+          >
+            Move cursor across field to splash
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setWaveIntroKey((k) => k + 1)}
+          aria-label="Replay wave spawn animation"
+          className="absolute right-3.5 bottom-3 z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium [transition:border-color_150ms_ease,color_150ms_ease] hover:text-[var(--text)]"
+          style={{
+            backgroundColor: "var(--surface)",
+            borderColor: "var(--border-subtle)",
+            color: "var(--muted)",
+          }}
+        >
+          <RotateCw className="h-3 w-3" strokeWidth={1.5} /> Ripple intro
+        </button>
+      </section>
+
+      {/* Bottom Studio Workbench: Compact Acoustic Orb + Live Scratchpad & Output */}
+      <div className="grid items-stretch gap-5 lg:grid-cols-12">
+        {/* Compact Acoustic Voice Instrument Card */}
         <section
-          className="space-y-6 rounded-2xl border p-6 lg:col-span-7"
+          className="flex flex-col justify-between space-y-4 rounded-2xl border p-5 lg:col-span-6"
           style={{
             backgroundColor: "var(--surface)",
             borderColor: "var(--border-subtle)",
           }}
         >
-          <div className="flex flex-col items-center space-y-4 py-2 text-center">
+          <div className="my-auto flex flex-wrap items-center gap-5">
             <VoiceOrb3D
               state={session.orbState}
               audioLevel={session.audioLevel}
               lowPower={settings.lowPowerVisuals}
               onClick={() => void session.toggleRecording()}
-              size={224}
+              size={140}
               backdrop="surface"
             />
 
-            <div className="flex flex-col items-center gap-2.5">
-              {session.isRecording ? (
-                <SpecularButton
-                  size="sm"
-                  radius={12}
-                  tint={specularPalette.tint}
-                  tintOpacity={0.18}
-                  textColor={specularPalette.textColor}
-                  lineColor={specularPalette.lineColor}
-                  baseColor={specularPalette.baseColor}
-                  intensity={1}
-                  idleIntensity={0.45}
-                  glow={0.55}
-                  autoAnimate={true}
-                  onClick={() => void session.toggleRecording()}
-                >
-                  <Square className="h-3 w-3 fill-current" style={{ color: "var(--accent-2)" }} />
-                  <span>Stop listening</span>
-                  <span className="font-mono-key text-xs tabular-nums">
-                    {(session.elapsedMs / 1000).toFixed(1)}s
-                  </span>
-                </SpecularButton>
-              ) : session.isProcessing ? (
-                <motion.div
-                  initial={{ opacity: 0.9 }}
-                  animate={{ opacity: 1 }}
-                  transition={SPRING_SNAPPY}
-                  className="inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-medium"
-                  style={{
-                    backgroundColor: "var(--accent-soft)",
-                    borderColor: "var(--accent)",
-                  }}
-                >
-                  <StatusMark status="running" color="var(--accent)" size={14} />
-                  Formatting transcript
-                </motion.div>
-              ) : (
-                <SpecularButton
-                  size="sm"
-                  radius={12}
-                  tint={specularPalette.tint}
-                  tintOpacity={0.12}
-                  textColor={specularPalette.textColor}
-                  lineColor={specularPalette.lineColor}
-                  baseColor={specularPalette.baseColor}
-                  intensity={0.9}
-                  idleIntensity={0.28}
-                  glow={0.45}
-                  onClick={() => void session.toggleRecording()}
-                >
-                  <Mic className="h-3.5 w-3.5" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
-                  <span>
-                    {settings.hotkeyMode === "hold" ? "Hold" : "Tap"} {hotkeyDisplay} to speak
-                  </span>
-                </SpecularButton>
-              )}
+            <div className="min-w-[220px] flex-1 space-y-3">
+              <div>
+                {session.isRecording ? (
+                  <SpecularButton
+                    size="sm"
+                    radius={12}
+                    tint={specularPalette.tint}
+                    tintOpacity={0.18}
+                    textColor={specularPalette.textColor}
+                    lineColor={specularPalette.lineColor}
+                    baseColor={specularPalette.baseColor}
+                    intensity={1}
+                    idleIntensity={0.45}
+                    glow={0.55}
+                    autoAnimate={true}
+                    onClick={() => void session.toggleRecording()}
+                  >
+                    <Square className="h-3 w-3 fill-current" style={{ color: "var(--accent-2)" }} />
+                    <span>Stop listening</span>
+                    <span className="font-mono-key text-xs tabular-nums">
+                      {(session.elapsedMs / 1000).toFixed(1)}s
+                    </span>
+                  </SpecularButton>
+                ) : session.isProcessing ? (
+                  <motion.div
+                    initial={{ opacity: 0.9 }}
+                    animate={{ opacity: 1 }}
+                    transition={SPRING_SNAPPY}
+                    className="inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-medium"
+                    style={{
+                      backgroundColor: "var(--accent-soft)",
+                      borderColor: "var(--accent)",
+                    }}
+                  >
+                    <StatusMark status="running" color="var(--accent)" size={14} />
+                    Formatting transcript
+                  </motion.div>
+                ) : (
+                  <SpecularButton
+                    size="sm"
+                    radius={12}
+                    tint={specularPalette.tint}
+                    tintOpacity={0.08}
+                    textColor={specularPalette.textColor}
+                    lineColor={specularPalette.lineColor}
+                    baseColor={specularPalette.baseColor}
+                    intensity={0.95}
+                    idleIntensity={0.3}
+                    glow={0.45}
+                    onClick={() => void session.toggleRecording()}
+                  >
+                    <Mic className="h-3.5 w-3.5" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
+                    <span>
+                      {settings.hotkeyMode === "hold" ? "Hold" : "Tap"} {hotkeyDisplay} to speak
+                    </span>
+                  </SpecularButton>
+                )}
+              </div>
 
-              <p className="text-[11px]" style={{ color: "var(--muted)" }}>
-                Click the orb or button to test locally without switching apps
-              </p>
-            </div>
-          </div>
-
-          {/* Language & Formatting Controls Dock */}
-          <div
-            className="space-y-4 border-t pt-5"
-            style={{ borderColor: "var(--border-subtle)" }}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span style={{ color: "var(--muted)" }}>Speak</span>
-                <span
-                  className="rounded-md px-2 py-1 font-medium"
-                  style={{ backgroundColor: "var(--surface-2)" }}
-                >
-                  Auto-detect
-                </span>
+                <span style={{ color: "var(--muted)" }}>Auto</span>
                 <ArrowRight className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} style={{ color: "var(--muted)" }} />
                 <span style={{ color: "var(--muted)" }}>Write</span>
                 <select
@@ -367,7 +409,7 @@ export function HomeView({
                   onChange={(e) =>
                     void onUpdateSettings({ outputLanguage: e.target.value })
                   }
-                  className="max-w-[168px] cursor-pointer truncate rounded-lg border px-2.5 py-1.5 text-xs font-medium outline-none"
+                  className="max-w-[152px] cursor-pointer truncate rounded-lg border px-2 py-1 text-xs font-medium outline-none"
                   style={{
                     backgroundColor: "var(--surface-2)",
                     borderColor: "var(--border-subtle)",
@@ -383,100 +425,98 @@ export function HomeView({
                 </select>
               </div>
 
-              <RubberSegment
-                size="sm"
-                aria-label="Output script"
-                value={settings.outputScript}
-                onChange={(next) => void onUpdateSettings({ outputScript: next as OutputScript })}
-                items={[
-                  { value: "native", label: "Native" },
-                  { value: "roman", label: "Roman / Hinglish", disabled: !canUseRomanScript },
-                ]}
-              />
+              <div>
+                <RubberSegment
+                  size="sm"
+                  aria-label="Output script"
+                  value={settings.outputScript}
+                  onChange={(next) => void onUpdateSettings({ outputScript: next as OutputScript })}
+                  items={[
+                    { value: "native", label: "Native" },
+                    { value: "roman", label: "Roman / Hinglish", disabled: !canUseRomanScript },
+                  ]}
+                />
+              </div>
             </div>
+          </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1" style={{ color: "var(--muted)" }}>
-                  Tone
-                </span>
-                {STYLES.map((item) => {
-                  const active = !activeCustomStyle && settings.writingStyle === item.value;
-                  return (
-                    <button
-                      key={item.value}
-                      type="button"
-                      onClick={() =>
-                        void onUpdateSettings({
-                          writingStyle: item.value,
-                          activeCustomStyleId: undefined,
-                        })
-                      }
-                      className="cursor-pointer rounded-lg border px-2.5 py-1 font-medium [transition:color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease]"
-                      style={{
-                        backgroundColor: active ? "var(--accent-soft)" : "var(--surface-2)",
-                        borderColor: active ? "var(--accent)" : "var(--border-subtle)",
-                        color: active ? "var(--text)" : "var(--muted)",
-                      }}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-                {activeCustomStyle && (
-                  <span
-                    className="rounded-lg border px-2.5 py-1 font-medium"
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-[11px]"
+            style={{ borderColor: "var(--border-subtle)" }}
+          >
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="mr-0.5" style={{ color: "var(--muted)" }}>
+                Tone
+              </span>
+              {STYLES.map((item) => {
+                const active = !activeCustomStyle && settings.writingStyle === item.value;
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() =>
+                      void onUpdateSettings({
+                        writingStyle: item.value,
+                        activeCustomStyleId: undefined,
+                      })
+                    }
+                    className="cursor-pointer rounded-md border px-2 py-0.5 font-medium [transition:color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease]"
                     style={{
-                      backgroundColor: "var(--accent-soft)",
-                      borderColor: "var(--accent)",
+                      backgroundColor: active ? "var(--accent-soft)" : "var(--surface-2)",
+                      borderColor: active ? "var(--accent)" : "var(--border-subtle)",
+                      color: active ? "var(--text)" : "var(--muted)",
                     }}
                   >
-                    Custom: {activeCustomStyle.name}
-                  </span>
-                )}
-              </div>
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
 
-              <div className="flex items-center gap-1.5">
-                <span className="mr-1" style={{ color: "var(--muted)" }}>
-                  Cleanup
-                </span>
-                {CORRECTIONS.map((item) => {
-                  const active = settings.correctionLevel === item.value;
-                  return (
-                    <button
-                      key={item.value}
-                      type="button"
-                      onClick={() =>
-                        void onUpdateSettings({ correctionLevel: item.value })
-                      }
-                      className="cursor-pointer rounded-lg border px-2.5 py-1 font-medium [transition:color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease]"
-                      style={{
-                        backgroundColor: active ? "var(--surface-2)" : "transparent",
-                        borderColor: active ? "var(--accent)" : "var(--border-subtle)",
-                        color: active ? "var(--text)" : "var(--muted)",
-                      }}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="flex items-center gap-1">
+              <span className="mr-0.5" style={{ color: "var(--muted)" }}>
+                Cleanup
+              </span>
+              {CORRECTIONS.map((item) => {
+                const active = settings.correctionLevel === item.value;
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() =>
+                      void onUpdateSettings({ correctionLevel: item.value })
+                    }
+                    className="cursor-pointer rounded-md border px-2 py-0.5 font-medium [transition:color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease]"
+                    style={{
+                      backgroundColor: active ? "var(--surface-2)" : "transparent",
+                      borderColor: active ? "var(--accent)" : "var(--border-subtle)",
+                      color: active ? "var(--text)" : "var(--muted)",
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </section>
 
-        {/* Right Workbench: Practice Pad, Latest Transcript Comparison & Recent Feed */}
-        <aside className="space-y-5 lg:col-span-5">
-          {/* Quick Practice Pad */}
+        {/* Live Scratchpad & Latest Output Card */}
+        <aside className="flex flex-col justify-between gap-4 lg:col-span-6">
           <div
-            className="space-y-2.5 rounded-2xl border p-5"
+            className="space-y-2 rounded-2xl border p-4"
             style={{
               backgroundColor: "var(--surface)",
               borderColor: "var(--border-subtle)",
             }}
           >
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium">Try it here</span>
+              <div className="flex items-center gap-2">
+                <span className="font-medium">Try it here</span>
+                <span style={{ color: "var(--muted)" }}>
+                  Focus and hold <span className="font-mono-key">{hotkeyDisplay}</span>
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={onOpenSettings}
@@ -486,16 +526,13 @@ export function HomeView({
                 Change hotkey
               </button>
             </div>
-            <p className="text-[11px]" style={{ color: "var(--muted)" }}>
-              Click inside the pad and hold <span className="font-mono-key">{hotkeyDisplay}</span>
-            </p>
             <textarea
               data-flow-try-box="true"
               value={tryBoxText}
               onChange={(e) => setTryBoxText(e.target.value)}
-              rows={3}
+              rows={2}
               placeholder="Speak Hindi, Tamil, Marathi, or English"
-              className="w-full resize-none rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed outline-none [transition:border-color_150ms_ease] focus:border-[var(--accent)]"
+              className="w-full resize-none rounded-xl border px-3.5 py-2 text-sm leading-relaxed outline-none [transition:border-color_150ms_ease] focus:border-[var(--accent)]"
               style={{
                 backgroundColor: "var(--surface-2)",
                 borderColor: "var(--border-subtle)",
@@ -504,9 +541,8 @@ export function HomeView({
             />
           </div>
 
-          {/* Latest Output / Error Recovery */}
           <div
-            className="space-y-3 rounded-2xl border p-5 text-xs"
+            className="flex-1 space-y-2.5 rounded-2xl border p-4 text-xs"
             style={{
               backgroundColor: "var(--surface)",
               borderColor: session.errorNote ? "var(--danger)" : "var(--border-subtle)",
@@ -593,23 +629,33 @@ export function HomeView({
                         <Undo2 className="h-3 w-3" strokeWidth={1.5} /> Undo
                       </Button>
                     )}
+                    {history.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={onOpenHistory}
+                        className="ml-1 cursor-pointer font-medium underline-offset-2 hover:underline"
+                        style={{ color: "var(--accent)" }}
+                      >
+                        History ({history.length})
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+                <div className="grid gap-2.5 sm:grid-cols-2">
                   <div
-                    className="rounded-xl px-3 py-2.5"
+                    className="rounded-xl px-3 py-2"
                     style={{ backgroundColor: "var(--surface-2)" }}
                   >
                     <span className="block text-[11px]" style={{ color: "var(--muted)" }}>
                       Heard
                     </span>
-                    <p className="mt-1 select-text text-xs leading-relaxed opacity-90">
+                    <p className="mt-1 line-clamp-3 select-text text-xs leading-relaxed opacity-90">
                       {latestComparison.heard || "—"}
                     </p>
                   </div>
                   <div
-                    className="rounded-xl border px-3 py-2.5"
+                    className="rounded-xl border px-3 py-2"
                     style={{
                       backgroundColor: "var(--surface-2)",
                       borderColor: "var(--accent)",
@@ -618,7 +664,7 @@ export function HomeView({
                     <span className="block text-[11px] font-medium" style={{ color: "var(--accent)" }}>
                       Written
                     </span>
-                    <p className="mt-1 select-text text-xs leading-relaxed font-medium">
+                    <p className="mt-1 line-clamp-3 select-text text-xs leading-relaxed font-medium">
                       {latestComparison.written || "—"}
                     </p>
                   </div>
@@ -633,53 +679,6 @@ export function HomeView({
               </div>
             )}
           </div>
-
-          {/* Recent History Preview */}
-          {history.length > 0 && (
-            <div
-              className="space-y-2.5 rounded-2xl border p-4 text-xs"
-              style={{
-                backgroundColor: "var(--surface)",
-                borderColor: "var(--border-subtle)",
-              }}
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-medium">Recent dictations</span>
-                <button
-                  type="button"
-                  onClick={onOpenHistory}
-                  className="cursor-pointer underline-offset-2 hover:underline"
-                  style={{ color: "var(--accent)" }}
-                >
-                  Open history
-                </button>
-              </div>
-
-              <div className="space-y-1.5">
-                {history.slice(0, 3).map((entry) => (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    onClick={() => void copyText(entry.finalText, entry.id)}
-                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-left [transition:background-color_150ms_ease] hover:bg-[var(--surface-2)]"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-medium">{entry.finalText}</div>
-                      <div className="truncate text-[11px]" style={{ color: "var(--muted)" }}>
-                        {entry.outputLanguage.toUpperCase()} · {entry.writingStyle}
-                      </div>
-                    </div>
-                    <span
-                      className="font-mono-key shrink-0 text-[11px] tabular-nums"
-                      style={{ color: "var(--muted)" }}
-                    >
-                      {copiedKey === entry.id ? "Copied" : `${entry.totalMs} ms`}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </aside>
       </div>
     </div>

@@ -21,14 +21,14 @@ interface VoiceOrb3DProps {
 
 const BACKDROP_HEX: Record<"light" | "dark", Record<OrbBackdrop, string>> = {
   light: {
-    bg: "#F6F1E8",
-    surface: "#FFFDF9",
-    "surface-2": "#EBE3D5",
+    bg: "#FAFAFA",
+    surface: "#FFFFFF",
+    "surface-2": "#F1F1F4",
   },
   dark: {
-    bg: "#0C0A09",
-    surface: "#161311",
-    "surface-2": "#1F1A17",
+    bg: "#09090B",
+    surface: "#111114",
+    "surface-2": "#18181B",
   },
 };
 
@@ -49,16 +49,16 @@ const ORB_PALETTE: Record<
 > = {
   dark: {
     idle: {
-      colors: ["#E8923A", "#F6C584", "#281910"],
+      colors: ["#10B981", "#D4D4D8", "#141418"],
       speed: 0.65,
       wobble: 0.75,
       glow: 1.05,
-      bleed: 0.85,
-      highlight: 0.85,
+      bleed: 0.82,
+      highlight: 0.9,
       trail: 0.9,
     },
     listening: {
-      colors: ["#1D8A82", "#5EEAD4", "#0C2927"],
+      colors: ["#10B981", "#6EE7B7", "#06231C"],
       speed: 1.5,
       wobble: 1.15,
       glow: 1.25,
@@ -67,7 +67,7 @@ const ORB_PALETTE: Record<
       trail: 1.3,
     },
     processing: {
-      colors: ["#E8923A", "#FFD08E", "#2C1D11"],
+      colors: ["#34D399", "#FAFAFA", "#0F241D"],
       speed: 2.2,
       wobble: 0.95,
       glow: 1.15,
@@ -76,7 +76,7 @@ const ORB_PALETTE: Record<
       trail: 1.5,
     },
     done: {
-      colors: ["#22A06B", "#6FE3AD", "#102B20"],
+      colors: ["#22C55E", "#86EFAC", "#0C2918"],
       speed: 0.9,
       wobble: 0.4,
       glow: 1.15,
@@ -85,7 +85,7 @@ const ORB_PALETTE: Record<
       trail: 0.9,
     },
     error: {
-      colors: ["#B43C2F", "#E8715E", "#2B1412"],
+      colors: ["#EF4444", "#FCA5A5", "#291010"],
       speed: 1.3,
       wobble: 1.1,
       glow: 1.1,
@@ -96,7 +96,7 @@ const ORB_PALETTE: Record<
   },
   light: {
     idle: {
-      colors: ["#C76A15", "#E8923A", "#FFFDF9"],
+      colors: ["#059669", "#52525B", "#FFFFFF"],
       speed: 0.65,
       wobble: 0.55,
       glow: 0.58,
@@ -105,7 +105,7 @@ const ORB_PALETTE: Record<
       trail: 0.85,
     },
     listening: {
-      colors: ["#0F766E", "#1D8A82", "#FFFDF9"],
+      colors: ["#059669", "#10B981", "#FFFFFF"],
       speed: 1.5,
       wobble: 0.95,
       glow: 0.72,
@@ -114,7 +114,7 @@ const ORB_PALETTE: Record<
       trail: 1.2,
     },
     processing: {
-      colors: ["#C76A15", "#F59E0B", "#FFFDF9"],
+      colors: ["#059669", "#34D399", "#FFFFFF"],
       speed: 2.1,
       wobble: 0.75,
       glow: 0.66,
@@ -123,7 +123,7 @@ const ORB_PALETTE: Record<
       trail: 1.35,
     },
     done: {
-      colors: ["#15803D", "#22A06B", "#FFFDF9"],
+      colors: ["#15803D", "#22C55E", "#FFFFFF"],
       speed: 0.85,
       wobble: 0.35,
       glow: 0.62,
@@ -132,7 +132,7 @@ const ORB_PALETTE: Record<
       trail: 0.85,
     },
     error: {
-      colors: ["#B43C2F", "#DC5C49", "#FFFDF9"],
+      colors: ["#DC2626", "#F87171", "#FFFFFF"],
       speed: 1.25,
       wobble: 0.9,
       glow: 0.65,
@@ -283,7 +283,7 @@ class OrbErrorBoundary extends Component<
 
 /**
  * Hero Voice Instrument powered by React Bits WebGL2 acoustic ring shader (`Orb.tsx`),
- * calibrated for both Warm Obsidian dark and Khadi light paper, with DPR caps and
+ * calibrated for both Midnight Zinc dark and Crisp light surfaces, with DPR caps and
  * automatic idle pause when unfocused.
  */
 export function VoiceOrb3D({

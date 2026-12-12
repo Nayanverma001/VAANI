@@ -121,7 +121,7 @@ export function StylesPanel({
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-24">
       <div>
-        <h1 className="font-display text-2xl font-semibold tracking-tight">Styles &amp; app rules</h1>
+        <h1 className="font-display text-3xl font-normal tracking-wider">Styles and app rules</h1>
         <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
           Create plain-language tone presets and switch writing styles automatically per app
         </p>
@@ -137,7 +137,7 @@ export function StylesPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4" strokeWidth={1.5} style={{ color: "var(--muted)" }} />
-            <h2 className="font-display text-sm font-semibold">Custom writing styles</h2>
+            <h2 className="font-display text-[17px] font-normal tracking-wider">Custom writing styles</h2>
           </div>
           {activeCustomStyleId && (
             <button
@@ -216,7 +216,7 @@ export function StylesPanel({
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={SPRING_SMOOTH}
-                  className="flex items-start justify-between gap-2 rounded-xl border p-3.5 text-xs [transition:transform_140ms_ease,border-color_150ms_ease,background-color_150ms_ease] hover:-translate-y-[1px] hover:border-[var(--accent)]"
+                  className="vaani-btn-sheen flex items-start justify-between gap-2 rounded-xl border p-3.5 text-xs [transition:transform_180ms_cubic-bezier(0.22,1,0.36,1),border-color_160ms_ease,background-color_160ms_ease,box-shadow_220ms_ease] hover:-translate-y-[2px] hover:border-[var(--accent)] hover:shadow-[0_10px_24px_-8px_var(--accent-soft)]"
                   style={{
                     backgroundColor: active ? "var(--accent-soft)" : "var(--surface-2)",
                     borderColor: active ? "var(--accent)" : "var(--border-subtle)",
@@ -266,7 +266,7 @@ export function StylesPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Laptop className="h-4 w-4" strokeWidth={1.5} style={{ color: "var(--muted)" }} />
-            <h2 className="font-display text-sm font-semibold">Per-app automatic rules</h2>
+            <h2 className="font-display text-[17px] font-normal tracking-wider">Automatic app rules</h2>
           </div>
           <Button variant="outline" size="xs" onClick={() => void handleUseLastWindow()}>
             Use last external app

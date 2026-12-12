@@ -89,7 +89,7 @@ export function HistoryPanel({
     <div className="mx-auto max-w-4xl space-y-6 pb-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight">History</h1>
+          <h1 className="font-display text-3xl font-normal tracking-wider">History</h1>
           <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
             Review past dictations, edit spellings inline, and save words to your dictionary
           </p>

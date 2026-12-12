@@ -98,7 +98,7 @@ function ShapeWavesCanvasFallback({
       maskCtx.fillRect(0, 0, maskCols, maskRows);
       if (text.trim().length > 0) {
         const fontPx = Math.max(6, Math.round(maskRows * textSize));
-        maskCtx.font = `700 ${fontPx}px "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif`;
+        maskCtx.font = `400 ${fontPx}px "Eleven Twenty", "Bricolage Grotesque", system-ui, sans-serif`;
         maskCtx.textAlign = "center";
         maskCtx.textBaseline = "middle";
         maskCtx.fillStyle = "#fff";
@@ -211,12 +211,23 @@ function ShapeWavesCanvasFallback({
     const ro = new ResizeObserver(resize);
     ro.observe(container);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
+    let disposed = false;
+    void document.fonts
+      ?.load('400 32px "Eleven Twenty"')
+      .then(() => {
+        if (!disposed) {
+          buildMask();
+          draw();
+        }
+      })
+      .catch(() => {});
     resize();
     if (!lowPower && !reduce) {
       raf = requestAnimationFrame(tick);
     }
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
@@ -305,8 +316,8 @@ export function ShapeWavesBanner({
     <ShapeWaves
       text={text}
       textY={textY}
-      fontFamily='"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif'
-      fontWeight={700}
+      fontFamily='"Eleven Twenty", "Bricolage Grotesque", system-ui, sans-serif'
+      fontWeight={400}
       textSize={textSize}
       shapes="mixed"
       cellSize={10}

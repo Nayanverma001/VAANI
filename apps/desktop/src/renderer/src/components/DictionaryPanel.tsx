@@ -51,7 +51,7 @@ export function DictionaryPanel({ entries, onAdd, onDelete }: DictionaryPanelPro
     <div className="mx-auto max-w-4xl space-y-6 pb-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight">Dictionary</h1>
+          <h1 className="font-display text-3xl font-normal tracking-wider">Dictionary</h1>
           <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
             Personal names, brands, and spellings used when Vaani writes ({entries.length} saved)
           </p>

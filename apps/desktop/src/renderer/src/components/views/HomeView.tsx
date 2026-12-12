@@ -240,13 +240,14 @@ export function HomeView({
                     size="sm"
                     radius={12}
                     tint={specularPalette.tint}
-                    tintOpacity={0.14}
+                    tintOpacity={0.2}
                     textColor={specularPalette.textColor}
                     lineColor={specularPalette.lineColor}
                     baseColor={specularPalette.baseColor}
-                    intensity={0.95}
-                    idleIntensity={0.34}
-                    glow={0.48}
+                    intensity={1}
+                    idleIntensity={0.44}
+                    shineSize={0.28}
+                    glow={0.68}
                     onClick={() => void session.toggleRecording()}
                   >
                     <Mic className="h-3.5 w-3.5" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
@@ -310,10 +311,15 @@ export function HomeView({
                         activeCustomStyleId: undefined,
                       })
                     }
-                    className="cursor-pointer rounded-md border px-2 py-0.5 font-medium [transition:transform_140ms_ease,color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease] hover:-translate-y-[1px] hover:border-[var(--accent)]/60 hover:text-[var(--text)] active:scale-[0.97]"
+                    className="vaani-btn-sheen cursor-pointer rounded-lg border px-2.5 py-1 font-medium [transition:transform_160ms_cubic-bezier(0.22,1,0.36,1),color_150ms_ease,background_160ms_ease,border-color_160ms_ease,box-shadow_200ms_ease] hover:-translate-y-[1.5px] hover:border-[var(--accent)]/80 hover:text-[var(--text)] hover:shadow-[0_8px_18px_-6px_var(--accent-soft)] active:scale-[0.97]"
                     style={{
-                      backgroundColor: active ? "var(--accent-soft)" : "var(--surface-2)",
+                      background: active
+                        ? "linear-gradient(180deg, rgba(244, 63, 94, 0.24), rgba(244, 63, 94, 0.10))"
+                        : "var(--surface-2)",
                       borderColor: active ? "var(--accent)" : "var(--border-subtle)",
+                      boxShadow: active
+                        ? "inset 0 1px 0 rgba(255,255,255,0.16), 0 6px 14px -6px var(--accent-soft)"
+                        : undefined,
                       color: active ? "var(--text)" : "var(--muted)",
                     }}
                   >
@@ -333,10 +339,15 @@ export function HomeView({
                     onClick={() =>
                       void onUpdateSettings({ correctionLevel: item.value })
                     }
-                    className="cursor-pointer rounded-md border px-2 py-0.5 font-medium [transition:transform_140ms_ease,color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease] hover:-translate-y-[1px] hover:border-[var(--accent)]/60 hover:bg-[var(--surface-2)] hover:text-[var(--text)] active:scale-[0.97]"
+                    className="vaani-btn-sheen cursor-pointer rounded-lg border px-2.5 py-1 font-medium [transition:transform_160ms_cubic-bezier(0.22,1,0.36,1),color_150ms_ease,background_160ms_ease,border-color_160ms_ease,box-shadow_200ms_ease] hover:-translate-y-[1.5px] hover:border-[var(--accent)]/80 hover:text-[var(--text)] hover:shadow-[0_8px_18px_-6px_var(--accent-soft)] active:scale-[0.97]"
                     style={{
-                      backgroundColor: active ? "var(--surface-2)" : "transparent",
+                      background: active
+                        ? "linear-gradient(180deg, rgba(244, 63, 94, 0.20), rgba(244, 63, 94, 0.08))"
+                        : "var(--surface-2)",
                       borderColor: active ? "var(--accent)" : "var(--border-subtle)",
+                      boxShadow: active
+                        ? "inset 0 1px 0 rgba(255,255,255,0.14)"
+                        : undefined,
                       color: active ? "var(--text)" : "var(--muted)",
                     }}
                   >

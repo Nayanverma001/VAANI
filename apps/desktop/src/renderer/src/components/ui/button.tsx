@@ -4,20 +4,20 @@ import { Slot } from "radix-ui";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg text-sm font-medium whitespace-nowrap [transition:transform_140ms_cubic-bezier(0.22,1,0.36,1),color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease,box-shadow_180ms_ease,opacity_150ms_ease] hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.97] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/btn inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-medium whitespace-nowrap [transition:transform_180ms_cubic-bezier(0.22,1,0.36,1),color_160ms_ease,background_color_180ms_ease,border-color_180ms_ease,box-shadow_220ms_ease,filter_180ms_ease,opacity_160ms_ease] hover:-translate-y-[2px] active:translate-y-0 active:scale-[0.97] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-45 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:[transition:transform_180ms_cubic-bezier(0.22,1,0.36,1),color_160ms_ease] group-hover/btn:[&_svg]:scale-110 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:shadow-[0_6px_20px_-6px_var(--accent-soft)]",
+          "vaani-btn-sheen border border-white/25 bg-gradient-to-b from-[#fb7185] via-[#f43f5e] to-[#be123c] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_20px_-6px_rgba(244,63,94,0.52)] hover:brightness-110 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.48),0_14px_28px_-6px_rgba(244,63,94,0.72)] disabled:from-zinc-500/25 disabled:via-zinc-500/20 disabled:to-zinc-600/25 disabled:text-[var(--text)]/55 disabled:border-white/10 disabled:shadow-none",
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90 hover:shadow-[0_6px_20px_-6px_var(--danger-soft)] focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
+          "vaani-btn-sheen border border-white/20 bg-gradient-to-b from-amber-500 to-rose-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_6px_18px_-6px_var(--danger-soft)] hover:brightness-110 hover:shadow-[0_12px_26px_-6px_var(--danger-soft)]",
         outline:
-          "border border-[var(--border-subtle)] bg-[var(--surface-2)]/70 text-[var(--text)] hover:border-[var(--accent)]/60 hover:bg-[var(--surface-2)] hover:shadow-[0_6px_18px_-8px_var(--accent-soft)]",
+          "vaani-btn-sheen border border-[var(--border-subtle)] bg-gradient-to-b from-[var(--surface-2)]/95 to-[var(--surface)]/92 text-[var(--text)] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_3px_10px_-4px_rgba(0,0,0,0.42)] hover:border-[var(--accent)]/80 hover:from-[var(--surface-2)] hover:to-[var(--surface-2)]/95 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_10px_24px_-6px_var(--accent-soft)] hover:[&_svg]:text-[var(--accent)]",
         secondary:
-          "border border-[var(--border-subtle)] bg-secondary text-secondary-foreground hover:border-[var(--text)]/20 hover:brightness-110",
+          "vaani-btn-sheen border border-[var(--border-subtle)] bg-[var(--surface-2)]/90 text-[var(--text)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] hover:border-[var(--accent)]/60 hover:bg-[var(--accent-soft)]/70 hover:shadow-[0_8px_20px_-6px_var(--accent-soft)]",
         ghost:
-          "text-[var(--muted)] hover:bg-[var(--surface-2)]/85 hover:text-[var(--text)]",
+          "vaani-btn-sheen text-[var(--muted)] hover:bg-[var(--surface-2)]/85 hover:text-[var(--text)] hover:shadow-[inset_0_0_0_1px_var(--border-subtle),0_6px_16px_-6px_var(--accent-soft)] hover:[&_svg]:text-[var(--accent)]",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

@@ -5,6 +5,14 @@
  * Direction: Deep Obsidian Carbon & Signal Crimson-Rose
  * Listening Wave: Arctic Ice
  */
+@font-face {
+  font-family: "Eleven Twenty";
+  src: url("./assets/fonts/11.20.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
   --bg: #e2e4ea;
@@ -102,7 +110,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-display: "Bricolage Grotesque", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif;
+  --font-display: "Eleven Twenty", "Bricolage Grotesque", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif;
   --font-sans: "Instrument Sans", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif;
   --font-mono: "JetBrains Mono", monospace;
 }
@@ -120,8 +128,9 @@ h1,
 h2,
 h3,
 .font-display {
-  font-family: "Bricolage Grotesque", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif;
-  font-weight: 500;
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.04em;
 }
 
 .font-mono-key {
@@ -135,6 +144,33 @@ h3,
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   box-shadow: var(--card-highlight);
+}
+
+/* Sculptural button sheen & specular rim */
+.vaani-btn-sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.vaani-btn-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 18%,
+    rgba(255, 255, 255, 0.24) 48%,
+    transparent 78%
+  );
+  transform: translateX(-135%);
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 1;
+}
+
+.vaani-btn-sheen:hover:not(:disabled)::after {
+  transform: translateX(135%);
 }
 
 .vaani-grain::before {

@@ -14,6 +14,8 @@ import {
 import type { HotkeyStatus, OsReadinessStatus } from "../../shared/ipc.js";
 import { TAB_VARIANTS } from "./design/motion.js";
 import { useDictationSession } from "./hooks/useDictationSession.js";
+import { FractureVeil } from "./components/motion/FractureStage.js";
+import { SmoothScrollArea } from "./components/motion/SmoothScrollArea.js";
 import { DictionaryPanel } from "./components/DictionaryPanel.js";
 import { HistoryPanel } from "./components/HistoryPanel.js";
 import { NavigationRail, type NavTab } from "./components/NavigationRail.js";
@@ -29,6 +31,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>("home");
   const prevTabIndexRef = useRef(0);
   const [tabDirection, setTabDirection] = useState(1);
+  const [tabTransitionCount, setTabTransitionCount] = useState(0);
 
   function selectTab(next: NavTab) {
     const nextIdx = TAB_ORDER.indexOf(next);
@@ -36,6 +39,7 @@ export function App() {
     if (nextIdx !== prevIdx) {
       setTabDirection(nextIdx > prevIdx ? 1 : -1);
       prevTabIndexRef.current = nextIdx;
+      setTabTransitionCount((c) => c + 1);
     }
     setActiveTab(next);
   }
@@ -263,7 +267,7 @@ export function App() {
           hotkey={settings.hotkey}
         />
 
-        <main className="relative flex-1 overflow-hidden">
+        <main className="relative flex-1 overflow-hidden" style={{ perspective: "1200px" }}>
           {/* Persistent interactive ShapeWaves canvas shared smoothly across all tabs */}
           <div
             className={`pointer-events-none absolute inset-0 z-0 [transition:opacity_350ms_ease] ${
@@ -282,8 +286,8 @@ export function App() {
             />
           </div>
 
-          <div
-            data-vaani-scroll="true"
+          <SmoothScrollArea
+            resetKey={activeTab}
             className={
               activeTab === "home"
                 ? "relative z-10 h-full w-full overflow-y-auto"
@@ -318,6 +322,7 @@ export function App() {
                 initial="enter"
                 animate="center"
                 exit="exit"
+                style={{ transformPerspective: 1200 }}
                 className={activeTab === "home" ? "min-h-full w-full" : "w-full"}
               >
                 {activeTab === "home" && (
@@ -380,11 +385,17 @@ export function App() {
                 )}
               </motion.div>
             </AnimatePresence>
-          </div>
+          </SmoothScrollArea>
+
+          <FractureVeil
+            transitionKey={tabTransitionCount}
+            direction={tabDirection}
+            resolvedTheme={resolvedTheme}
+          />
 
           {(!settings.onboardingCompleted || showSetupGuide) && activeTab === "home" && (
             <div
-              className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto px-6 py-8 lg:px-10"
+              className="absolute inset-0 z-40 flex items-center justify-center overflow-y-auto px-6 py-8 lg:px-10"
               style={{
                 backgroundColor:
                   resolvedTheme === "dark"

@@ -67,7 +67,7 @@ export function NavigationRail({
           >
             <VaaniLogo size={32} animateDraw />
             <div className="hidden min-w-0 flex-1 items-baseline justify-between md:flex">
-              <span className="font-display text-sm font-semibold tracking-tight">
+              <span className="font-display text-lg font-normal tracking-wider">
                 Vaani
               </span>
               <span
@@ -103,7 +103,7 @@ export function NavigationRail({
                       transition={SPRING_SNAPPY}
                       aria-label={item.label}
                       aria-current={active ? "page" : undefined}
-                      className="relative flex h-9 w-10 cursor-pointer items-center justify-center rounded-lg px-0 text-[13px] font-medium [transition:color_150ms_ease,background-color_150ms_ease] hover:bg-[var(--surface-2)]/75 hover:text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] md:w-full md:justify-between md:px-3"
+                      className="vaani-btn-sheen relative flex h-9 w-10 cursor-pointer items-center justify-center rounded-xl px-0 text-[13px] font-medium [transition:color_150ms_ease,background-color_150ms_ease,box-shadow_180ms_ease] hover:bg-[var(--surface-2)]/80 hover:text-[var(--text)] hover:shadow-[0_6px_16px_-8px_var(--accent-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] md:w-full md:justify-between md:px-3"
                       style={{
                         color: active ? "var(--text)" : "var(--muted)",
                       }}
@@ -178,11 +178,11 @@ export function NavigationRail({
             <motion.button
               type="button"
               onClick={onToggleTheme}
-              whileHover={{ y: -1 }}
+              whileHover={{ y: -2 }}
               whileTap={{ scale: 0.97 }}
               transition={SPRING_SNAPPY}
               aria-label="Toggle theme"
-              className="flex h-9 w-10 cursor-pointer items-center justify-center rounded-lg border px-0 text-[13px] font-medium [transition:color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease,box-shadow_180ms_ease] hover:border-[var(--accent)]/55 hover:shadow-[0_6px_18px_-8px_var(--accent-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] md:w-full md:justify-start md:gap-2.5 md:px-2.5"
+              className="vaani-btn-sheen flex h-9 w-10 cursor-pointer items-center justify-center rounded-xl border px-0 text-[13px] font-medium [transition:color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease,box-shadow_200ms_ease] hover:border-[var(--accent)]/70 hover:shadow-[0_10px_22px_-6px_var(--accent-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] md:w-full md:justify-start md:gap-2.5 md:px-2.5"
               style={{
                 backgroundColor: "var(--surface-2)",
                 borderColor: "var(--border-subtle)",

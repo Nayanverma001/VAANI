@@ -96,7 +96,7 @@ export function OnboardingPanel({
         <div className="flex items-center gap-3.5">
           <VaaniLogo size={40} animateDraw />
           <div>
-            <h2 className="font-display text-lg font-semibold tracking-tight">
+            <h2 className="font-display text-2xl font-normal tracking-wider">
               Set up Vaani
             </h2>
             <p className="text-xs" style={{ color: "var(--muted)" }}>

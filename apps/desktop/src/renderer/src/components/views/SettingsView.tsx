@@ -78,7 +78,7 @@ export function SettingsView({
     <div className="mx-auto max-w-4xl space-y-6 pb-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight">Settings</h1>
+          <h1 className="font-display text-3xl font-normal tracking-wider">Settings</h1>
           <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
             Configure shortcut, microphone, appearance, and privacy controls
           </p>
@@ -99,7 +99,7 @@ export function SettingsView({
         className="vaani-glass space-y-4 rounded-2xl border p-5"
         style={{ borderColor: "var(--border-subtle)" }}
       >
-        <h2 className="font-display text-sm font-semibold">Shortcut &amp; microphone</h2>
+        <h2 className="font-display text-[17px] font-normal tracking-wider">Shortcut and microphone</h2>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1.5">
@@ -197,7 +197,7 @@ export function SettingsView({
                   onClick={() =>
                     void onUpdateSettings({ providerPreference: route.value })
                   }
-                  className="cursor-pointer rounded-xl border p-3.5 text-left [transition:transform_140ms_ease,background-color_150ms_ease,border-color_150ms_ease] hover:-translate-y-[1px] hover:border-[var(--accent)]/60 hover:bg-[var(--surface-2)] active:scale-[0.985]"
+                  className="vaani-btn-sheen cursor-pointer rounded-xl border p-3.5 text-left [transition:transform_180ms_cubic-bezier(0.22,1,0.36,1),background-color_160ms_ease,border-color_180ms_ease,box-shadow_220ms_ease] hover:-translate-y-[2px] hover:border-[var(--accent)]/75 hover:bg-[var(--surface-2)] hover:shadow-[0_10px_24px_-8px_var(--accent-soft)] active:scale-[0.985]"
                   style={{
                     backgroundColor: active ? "var(--accent-soft)" : "var(--surface-2)",
                     borderColor: active ? "var(--accent)" : "var(--border-subtle)",
@@ -219,7 +219,7 @@ export function SettingsView({
         className="vaani-glass space-y-4 rounded-2xl border p-5"
         style={{ borderColor: "var(--border-subtle)" }}
       >
-        <h2 className="font-display text-sm font-semibold">Appearance &amp; comfort</h2>
+        <h2 className="font-display text-[17px] font-normal tracking-wider">Appearance and comfort</h2>
 
         <div className="space-y-1.5">
           <span className="block text-xs" style={{ color: "var(--muted)" }}>
@@ -282,7 +282,7 @@ export function SettingsView({
         style={{ borderColor: "var(--border-subtle)" }}
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-sm font-semibold">Privacy &amp; startup</h2>
+          <h2 className="font-display text-[17px] font-normal tracking-wider">Privacy and startup</h2>
           <StatusMark
             status={osReadiness?.hasSpeechKey ? "done" : "failed"}
             doneColor="var(--accent-2)"

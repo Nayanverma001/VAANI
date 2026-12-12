@@ -1,4 +1,10 @@
 export const TARGET_AUDIO_SAMPLE_RATE = 16_000;
+export const DEFAULT_STT_CHUNK_MS = 24_000;
+
+export interface WavAudioChunk {
+  wavBytes: Uint8Array;
+  durationMs: number;
+}
 
 export interface AudioLevels {
   /** Root-mean-square energy in range [0, 1]. */
@@ -152,22 +158,8 @@ export function encodeWavMono16Bit(
   const bitsPerSample = 16;
   const bytesPerSample = bitsPerSample / 8;
   const dataByteLength = samples.length * bytesPerSample;
-  const buffer = new ArrayBuffer(44 + dataByteLength);
-  const view = new DataView(buffer);
-
-  writeAscii(view, 0, "RIFF");
-  view.setUint32(4, 36 + dataByteLength, true);
-  writeAscii(view, 8, "WAVE");
-  writeAscii(view, 12, "fmt ");
-  view.setUint32(16, 16, true); // PCM format chunk size
-  view.setUint16(20, 1, true); // PCM audio format
-  view.setUint16(22, numChannels, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * numChannels * bytesPerSample, true);
-  view.setUint16(32, numChannels * bytesPerSample, true);
-  view.setUint16(34, bitsPerSample, true);
-  writeAscii(view, 36, "data");
-  view.setUint32(40, dataByteLength, true);
+  const wav = createPcmWavHeader(dataByteLength, sampleRate, numChannels, bitsPerSample);
+  const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
 
   let offset = 44;
   for (let i = 0; i < samples.length; i++) {
@@ -178,7 +170,197 @@ export function encodeWavMono16Bit(
     offset += 2;
   }
 
-  return new Uint8Array(buffer);
+  return wav;
+}
+
+/**
+ * Splits long PCM WAV recordings into chunks <= `maxChunkMs` (default 24s) so long uninterrupted
+ * speeches never hit 30s single-request caps or timeouts. Picks the quietest frame near each
+ * boundary so words are not cut cleanly mid-syllable.
+ */
+export function splitWavIntoChunks(
+  wavBytes: Uint8Array,
+  maxChunkMs = DEFAULT_STT_CHUNK_MS,
+  fallbackDurationMs = 0
+): WavAudioChunk[] {
+  const header = inspectPcmWav(wavBytes);
+  if (!header) {
+    return [{ wavBytes, durationMs: fallbackDurationMs }];
+  }
+
+  const totalSamples = Math.floor(header.dataByteLength / header.blockAlign);
+  const totalDurationMs = Math.round((totalSamples / header.sampleRate) * 1000);
+  if (totalSamples === 0 || totalDurationMs <= maxChunkMs) {
+    return [{ wavBytes, durationMs: totalDurationMs || fallbackDurationMs }];
+  }
+
+  const maxChunkSamples = Math.max(
+    header.sampleRate,
+    Math.floor((maxChunkMs / 1000) * header.sampleRate)
+  );
+  const minTailMergeMs = 1_500;
+  const hardCeilingMs = Math.min(maxChunkMs + 4_000, 29_000);
+  const windowSamples = Math.max(1, Math.floor(header.sampleRate * 0.1)); // 100ms pause scan step
+  const pauseSearchSamples = Math.floor(header.sampleRate * 1.6);
+
+  const chunks: WavAudioChunk[] = [];
+  let cursor = 0;
+
+  while (cursor < totalSamples) {
+    const remainingSamples = totalSamples - cursor;
+    const remainingMs = Math.round((remainingSamples / header.sampleRate) * 1000);
+
+    let splitEnd = Math.min(totalSamples, cursor + maxChunkSamples);
+
+    // If remaining audio barely exceeds maxChunkMs by <= 1.5s and stays under ceiling, keep intact
+    if (remainingMs <= hardCeilingMs && remainingMs - maxChunkMs <= minTailMergeMs) {
+      splitEnd = totalSamples;
+    } else if (splitEnd < totalSamples) {
+      const searchStart = Math.max(
+        cursor + Math.floor(maxChunkSamples * 0.65),
+        splitEnd - pauseSearchSamples
+      );
+      splitEnd = findQuietestSampleBoundary(
+        wavBytes,
+        header,
+        searchStart,
+        splitEnd,
+        windowSamples
+      );
+    }
+
+    const startByte = header.dataOffset + cursor * header.blockAlign;
+    const sliceByteLength = (splitEnd - cursor) * header.blockAlign;
+    const chunkWav = createPcmWavHeader(
+      sliceByteLength,
+      header.sampleRate,
+      header.channels,
+      header.bitsPerSample
+    );
+    chunkWav.set(wavBytes.subarray(startByte, startByte + sliceByteLength), 44);
+
+    chunks.push({
+      wavBytes: chunkWav,
+      durationMs: Math.round(((splitEnd - cursor) / header.sampleRate) * 1000),
+    });
+
+    cursor = splitEnd;
+  }
+
+  return chunks;
+}
+
+interface PcmWavLayout {
+  channels: number;
+  sampleRate: number;
+  bitsPerSample: number;
+  blockAlign: number;
+  dataOffset: number;
+  dataByteLength: number;
+}
+
+function createPcmWavHeader(
+  dataByteLength: number,
+  sampleRate: number,
+  channels: number,
+  bitsPerSample: number
+): Uint8Array {
+  const bytesPerSample = bitsPerSample / 8;
+  const blockAlign = channels * bytesPerSample;
+  const wav = new Uint8Array(44 + dataByteLength);
+  const view = new DataView(wav.buffer);
+
+  writeAscii(view, 0, "RIFF");
+  view.setUint32(4, 36 + dataByteLength, true);
+  writeAscii(view, 8, "WAVE");
+  writeAscii(view, 12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, channels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * blockAlign, true);
+  view.setUint16(32, blockAlign, true);
+  view.setUint16(34, bitsPerSample, true);
+  writeAscii(view, 36, "data");
+  view.setUint32(40, dataByteLength, true);
+  return wav;
+}
+
+function inspectPcmWav(wavBytes: Uint8Array): PcmWavLayout | undefined {
+  if (wavBytes.byteLength < 44) return undefined;
+  const view = new DataView(wavBytes.buffer, wavBytes.byteOffset, wavBytes.byteLength);
+  if (readAscii4(wavBytes, 0) !== "RIFF" || readAscii4(wavBytes, 8) !== "WAVE") {
+    return undefined;
+  }
+
+  const audioFormat = view.getUint16(20, true);
+  const channels = view.getUint16(22, true);
+  const sampleRate = view.getUint32(24, true);
+  const bitsPerSample = view.getUint16(34, true);
+  const blockAlign = Math.max(1, view.getUint16(32, true));
+
+  if (audioFormat !== 1 || channels < 1 || sampleRate <= 0 || bitsPerSample !== 16) {
+    return undefined;
+  }
+
+  // Locate exact "data" subchunk cleanly
+  let offset = 12;
+  while (offset + 8 <= wavBytes.byteLength) {
+    const id = readAscii4(wavBytes, offset);
+    const size = view.getUint32(offset + 4, true);
+    if (id === "data") {
+      const dataOffset = offset + 8;
+      const available = Math.max(0, wavBytes.byteLength - dataOffset);
+      return {
+        channels,
+        sampleRate,
+        bitsPerSample,
+        blockAlign,
+        dataOffset,
+        dataByteLength: Math.min(size, available),
+      };
+    }
+    offset += 8 + size + (size % 2);
+  }
+
+  return undefined;
+}
+
+function findQuietestSampleBoundary(
+  wavBytes: Uint8Array,
+  header: PcmWavLayout,
+  startSample: number,
+  endSample: number,
+  windowSamples: number
+): number {
+  const view = new DataView(wavBytes.buffer, wavBytes.byteOffset, wavBytes.byteLength);
+  let bestMid = endSample;
+  let bestEnergy = Number.POSITIVE_INFINITY;
+
+  for (let s = startSample; s + windowSamples <= endSample; s += windowSamples) {
+    let sumSq = 0;
+    for (let i = 0; i < windowSamples; i += 2) {
+      const bytePos = header.dataOffset + (s + i) * header.blockAlign;
+      if (bytePos + 2 > wavBytes.byteLength) break;
+      const sample = view.getInt16(bytePos, true) / 32768;
+      sumSq += sample * sample;
+    }
+    if (sumSq < bestEnergy) {
+      bestEnergy = sumSq;
+      bestMid = s + Math.floor(windowSamples / 2);
+    }
+  }
+
+  return bestMid;
+}
+
+function readAscii4(bytes: Uint8Array, offset: number): string {
+  return String.fromCharCode(
+    bytes[offset] ?? 0,
+    bytes[offset + 1] ?? 0,
+    bytes[offset + 2] ?? 0,
+    bytes[offset + 3] ?? 0
+  );
 }
 
 function writeAscii(view: DataView, offset: number, text: string): void {

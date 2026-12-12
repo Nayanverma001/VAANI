@@ -46,14 +46,17 @@ export type {
   AudioEvaluationOptions,
   AudioLevels,
   AudioRejectionReason,
+  WavAudioChunk,
 } from "./audio/wav.js";
 
 export {
+  DEFAULT_STT_CHUNK_MS,
   TARGET_AUDIO_SAMPLE_RATE,
   calculateAudioLevels,
   downsampleFloat32,
   encodeWavMono16Bit,
   evaluateRecordedAudio,
+  splitWavIntoChunks,
 } from "./audio/wav.js";
 
 export type { HotkeyTransition } from "./hotkey/state-machine.js";

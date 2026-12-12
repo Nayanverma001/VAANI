@@ -66,6 +66,7 @@ export function buildTransformPrompt(
     "Output ONLY the final formatted text ready to type at the user's cursor.",
     "Never add explanations, greetings, labels, quotes, or new ideas not spoken by the user.",
     "If the transcript is a question or request (for example 'what time is the meeting'), format or translate the sentence itself — do NOT answer it.",
+    "Format spoken email addresses, URLs, handles, numbers, dates, and currency naturally without stray spaces (for example 'john dot doe at gmail dot com' -> 'john.doe@gmail.com').",
   ];
 
   // Language & script instruction

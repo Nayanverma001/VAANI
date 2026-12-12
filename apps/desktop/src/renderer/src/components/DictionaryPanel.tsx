@@ -48,27 +48,28 @@ export function DictionaryPanel({ entries, onAdd, onDelete }: DictionaryPanelPro
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 pb-12">
+    <div className="mx-auto max-w-4xl space-y-6 pb-12">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight">Dictionary</h1>
-          <p className="text-xs" style={{ color: "var(--muted)" }}>
-            Personal names, brands, and spellings always respected when Vaani writes ({entries.length} saved).
+          <h1 className="font-display text-2xl font-semibold tracking-tight">Dictionary</h1>
+          <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
+            Personal names, brands, and spellings used when Vaani writes ({entries.length} saved)
           </p>
         </div>
 
         {entries.length > 0 && (
           <div className="relative w-56">
             <Search
-              className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5"
+              className="pointer-events-none absolute top-2.5 left-3 h-4 w-4"
+              strokeWidth={1.5}
               style={{ color: "var(--muted)" }}
             />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search spellings..."
-              className="w-full rounded-xl border py-1.5 pr-3 pl-8 text-xs outline-none"
+              placeholder="Search spellings"
+              className="w-full rounded-lg border py-2 pr-3 pl-9 text-xs outline-none focus:border-[var(--accent)]"
               style={{
                 backgroundColor: "var(--surface)",
                 borderColor: "var(--border-subtle)",
@@ -92,7 +93,7 @@ export function DictionaryPanel({ entries, onAdd, onDelete }: DictionaryPanelPro
             value={term}
             onChange={(e) => setTerm(e.target.value)}
             placeholder="Preferred spelling (e.g. Vaani)"
-            className="rounded-xl border px-3 py-2 text-xs outline-none sm:col-span-2"
+            className="rounded-lg border px-3 py-2 text-xs outline-none focus:border-[var(--accent)] sm:col-span-2"
             style={{
               backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
@@ -104,7 +105,7 @@ export function DictionaryPanel({ entries, onAdd, onDelete }: DictionaryPanelPro
             value={variantsInput}
             onChange={(e) => setVariantsInput(e.target.value)}
             placeholder="Misheard variants (comma separated)"
-            className="rounded-xl border px-3 py-2 text-xs outline-none sm:col-span-2"
+            className="rounded-lg border px-3 py-2 text-xs outline-none focus:border-[var(--accent)] sm:col-span-2"
             style={{
               backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
@@ -112,60 +113,57 @@ export function DictionaryPanel({ entries, onAdd, onDelete }: DictionaryPanelPro
             }}
           />
           <Button type="submit" disabled={saving || !term.trim()} className="h-9">
-            <Plus className="h-3.5 w-3.5" /> Add Word
+            <Plus className="h-4 w-4" strokeWidth={1.5} /> Add word
           </Button>
         </form>
 
         {entries.length === 0 ? (
           <div className="flex flex-col items-center py-8 text-center">
-            <BookText className="mb-2 h-6 w-6 opacity-45" style={{ color: "var(--accent)" }} />
+            <BookText className="mb-2 h-6 w-6 opacity-50" strokeWidth={1.5} style={{ color: "var(--muted)" }} />
             <p className="text-xs" style={{ color: "var(--muted)" }}>
-              No custom words yet. Add names, technical acronyms, or correct a word in History to
+              No custom words yet. Add names, technical terms, or edit a sentence in History to
               teach Vaani automatically.
             </p>
           </div>
         ) : filteredEntries.length === 0 ? (
           <p className="py-4 text-center text-xs" style={{ color: "var(--muted)" }}>
-            No dictionary words match &ldquo;{searchQuery}&rdquo;.
+            No dictionary words match &ldquo;{searchQuery}&rdquo;
           </p>
         ) : (
           <div className="flex flex-wrap gap-2 pt-1">
             {filteredEntries.map((entry, idx) => (
               <motion.div
                 key={entry.id}
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ ...SPRING_SMOOTH, delay: Math.min(idx * 0.02, 0.15) }}
-                className="inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ ...SPRING_SMOOTH, delay: Math.min(idx * 0.02, 0.12) }}
+                className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs"
                 style={{
                   backgroundColor: "var(--surface-2)",
                   borderColor: "var(--border-subtle)",
                 }}
               >
-                <span className="font-semibold">{entry.term}</span>
+                <span className="font-medium">{entry.term}</span>
                 {entry.autoLearned && (
                   <span
-                    className="rounded-full px-1.5 py-0.5 text-[10px] font-medium"
-                    style={{
-                      backgroundColor: "var(--accent-soft)",
-                      color: "var(--accent)",
-                    }}
+                    className="font-mono-key text-[11px]"
+                    style={{ color: "var(--muted)" }}
                   >
-                    Learned
+                    learned
                   </span>
                 )}
                 {entry.spokenVariants.length > 0 && (
-                  <span className="text-[11px]" style={{ color: "var(--muted)" }}>
+                  <span className="text-xs" style={{ color: "var(--muted)" }}>
                     ← {entry.spokenVariants.join(", ")}
                   </span>
                 )}
                 <button
                   type="button"
                   onClick={() => void onDelete(entry.id)}
-                  title={`Remove ${entry.term}`}
-                  className="opacity-60 hover:opacity-100"
+                  aria-label={`Remove ${entry.term}`}
+                  className="cursor-pointer opacity-60 [transition:opacity_150ms_ease] hover:opacity-100"
                 >
-                  <Trash2 className="h-3 w-3" />
+                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
                 </button>
               </motion.div>
             ))}

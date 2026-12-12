@@ -18,7 +18,7 @@
   --accent-2-soft: rgba(15, 118, 110, 0.13);
   --danger: #b43c2f;
   --danger-soft: rgba(180, 60, 47, 0.12);
-  --border-subtle: rgba(27, 23, 20, 0.11);
+  --border-subtle: rgba(27, 23, 20, 0.09);
 
   /* Backward-compatible semantic aliases + shadcn/ui theme variables */
   --bg-canvas: var(--bg);
@@ -59,7 +59,7 @@
   --accent-2-soft: rgba(29, 138, 130, 0.18);
   --danger: #e06c58;
   --danger-soft: rgba(224, 108, 88, 0.15);
-  --border-subtle: rgba(243, 237, 228, 0.09);
+  --border-subtle: rgba(243, 237, 228, 0.08);
 
   --background: var(--bg);
   --foreground: var(--text);
@@ -117,19 +117,21 @@ h2,
 h3,
 .font-display {
   font-family: "Bricolage Grotesque", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif;
+  font-weight: 500;
 }
 
 .font-mono-key {
   font-family: "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Subtle organic surface grain using inline SVG noise filter without network assets */
+/* Subtle tactile surface texture */
 .vaani-grain::before {
   content: "";
   position: fixed;
   inset: 0;
   pointer-events: none;
-  opacity: 0.028;
+  opacity: 0.018;
   z-index: 40;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }

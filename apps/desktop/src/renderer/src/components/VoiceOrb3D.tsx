@@ -4,7 +4,7 @@ import { Environment, Float, Lightformer, MeshDistortMaterial, Sparkles } from "
 import { motion } from "motion/react";
 import * as THREE from "three";
 import type { PillStatus } from "../../../shared/ipc.js";
-import { SPRING_BOUNCY, SPRING_SMOOTH } from "../design/motion.js";
+import { SPRING_SMOOTH, UNSLOP_EASE } from "../design/motion.js";
 
 export type OrbVisualState = PillStatus;
 
@@ -195,42 +195,37 @@ function VoiceOrb2DFallback({
       aria-label="Voice instrument orb"
       animate={
         state === "error"
-          ? { x: [0, -8, 8, -4, 4, 0], scale: 0.96 }
+          ? { x: [0, -4, 4, -2, 0] }
           : { scale, x: 0 }
       }
-      transition={SPRING_BOUNCY}
-      className="relative flex items-center justify-center rounded-full focus:outline-none"
+      transition={{ duration: 0.22, ease: UNSLOP_EASE }}
+      className="relative flex cursor-pointer items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
       style={{ width: size, height: size }}
     >
       <motion.span
         animate={{
-          scale: state === "listening" ? [1, 1.18 + audioLevel * 0.16, 1] : [1, 1.05, 1],
-          opacity: state === "listening" ? [0.3, 0.55, 0.3] : [0.16, 0.26, 0.16],
+          scale: state === "listening" ? 1 + audioLevel * 0.1 : 1,
+          opacity: state === "listening" ? 0.55 : 0.2,
         }}
-        transition={{
-          repeat: Infinity,
-          duration: state === "listening" ? 1.2 : 3.2,
-          ease: "easeInOut",
-        }}
-        className="absolute inset-4 rounded-full blur-xl"
-        style={{ backgroundColor: accentColor }}
+        transition={SPRING_SMOOTH}
+        className="pointer-events-none absolute inset-4 rounded-full border"
+        style={{ borderColor: accentColor }}
       />
       <motion.div
         animate={{ rotate: state === "processing" ? 360 : 0 }}
         transition={
           state === "processing"
-            ? { repeat: Infinity, duration: 4, ease: "linear" }
+            ? { repeat: Infinity, duration: 3.6, ease: "linear" }
             : SPRING_SMOOTH
         }
-        className="relative flex h-[64%] w-[64%] items-center justify-center rounded-full border shadow-lg"
+        className="relative flex h-[64%] w-[64%] items-center justify-center rounded-full border"
         style={{
           backgroundColor: "var(--surface-2)",
           borderColor: accentColor,
-          boxShadow: `inset 0 0 32px ${accentColor}40, 0 12px 32px rgba(0,0,0,0.28)`,
         }}
       >
         <span
-          className="h-3.5 w-3.5 rounded-full"
+          className="h-3 w-3 rounded-full"
           style={{ backgroundColor: accentColor }}
         />
       </motion.div>
@@ -325,7 +320,7 @@ export function VoiceOrb3D({
         aria-label="Interactive 3D voice orb — click to dictate"
         animate={
           state === "error"
-            ? { x: [0, -8, 8, -4, 4, 0] }
+            ? { x: [0, -4, 4, -2, 0] }
             : { x: 0 }
         }
         transition={SPRING_SNAPPY_FALLBACK}
@@ -336,19 +331,6 @@ export function VoiceOrb3D({
           borderColor: "var(--ring)",
         }}
       >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-5 rounded-full blur-2xl transition-opacity duration-500"
-          style={{
-            backgroundColor:
-              state === "listening"
-                ? "var(--accent-2)"
-                : state === "error"
-                  ? "var(--danger)"
-                  : "var(--accent)",
-            opacity: state === "listening" ? 0.28 : 0.14,
-          }}
-        />
         <Canvas
           dpr={[1, 1.5]}
           frameloop={pauseCanvas ? "demand" : "always"}

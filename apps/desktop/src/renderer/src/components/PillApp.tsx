@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { AlertCircle, Loader2, Mic } from "lucide-react";
+import { AlertCircle, Mic } from "lucide-react";
 import {
   DEFAULT_APP_SETTINGS,
   SAME_AS_SPOKEN_CODE,
@@ -8,7 +8,8 @@ import {
   type WritingStyle,
 } from "@flow/core";
 import type { PillViewState } from "../../../shared/ipc.js";
-import { SPRING_BOUNCY, SPRING_SNAPPY } from "../design/motion.js";
+import { SPRING_SNAPPY, UNSLOP_EASE } from "../design/motion.js";
+import { StatusMark } from "./react-bits/StatusMark.js";
 
 const PILL_BARS = [
   0.34, 0.58, 0.85, 0.62, 1.0, 0.78, 0.94, 0.68, 0.88, 0.56, 0.76, 0.9, 0.52, 0.36,
@@ -131,21 +132,16 @@ export function PillApp() {
             <motion.div
               key={pill.status === "idle" ? "dock-idle" : "dock-active"}
               layout
-              initial={{ opacity: 0, y: 12, scale: 0.92 }}
+              initial={{ opacity: 0, y: 8, scale: 0.97 }}
               animate={
                 pill.status === "error"
-                  ? {
-                      opacity: 1,
-                      y: 0,
-                      scale: 1,
-                      x: [0, -7, 7, -5, 5, -2, 0],
-                    }
+                  ? { opacity: 1, y: 0, scale: 1, x: [0, -4, 4, -2, 0] }
                   : { opacity: 1, y: 0, scale: 1, x: 0 }
               }
-              exit={{ opacity: 0, y: 8, scale: 0.94 }}
+              exit={{ opacity: 0, y: 6, scale: 0.98 }}
               transition={{
                 ...SPRING_SNAPPY,
-                x: { duration: 0.34, ease: "easeInOut" },
+                x: { duration: 0.24, ease: UNSLOP_EASE },
               }}
               onMouseEnter={() => {
                 setHovered(true);
@@ -155,58 +151,38 @@ export function PillApp() {
                 setHovered(false);
                 window.flowApi.setPillInteractive(false);
               }}
-              className="pointer-events-auto relative flex items-center overflow-hidden rounded-full border backdrop-blur-xl transition-shadow"
+              className="pointer-events-auto relative flex items-center overflow-hidden rounded-full border backdrop-blur-xl [transition:border-color_150ms_ease]"
               style={{
                 backgroundColor: isDark
-                  ? "rgba(18, 15, 13, 0.92)"
-                  : "rgba(255, 253, 249, 0.94)",
+                  ? "rgba(22, 19, 17, 0.94)"
+                  : "rgba(255, 253, 249, 0.95)",
                 borderColor,
                 color: "var(--text)",
-                height: pill.status === "idle" ? 34 : 50,
+                height: pill.status === "idle" ? 36 : 48,
                 paddingLeft: pill.status === "idle" ? 12 : 16,
                 paddingRight: pill.status === "idle" ? 12 : 14,
                 gap: pill.status === "idle" ? 8 : 12,
-                boxShadow:
-                  pill.status === "listening"
-                    ? "0 12px 34px rgba(29, 138, 130, 0.34), 0 0 0 1px rgba(29, 138, 130, 0.28)"
-                    : pill.status === "processing"
-                      ? "0 12px 32px rgba(232, 146, 58, 0.25)"
-                      : "0 10px 28px rgba(0, 0, 0, 0.34)",
+                boxShadow: isDark
+                  ? "0 8px 24px -6px rgba(0, 0, 0, 0.52)"
+                  : "0 8px 24px -6px rgba(27, 23, 20, 0.14)",
               }}
             >
-              {/* Warm Saffron shimmer sweep while formatting */}
-              {pill.status === "processing" && (
-                <motion.div
-                  aria-hidden="true"
-                  initial={{ x: "-100%" }}
-                  animate={{ x: "200%" }}
-                  transition={{ repeat: Infinity, duration: 1.15, ease: "linear" }}
-                  className="pointer-events-none absolute inset-y-0 w-1/2"
-                  style={{
-                    background:
-                      "linear-gradient(90deg, transparent, var(--accent-soft), transparent)",
-                  }}
-                />
-              )}
-
-              {/* Subtle Resting Capsule (Wispr Flow bottom bar look) */}
+              {/* Idle resting dock capsule */}
               {pill.status === "idle" && (
                 <button
                   type="button"
                   onClick={() => void window.flowApi.toggleManualRecording()}
                   title={`Click or ${pill.hotkeyMode === "hold" ? "hold" : "tap"} ${hotkeyShort} to speak`}
-                  className="flex items-center gap-2 text-[11px] font-medium"
+                  className="flex cursor-pointer items-center gap-2 text-xs font-medium"
                 >
-                  <motion.span
-                    animate={{ opacity: [0.55, 1, 0.55] }}
-                    transition={{ repeat: Infinity, duration: 2.6, ease: "easeInOut" }}
+                  <span
                     className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: "var(--accent)" }}
+                    style={{ backgroundColor: "var(--accent)", opacity: hovered ? 1 : 0.85 }}
                   />
-                  <span className="flex items-center gap-[2px]" aria-hidden="true">
-                    <span className="h-2.5 w-[2px] rounded-full opacity-60" style={{ backgroundColor: "var(--text)" }} />
-                    <span className="h-3.5 w-[2px] rounded-full" style={{ backgroundColor: "var(--accent)" }} />
-                    <span className="h-2 w-[2px] rounded-full opacity-60" style={{ backgroundColor: "var(--text)" }} />
+                  <span className="flex items-center gap-0.5" aria-hidden="true">
+                    <span className="h-2.5 w-0.5 rounded-full opacity-60" style={{ backgroundColor: "var(--text)" }} />
+                    <span className="h-3.5 w-0.5 rounded-full" style={{ backgroundColor: "var(--accent)" }} />
+                    <span className="h-2 w-0.5 rounded-full opacity-60" style={{ backgroundColor: "var(--text)" }} />
                   </span>
                   <span style={{ color: hovered ? "var(--text)" : "var(--muted)" }}>
                     {pill.hotkeyMode === "hold" ? `Hold ${hotkeyShort}` : `Tap ${hotkeyShort}`}
@@ -221,30 +197,24 @@ export function PillApp() {
                     type="button"
                     onClick={() => void window.flowApi.toggleManualRecording()}
                     title="Stop recording"
-                    className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
+                    className="relative flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full"
                     style={{ backgroundColor: "var(--accent-2-soft)" }}
                   >
-                    <motion.span
-                      animate={{ scale: [1, 1.8], opacity: [0.65, 0] }}
-                      transition={{ repeat: Infinity, duration: 1.25, ease: "easeOut" }}
-                      className="absolute inset-0 rounded-full"
-                      style={{ backgroundColor: "var(--accent-2)" }}
-                    />
-                    <Mic className="relative h-3.5 w-3.5" style={{ color: "var(--accent-2)" }} />
+                    <Mic className="relative h-3.5 w-3.5" strokeWidth={1.5} style={{ color: "var(--accent-2)" }} />
                   </button>
 
-                  <div className="flex h-7 items-center gap-[3px]" aria-label="Listening waveform">
+                  <div className="flex h-6 items-center gap-[3px]" aria-label="Listening waveform">
                     {PILL_BARS.map((shape, idx) => {
                       const heightScale = Math.max(
-                        0.16,
-                        Math.min(1, pill.level * shape * 1.25 + 0.14)
+                        0.18,
+                        Math.min(1, pill.level * shape * 1.25 + 0.16)
                       );
                       return (
                         <motion.span
                           key={idx}
                           animate={{ scaleY: heightScale }}
-                          transition={{ type: "spring", stiffness: 460, damping: 24 }}
-                          className="h-6 w-[3px] origin-center rounded-full"
+                          transition={{ duration: 0.08, ease: "easeOut" }}
+                          className="h-5 w-[3px] origin-center rounded-full"
                           style={{ backgroundColor: "var(--accent-2)" }}
                         />
                       );
@@ -252,7 +222,7 @@ export function PillApp() {
                   </div>
 
                   <span
-                    className="font-mono-key text-[11px] font-medium"
+                    className="font-mono-key text-xs font-medium tabular-nums"
                     style={{ color: "var(--muted)" }}
                   >
                     {mins}:{secs}
@@ -262,52 +232,37 @@ export function PillApp() {
 
               {/* Processing State */}
               {pill.status === "processing" && (
-                <div className="relative flex items-center gap-2 text-xs font-medium">
-                  <Loader2
-                    className="h-4 w-4 animate-spin"
-                    style={{ color: "var(--accent)" }}
-                  />
-                  <span>Writing...</span>
-                </div>
+                <StatusMark
+                  status="running"
+                  color="var(--accent)"
+                  size={16}
+                  fontSize={12}
+                  label="Writing"
+                />
               )}
 
               {/* Done Confirmation */}
               {pill.status === "done" && (
-                <div className="flex items-center gap-2 text-xs font-semibold">
-                  <motion.div
-                    initial={{ scale: 0.6 }}
-                    animate={{ scale: 1 }}
-                    transition={SPRING_BOUNCY}
-                    className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white"
-                  >
-                    <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none">
-                      <motion.path
-                        d="M3.5 8.5L6.5 11.5L12.5 4.5"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        initial={{ pathLength: 0 }}
-                        animate={{ pathLength: 1 }}
-                        transition={{ duration: 0.24, ease: "easeOut" }}
-                      />
-                    </svg>
-                  </motion.div>
-                  <span className="text-emerald-500">{pill.message ?? "Typed"}</span>
-                </div>
+                <StatusMark
+                  status="done"
+                  doneColor="var(--accent-2)"
+                  size={16}
+                  fontSize={12}
+                  label={pill.message ?? "Typed"}
+                />
               )}
 
               {/* Friendly Error State */}
               {pill.status === "error" && (
                 <div className="flex items-center gap-2 text-xs">
-                  <AlertCircle className="h-4 w-4 shrink-0" style={{ color: "var(--danger)" }} />
+                  <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} style={{ color: "var(--danger)" }} />
                   <span className="max-w-[240px] truncate font-medium">
                     {pill.message ?? "Could not complete"}
                   </span>
                   <button
                     type="button"
                     onClick={() => void window.flowApi.openMainWindow()}
-                    className="rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition hover:opacity-85"
+                    className="cursor-pointer rounded-md border px-2 py-0.5 text-xs font-medium [transition:opacity_150ms_ease] hover:opacity-85"
                     style={{
                       backgroundColor: "var(--surface-2)",
                       borderColor: "var(--border-subtle)",
@@ -325,7 +280,7 @@ export function PillApp() {
                     type="button"
                     onClick={() => void window.flowApi.cyclePillLanguage()}
                     title="Switch output language"
-                    className="rounded-full border px-2 py-0.5 text-[11px] font-semibold transition hover:opacity-85"
+                    className="cursor-pointer rounded-md border px-2 py-0.5 text-xs font-medium [transition:opacity_150ms_ease] hover:opacity-85"
                     style={{
                       backgroundColor: "var(--surface-2)",
                       borderColor: "var(--border-subtle)",
@@ -337,7 +292,7 @@ export function PillApp() {
                     type="button"
                     onClick={() => void window.flowApi.cyclePillStyle()}
                     title="Switch writing style"
-                    className="rounded-full border px-2 py-0.5 text-[11px] font-medium transition hover:opacity-85"
+                    className="cursor-pointer rounded-md border px-2 py-0.5 text-xs font-medium [transition:opacity_150ms_ease] hover:opacity-85"
                     style={{
                       backgroundColor: "var(--surface-2)",
                       borderColor: "var(--border-subtle)",

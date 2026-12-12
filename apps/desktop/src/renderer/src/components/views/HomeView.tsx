@@ -26,6 +26,8 @@ import type { HotkeyStatus } from "../../../../shared/ipc.js";
 import { SPRING_SNAPPY } from "../../design/motion.js";
 import type { DictationSession } from "../../hooks/useDictationSession.js";
 import { VoiceOrb3D } from "../VoiceOrb3D.js";
+import { RubberSegment } from "../react-bits/RubberSegment.js";
+import { StatusMark } from "../react-bits/StatusMark.js";
 import { Button } from "../ui/button.js";
 
 interface HomeViewProps {
@@ -87,11 +89,11 @@ export function HomeView({
   }
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col items-center space-y-7 pt-2 pb-10">
+    <div className="mx-auto flex max-w-3xl flex-col items-center space-y-6 pt-2 pb-10">
       {/* Offline or hotkey notice if needed */}
       {(!session.isOnline || session.queuedClips.length > 0 || hotkeyStatus.error) && (
         <div
-          className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs"
+          className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs"
           style={{
             backgroundColor: "var(--surface)",
             borderColor: "var(--border-subtle)",
@@ -99,16 +101,16 @@ export function HomeView({
         >
           <div className="flex items-center gap-2">
             {!session.isOnline ? (
-              <WifiOff className="h-3.5 w-3.5" style={{ color: "var(--accent)" }} />
+              <WifiOff className="h-4 w-4" strokeWidth={1.5} style={{ color: "var(--accent)" }} />
             ) : (
-              <AlertCircle className="h-3.5 w-3.5" style={{ color: "var(--accent)" }} />
+              <AlertCircle className="h-4 w-4" strokeWidth={1.5} style={{ color: "var(--accent)" }} />
             )}
             <span>
               {hotkeyStatus.error
                 ? hotkeyStatus.error
                 : !session.isOnline
-                  ? "Offline — audio recordings are queued safely until reconnected."
-                  : `${session.queuedClips.length} queued recording${session.queuedClips.length === 1 ? "" : "s"} waiting to retry.`}
+                  ? "Offline — audio recordings queued safely until reconnected"
+                  : `${session.queuedClips.length} queued recording${session.queuedClips.length === 1 ? "" : "s"} waiting to retry`}
             </span>
           </div>
           {session.queuedClips.length > 0 && session.isOnline && (
@@ -117,7 +119,7 @@ export function HomeView({
               onClick={() => void session.retryAllQueued()}
               disabled={session.isProcessing}
             >
-              <RotateCw className="h-3 w-3" /> Retry Queued
+              <RotateCw className="h-3.5 w-3.5" strokeWidth={1.5} /> Retry queued
             </Button>
           )}
         </div>
@@ -130,17 +132,17 @@ export function HomeView({
           audioLevel={session.audioLevel}
           lowPower={settings.lowPowerVisuals}
           onClick={() => void session.toggleRecording()}
-          size={232}
+          size={224}
         />
 
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <div className="flex items-center justify-center gap-2">
             {session.isRecording ? (
               <motion.span
-                initial={{ opacity: 0, scale: 0.94 }}
+                initial={{ opacity: 0, scale: 0.97 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={SPRING_SNAPPY}
-                className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium"
+                className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium"
                 style={{
                   backgroundColor: "var(--accent-2-soft)",
                   borderColor: "var(--accent-2)",
@@ -148,35 +150,36 @@ export function HomeView({
                 }}
               >
                 <span
-                  className="h-2 w-2 animate-pulse rounded-full"
+                  className="h-2 w-2 rounded-full"
                   style={{ backgroundColor: "var(--accent-2)" }}
                 />
-                Listening...{" "}
-                <span className="font-mono-key">
+                Listening
+                <span className="font-mono-key tabular-nums">
                   {(session.elapsedMs / 1000).toFixed(1)}s
                 </span>
               </motion.span>
             ) : session.isProcessing ? (
               <span
-                className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium"
+                className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium"
                 style={{
                   backgroundColor: "var(--accent-soft)",
                   borderColor: "var(--accent)",
                 }}
               >
-                Writing your message...
+                <StatusMark status="running" color="var(--accent)" size={14} />
+                Formatting text
               </span>
             ) : (
               <button
                 type="button"
                 onClick={() => void session.toggleRecording()}
-                className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs transition hover:opacity-90"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-1.5 text-xs [transition:background-color_150ms_ease,border-color_150ms_ease] hover:bg-[var(--surface-2)]"
                 style={{
                   backgroundColor: "var(--surface)",
                   borderColor: "var(--border-subtle)",
                 }}
               >
-                <Mic className="h-3.5 w-3.5" style={{ color: "var(--accent)" }} />
+                <Mic className="h-3.5 w-3.5" strokeWidth={1.5} style={{ color: "var(--accent)" }} />
                 <span>
                   {settings.hotkeyMode === "hold" ? "Hold" : "Tap"}{" "}
                   <kbd
@@ -199,29 +202,29 @@ export function HomeView({
 
       {/* Compact Language & Script Flow Strip */}
       <div
-        className="flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3"
+        className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3"
         style={{
           backgroundColor: "var(--surface)",
           borderColor: "var(--border-subtle)",
         }}
       >
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
-          <span style={{ color: "var(--muted)" }}>Speak in</span>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span style={{ color: "var(--muted)" }}>Speak</span>
           <span
-            className="rounded-lg px-2.5 py-1 font-medium"
+            className="rounded-md px-2 py-1 font-medium"
             style={{ backgroundColor: "var(--surface-2)" }}
           >
             Auto-detect
           </span>
-          <ArrowRight className="h-3.5 w-3.5" style={{ color: "var(--muted)" }} />
-          <span style={{ color: "var(--muted)" }}>Type in</span>
+          <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} style={{ color: "var(--muted)" }} />
+          <span style={{ color: "var(--muted)" }}>Write</span>
           <select
             aria-label="Output language"
             value={settings.outputLanguage}
             onChange={(e) =>
               void onUpdateSettings({ outputLanguage: e.target.value })
             }
-            className="rounded-lg border px-2.5 py-1 text-xs font-medium outline-none"
+            className="cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs font-medium outline-none"
             style={{
               backgroundColor: "var(--surface-2)",
               borderColor: "var(--border-subtle)",
@@ -237,34 +240,16 @@ export function HomeView({
           </select>
         </div>
 
-        {/* Native vs Roman Segmented Pill */}
-        <div
-          className="inline-flex rounded-xl border p-0.5 text-xs"
-          style={{
-            backgroundColor: "var(--surface-2)",
-            borderColor: "var(--border-subtle)",
-          }}
-        >
-          {(["native", "roman"] as OutputScript[]).map((mode) => {
-            const disabled = !canUseRomanScript && mode === "roman";
-            const active = settings.outputScript === mode;
-            return (
-              <button
-                key={mode}
-                type="button"
-                disabled={disabled}
-                onClick={() => void onUpdateSettings({ outputScript: mode })}
-                className="rounded-lg px-2.5 py-1 font-medium capitalize transition disabled:opacity-35"
-                style={{
-                  backgroundColor: active ? "var(--surface)" : "transparent",
-                  color: active ? "var(--text)" : "var(--muted)",
-                }}
-              >
-                {mode === "roman" ? "Roman / Hinglish" : "Native Script"}
-              </button>
-            );
-          })}
-        </div>
+        <RubberSegment
+          size="sm"
+          aria-label="Output script"
+          value={settings.outputScript}
+          onChange={(next) => void onUpdateSettings({ outputScript: next as OutputScript })}
+          items={[
+            { value: "native", label: "Native" },
+            { value: "roman", label: "Roman / Hinglish", disabled: !canUseRomanScript },
+          ]}
+        />
       </div>
 
       {/* Compact Tone & Correction Segmented Controls */}
@@ -285,7 +270,7 @@ export function HomeView({
                     activeCustomStyleId: undefined,
                   })
                 }
-                className="rounded-full border px-3 py-1 font-medium transition"
+                className="cursor-pointer rounded-lg border px-2.5 py-1 font-medium [transition:color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease]"
                 style={{
                   backgroundColor: active ? "var(--accent-soft)" : "var(--surface)",
                   borderColor: active ? "var(--accent)" : "var(--border-subtle)",
@@ -298,7 +283,7 @@ export function HomeView({
           })}
           {activeCustomStyle && (
             <span
-              className="rounded-full border px-3 py-1 font-medium"
+              className="rounded-lg border px-2.5 py-1 font-medium"
               style={{
                 backgroundColor: "var(--accent-soft)",
                 borderColor: "var(--accent)",
@@ -322,7 +307,7 @@ export function HomeView({
                 onClick={() =>
                   void onUpdateSettings({ correctionLevel: item.value })
                 }
-                className="rounded-full border px-2.5 py-1 font-medium transition"
+                className="cursor-pointer rounded-lg border px-2.5 py-1 font-medium [transition:color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease]"
                 style={{
                   backgroundColor: active ? "var(--surface-2)" : "var(--surface)",
                   borderColor: active ? "var(--accent)" : "var(--border-subtle)",
@@ -339,11 +324,11 @@ export function HomeView({
       {/* Calm Try-It-Here Box */}
       <div className="w-full space-y-2">
         <div className="flex items-center justify-between text-xs" style={{ color: "var(--muted)" }}>
-          <span>Try it here — click inside and hold {hotkeyDisplay}</span>
+          <span>Try here — focus below and hold {hotkeyDisplay}</span>
           <button
             type="button"
             onClick={onOpenSettings}
-            className="underline-offset-2 hover:underline"
+            className="cursor-pointer underline-offset-2 hover:text-[var(--text)] hover:underline"
           >
             Change hotkey
           </button>
@@ -353,8 +338,8 @@ export function HomeView({
           value={tryBoxText}
           onChange={(e) => setTryBoxText(e.target.value)}
           rows={3}
-          placeholder="Speak Hindi, Tamil, Marathi, or English while holding your hotkey..."
-          className="w-full resize-none rounded-2xl border px-4 py-3 text-sm leading-relaxed outline-none transition focus:ring-2"
+          placeholder="Speak Hindi, Tamil, Marathi, or English"
+          className="w-full resize-none rounded-xl border px-4 py-3 text-sm leading-relaxed outline-none [transition:border-color_150ms_ease] focus:border-[var(--accent)]"
           style={{
             backgroundColor: "var(--surface)",
             borderColor: "var(--border-subtle)",
@@ -367,11 +352,11 @@ export function HomeView({
       <AnimatePresence>
         {(session.errorNote || session.pipelineOutput || session.statusNote) && (
           <motion.div
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 4 }}
             transition={SPRING_SNAPPY}
-            className="w-full space-y-2.5 rounded-2xl border p-4 text-xs"
+            className="w-full space-y-3 rounded-xl border p-4 text-xs"
             style={{
               backgroundColor: "var(--surface)",
               borderColor: session.errorNote
@@ -388,7 +373,7 @@ export function HomeView({
                     disabled={session.isProcessing}
                     onClick={() => void session.retryLastClip()}
                   >
-                    <RotateCw className="h-3 w-3" /> Retry Clip
+                    <RotateCw className="h-3.5 w-3.5" strokeWidth={1.5} /> Retry clip
                   </Button>
                 )}
               </div>
@@ -422,7 +407,7 @@ export function HomeView({
                           disabled={session.isProcessing}
                           onClick={() => void session.rerunLastClip()}
                         >
-                          <RotateCw className="h-3 w-3" /> Re-run
+                          <RotateCw className="h-3 w-3" strokeWidth={1.5} /> Re-run
                         </Button>
                       </>
                     )}
@@ -434,13 +419,13 @@ export function HomeView({
                           </>
                         ) : (
                           <>
-                            <Copy className="h-3 w-3" /> Copy
+                            <Copy className="h-3 w-3" strokeWidth={1.5} /> Copy
                           </>
                         )}
                       </Button>
                     )}
                     <Button variant="ghost" size="xs" onClick={() => void session.undoLast()}>
-                      <Undo2 className="h-3 w-3" /> Undo Paste
+                      <Undo2 className="h-3 w-3" strokeWidth={1.5} /> Undo paste
                     </Button>
                   </div>
                 </div>
@@ -448,30 +433,30 @@ export function HomeView({
                 {session.pipelineOutput && (
                   <div className="grid gap-3 pt-1 sm:grid-cols-2">
                     <div
-                      className="rounded-xl border px-3 py-2"
+                      className="rounded-lg border px-3 py-2.5"
                       style={{
                         backgroundColor: "var(--surface-2)",
                         borderColor: "var(--border-subtle)",
                       }}
                     >
-                      <span className="block text-[10px] uppercase tracking-wide" style={{ color: "var(--muted)" }}>
+                      <span className="block text-xs" style={{ color: "var(--muted)" }}>
                         Heard
                       </span>
-                      <p className="mt-0.5 select-text text-xs opacity-90">
+                      <p className="mt-1 select-text text-xs leading-relaxed opacity-90">
                         {session.pipelineOutput.rawTranscript || "—"}
                       </p>
                     </div>
                     <div
-                      className="rounded-xl border px-3 py-2"
+                      className="rounded-lg border px-3 py-2.5"
                       style={{
                         backgroundColor: "var(--surface-2)",
                         borderColor: "var(--accent)",
                       }}
                     >
-                      <span className="block text-[10px] uppercase tracking-wide" style={{ color: "var(--accent)" }}>
+                      <span className="block text-xs font-medium" style={{ color: "var(--accent)" }}>
                         Written
                       </span>
-                      <p className="mt-0.5 select-text text-xs font-medium">
+                      <p className="mt-1 select-text text-xs leading-relaxed font-medium">
                         {session.pipelineOutput.finalText || "—"}
                       </p>
                     </div>

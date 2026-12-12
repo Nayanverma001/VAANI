@@ -8,6 +8,7 @@ import {
 } from "../../design/motion.js";
 import { VaaniLogo } from "../VaaniLogo.js";
 import { VoiceOrb3D, type OrbVisualState } from "../VoiceOrb3D.js";
+import { SquishSwitch } from "../react-bits/SquishSwitch.js";
 import { Button } from "../ui/button.js";
 
 interface DesignSystemViewProps {
@@ -43,14 +44,14 @@ export function DesignSystemView({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5" style={{ borderColor: "var(--border-subtle)" }}>
         <div>
-          <span className="font-mono-key text-[11px] uppercase tracking-wider" style={{ color: "var(--accent)" }}>
-            /design • System Tokens & Components
+          <span className="font-mono-key text-xs" style={{ color: "var(--accent)" }}>
+            Design System · Tokens &amp; components
           </span>
-          <h1 className="font-display mt-1 text-2xl font-bold tracking-tight">
+          <h1 className="font-display mt-1 text-2xl font-semibold tracking-tight">
             Vaani Design Language
           </h1>
           <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
-            Direction 1: Warm Obsidian & Saffron Instrument paired with Warm Khadi Paper.
+            Warm Obsidian &amp; Saffron Instrument paired with Warm Khadi Paper
           </p>
         </div>
 
@@ -101,15 +102,17 @@ export function DesignSystemView({
           style={{ backgroundColor: "var(--surface)", borderColor: "var(--border-subtle)" }}
         >
           <div className="flex w-full items-center justify-between">
-            <h2 className="font-display text-base font-semibold">3D Voice Orb</h2>
-            <label className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--muted)" }}>
-              <input
-                type="checkbox"
-                checked={force2DPreview}
-                onChange={(e) => setForce2DPreview(e.target.checked)}
-              />
-              2D Low-Power Preview
-            </label>
+            <h2 className="font-display text-base font-medium">3D Voice Orb</h2>
+            <SquishSwitch
+              width={36}
+              height={20}
+              radius={10}
+              checked={force2DPreview}
+              onChange={setForce2DPreview}
+              label="2D preview"
+              className="text-xs"
+              ariaLabel="Toggle 2D low-power orb preview"
+            />
           </div>
 
           <VoiceOrb3D
@@ -230,9 +233,9 @@ export function DesignSystemView({
 
         <div className="grid gap-3 sm:grid-cols-3">
           {[
-            { name: "Snappy (Controls/Pill)", transition: SPRING_SNAPPY },
-            { name: "Smooth (Page Switch)", transition: SPRING_SMOOTH },
-            { name: "Bouncy (Done Feedback)", transition: SPRING_BOUNCY },
+            { name: "Snappy (Controls & pill)", transition: SPRING_SNAPPY },
+            { name: "Smooth (Page transitions)", transition: SPRING_SMOOTH },
+            { name: "Calibrated spring (Orb states)", transition: SPRING_BOUNCY },
           ].map((preset) => (
             <div
               key={preset.name}

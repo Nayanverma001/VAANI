@@ -11,6 +11,7 @@ import {
   type WritingStyle,
 } from "@flow/core";
 import { SPRING_SMOOTH } from "../design/motion.js";
+import { SquishSwitch } from "./react-bits/SquishSwitch.js";
 import { Button } from "./ui/button.js";
 
 interface StylesPanelProps {
@@ -118,11 +119,11 @@ export function StylesPanel({
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 pb-12">
+    <div className="mx-auto max-w-4xl space-y-6 pb-12">
       <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight">Styles & App Rules</h1>
-        <p className="text-xs" style={{ color: "var(--muted)" }}>
-          Write plain-language tone presets and switch writing styles automatically per app.
+        <h1 className="font-display text-2xl font-semibold tracking-tight">Styles &amp; app rules</h1>
+        <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
+          Create plain-language tone presets and switch writing styles automatically per app
         </p>
       </div>
 
@@ -136,8 +137,8 @@ export function StylesPanel({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4" style={{ color: "var(--accent)" }} />
-            <h2 className="font-display text-sm font-semibold">Custom Writing Styles</h2>
+            <Sparkles className="h-4 w-4" strokeWidth={1.5} style={{ color: "var(--muted)" }} />
+            <h2 className="font-display text-sm font-semibold">Custom writing styles</h2>
           </div>
           {activeCustomStyleId && (
             <button
@@ -266,11 +267,11 @@ export function StylesPanel({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Laptop className="h-4 w-4" style={{ color: "var(--accent)" }} />
-            <h2 className="font-display text-sm font-semibold">Per-App Automatic Rules</h2>
+            <Laptop className="h-4 w-4" strokeWidth={1.5} style={{ color: "var(--muted)" }} />
+            <h2 className="font-display text-sm font-semibold">Per-app automatic rules</h2>
           </div>
           <Button variant="outline" size="xs" onClick={() => void handleUseLastWindow()}>
-            Use Last External App
+            Use last external app
           </Button>
         </div>
 
@@ -364,29 +365,33 @@ export function StylesPanel({
               return (
                 <div
                   key={rule.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs"
                   style={{
                     backgroundColor: "var(--surface-2)",
                     borderColor: "var(--border-subtle)",
-                    opacity: rule.enabled ? 1 : 0.55,
+                    opacity: rule.enabled ? 1 : 0.6,
                   }}
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="checkbox"
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <SquishSwitch
+                      width={36}
+                      height={20}
+                      radius={10}
                       checked={rule.enabled}
-                      onChange={(e) => void onToggleAppRule(rule.id, e.target.checked)}
+                      onChange={(checked) => void onToggleAppRule(rule.id, checked)}
+                      ariaLabel={`Toggle rule ${rule.label}`}
                     />
-                    <span className="font-semibold">{rule.label}</span>
-                    <span className="text-[11px]" style={{ color: "var(--muted)" }}>
-                      matches &ldquo;{rule.appPattern}&rdquo;
+                    <span className="font-medium">{rule.label}</span>
+                    <span className="font-mono-key text-[11px]" style={{ color: "var(--muted)" }}>
+                      {rule.appPattern}
                     </span>
                     {linkedStyle && (
                       <span
-                        className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                        className="rounded-md border px-2 py-0.5 text-[11px] font-medium"
                         style={{
-                          backgroundColor: "var(--accent-soft)",
-                          color: "var(--accent)",
+                          backgroundColor: "var(--surface)",
+                          borderColor: "var(--border-subtle)",
+                          color: "var(--text)",
                         }}
                       >
                         {linkedStyle}
@@ -394,8 +399,11 @@ export function StylesPanel({
                     )}
                     {rule.outputLanguage && (
                       <span
-                        className="rounded-full border px-2 py-0.5 text-[10px]"
-                        style={{ borderColor: "var(--border-subtle)" }}
+                        className="font-mono-key rounded-md border px-2 py-0.5 text-[11px]"
+                        style={{
+                          borderColor: "var(--border-subtle)",
+                          color: "var(--muted)",
+                        }}
                       >
                         {rule.outputLanguage.toUpperCase()}
                       </span>
@@ -404,10 +412,10 @@ export function StylesPanel({
                   <button
                     type="button"
                     onClick={() => void onDeleteAppRule(rule.id)}
-                    title={`Remove ${rule.label}`}
-                    className="rounded-lg p-1 opacity-60 hover:opacity-100"
+                    aria-label={`Remove ${rule.label}`}
+                    className="cursor-pointer rounded-lg p-1.5 opacity-60 [transition:opacity_150ms_ease] hover:opacity-100"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
                   </button>
                 </div>
               );

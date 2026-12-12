@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { motion } from "motion/react";
 import {
-  AlertCircle,
-  CheckCircle2,
   ExternalLink,
   KeyRound,
   Mic,
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
+import { StatusMark } from "./react-bits/StatusMark.js";
 import {
   SAME_AS_SPOKEN_CODE,
   SUPPORTED_LANGUAGES,
@@ -88,28 +87,28 @@ export function OnboardingPanel({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={SPRING_SMOOTH}
-      className="mx-auto mb-6 max-w-2xl space-y-5 rounded-2xl border p-6"
+      className="mx-auto mb-6 max-w-3xl space-y-5 rounded-2xl border p-6"
       style={{
         backgroundColor: "var(--surface)",
-        borderColor: "var(--accent)",
+        borderColor: "var(--border-subtle)",
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3.5">
-          <VaaniLogo size={44} animateDraw />
+          <VaaniLogo size={40} animateDraw />
           <div>
-            <h2 className="font-display text-lg font-bold tracking-tight">
-              Welcome to Vaani
+            <h2 className="font-display text-lg font-semibold tracking-tight">
+              Set up Vaani
             </h2>
             <p className="text-xs" style={{ color: "var(--muted)" }}>
-              Two quick checks so dictation works in every app right away.
+              Verify microphone and hotkey access so dictation works in every app
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           <Button variant="outline" size="xs" onClick={() => void onRefreshReadiness()}>
-            <RefreshCw className="h-3 w-3" /> Re-check
+            <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} /> Re-check
           </Button>
           {settings.onboardingCompleted && onDismiss && (
             <Button variant="ghost" size="xs" onClick={onDismiss}>
@@ -122,35 +121,34 @@ export function OnboardingPanel({
       {/* Permissions row */}
       <div className="grid gap-3 sm:grid-cols-2">
         <div
-          className="space-y-2 rounded-xl border p-3.5 text-xs"
+          className="space-y-2.5 rounded-xl border p-4 text-xs"
           style={{
             backgroundColor: "var(--surface-2)",
             borderColor: "var(--border-subtle)",
           }}
         >
-          <div className="flex items-center justify-between font-semibold">
-            <span>Microphone Access</span>
-            {micGranted ? (
-              <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: "var(--accent-2)" }}>
-                <CheckCircle2 className="h-3.5 w-3.5" /> Ready
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: "var(--accent)" }}>
-                <AlertCircle className="h-3.5 w-3.5" /> {micDenied ? "Blocked" : "Test needed"}
-              </span>
-            )}
+          <div className="flex items-center justify-between font-medium">
+            <span>Microphone access</span>
+            <StatusMark
+              status={checkingMic ? "running" : micGranted ? "done" : micDenied ? "failed" : "pending"}
+              size={16}
+              fontSize={11}
+              doneColor="var(--accent-2)"
+              errorColor="var(--danger)"
+              label={checkingMic ? "Checking" : micGranted ? "Ready" : micDenied ? "Blocked" : "Check"}
+            />
           </div>
-          <p className="text-[11px]" style={{ color: "var(--muted)" }}>
-            Listens only while you hold your hotkey.
+          <p className="text-xs" style={{ color: "var(--muted)" }}>
+            Listens only while your hotkey is active.
           </p>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               size="xs"
               disabled={checkingMic}
               onClick={() => void handleCheckMicrophone()}
             >
-              <Mic className="h-3 w-3" /> {checkingMic ? "Testing..." : "Test Mic"}
+              <Mic className="h-3.5 w-3.5" strokeWidth={1.5} /> {checkingMic ? "Checking mic" : "Test mic"}
             </Button>
             {micDenied && (
               <Button
@@ -158,38 +156,44 @@ export function OnboardingPanel({
                 size="xs"
                 onClick={() => void window.flowApi.openOsPrivacySettings("microphone")}
               >
-                OS Settings <ExternalLink className="h-3 w-3" />
+                OS settings <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />
               </Button>
             )}
           </div>
           {micCheckNote && (
-            <p className="text-[11px]" style={{ color: "var(--muted)" }}>
+            <p className="text-xs" style={{ color: "var(--muted)" }}>
               {micCheckNote}
             </p>
           )}
         </div>
 
         <div
-          className="space-y-2 rounded-xl border p-3.5 text-xs"
+          className="space-y-2.5 rounded-xl border p-4 text-xs"
           style={{
             backgroundColor: "var(--surface-2)",
             borderColor: "var(--border-subtle)",
           }}
         >
-          <div className="flex items-center justify-between font-semibold">
-            <span>Cursor Typing & Hotkey</span>
-            {readiness && !readiness.accessibilityRequired && readiness.hotkeyReady ? (
-              <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: "var(--accent-2)" }}>
-                <CheckCircle2 className="h-3.5 w-3.5" /> Ready
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: "var(--accent)" }}>
-                <AlertCircle className="h-3.5 w-3.5" /> Allow access
-              </span>
-            )}
+          <div className="flex items-center justify-between font-medium">
+            <span>Cursor paste &amp; hotkey</span>
+            <StatusMark
+              status={
+                readiness && !readiness.accessibilityRequired && readiness.hotkeyReady
+                  ? "done"
+                  : "pending"
+              }
+              size={16}
+              fontSize={11}
+              doneColor="var(--accent-2)"
+              label={
+                readiness && !readiness.accessibilityRequired && readiness.hotkeyReady
+                  ? "Ready"
+                  : "Allow access"
+              }
+            />
           </div>
-          <p className="text-[11px]" style={{ color: "var(--muted)" }}>
-            Allows Vaani to hear your Alt shortcut and paste directly at your cursor.
+          <p className="text-xs" style={{ color: "var(--muted)" }}>
+            Reads your global shortcut and types clean text at your cursor.
           </p>
           {readiness?.accessibilityRequired && (
             <Button
@@ -197,7 +201,7 @@ export function OnboardingPanel({
               size="xs"
               onClick={() => void window.flowApi.openOsPrivacySettings("accessibility")}
             >
-              Grant Accessibility <ExternalLink className="h-3 w-3" />
+              Grant accessibility <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />
             </Button>
           )}
         </div>
@@ -205,16 +209,16 @@ export function OnboardingPanel({
 
       {readiness && (!readiness.hasSpeechKey || !readiness.hasTransformKey) && (
         <div
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs"
           style={{
             backgroundColor: "var(--surface-2)",
-            borderColor: "var(--accent)",
+            borderColor: "var(--border-subtle)",
           }}
         >
           <div>
-            <div className="font-semibold">Import API Keys (.env)</div>
-            <p className="text-[11px]" style={{ color: "var(--muted)" }}>
-              Choose a <code className="font-mono-key">.env</code> file to encrypt keys in your OS keychain without storing plaintext files.
+            <div className="font-medium">Import API keys (.env)</div>
+            <p className="text-xs" style={{ color: "var(--muted)" }}>
+              Choose a <code className="font-mono-key">.env</code> file to encrypt keys directly in your OS keychain
             </p>
           </div>
           <Button
@@ -223,8 +227,8 @@ export function OnboardingPanel({
             disabled={importingKeys}
             onClick={() => void handleImportKeys()}
           >
-            <KeyRound className="h-3 w-3" />
-            {importingKeys ? "Importing..." : "Import .env Keys"}
+            <KeyRound className="h-3.5 w-3.5" strokeWidth={1.5} />
+            {importingKeys ? "Importing" : "Import .env keys"}
           </Button>
         </div>
       )}
@@ -315,7 +319,7 @@ export function OnboardingPanel({
         </div>
 
         <Button size="sm" onClick={() => void onComplete()}>
-          Start Using Vaani
+          Start dictating
         </Button>
       </div>
     </motion.section>

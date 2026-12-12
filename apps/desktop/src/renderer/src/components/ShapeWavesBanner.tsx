@@ -9,6 +9,9 @@ interface ShapeWavesBannerProps {
   audioLevel: number;
   lowPower?: boolean;
   introKey?: number;
+  text?: string;
+  textSize?: number;
+  textY?: number;
 }
 
 function parseHexRgb(hex: string): [number, number, number] {
@@ -32,12 +35,13 @@ function lerpChannel(a: number, b: number, t: number): number {
 }
 
 /**
- * Software 2D Canvas equivalent of ShapeWaves rendered cleanly when WebGPU is unavailable
- * or while Low-power visuals is disabled. Mirrors the same morphing triangles/circles/squares
- * field, carved glyph cutout mask, edge vignette fade, and interactive cursor ripples.
+ * Software 2D Canvas equivalent of ShapeWaves rendered seamlessly when WebGPU is unavailable
+ * or while Low-power visuals is enabled.
  */
 function ShapeWavesCanvasFallback({
   text,
+  textSize,
+  textY,
   color,
   hoverColor,
   backgroundColor,
@@ -45,6 +49,8 @@ function ShapeWavesCanvasFallback({
   lowPower,
 }: {
   text: string;
+  textSize: number;
+  textY: number;
   color: string;
   hoverColor: string;
   backgroundColor: string;
@@ -87,12 +93,12 @@ function ShapeWavesCanvasFallback({
 
       maskCtx.fillStyle = "#000";
       maskCtx.fillRect(0, 0, maskCols, maskRows);
-      const fontPx = Math.max(6, Math.round(maskRows * 0.62));
+      const fontPx = Math.max(6, Math.round(maskRows * textSize));
       maskCtx.font = `700 ${fontPx}px "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif`;
       maskCtx.textAlign = "center";
       maskCtx.textBaseline = "middle";
       maskCtx.fillStyle = "#fff";
-      maskCtx.fillText(text, maskCols / 2, maskRows / 2 + fontPx * 0.04);
+      maskCtx.fillText(text, maskCols / 2, maskRows * textY);
       maskData = maskCtx.getImageData(0, 0, maskCols, maskRows).data;
     };
 
@@ -115,23 +121,22 @@ function ShapeWavesCanvasFallback({
           if (maskData && (maskData[maskIdx] ?? 0) > 128) continue;
 
           const nx = (col / Math.max(1, maskCols - 1)) * 2 - 1;
-          const radial = Math.pow(
-            Math.pow(Math.abs(nx), 2.5) + Math.pow(Math.abs(ny), 2.5),
-            1 / 2.5
-          ) / Math.pow(2, 1 / 2.5);
-          const edgeAlpha = 1 - Math.min(1, Math.max(0, (radial - 0.58) / 0.42));
+          const radial =
+            Math.pow(Math.pow(Math.abs(nx), 2.5) + Math.pow(Math.abs(ny), 2.5), 1 / 2.5) /
+            Math.pow(2, 1 / 2.5);
+          const edgeAlpha = 1 - Math.min(1, Math.max(0, (radial - 0.72) / 0.28));
           if (edgeAlpha <= 0.03) continue;
 
           const cx = offsetX + (col + 0.5) * cellSize;
           const distToCursor = Math.hypot(cx - pointer.x, cy - pointer.y);
           const splash =
-            pointer.energy > 0.01 && distToCursor < 78
-              ? (1 - distToCursor / 78) * pointer.energy
+            pointer.energy > 0.01 && distToCursor < 92
+              ? (1 - distToCursor / 92) * pointer.energy
               : 0;
 
           const wave =
-            Math.sin(col * 0.24 + time * 1.45) * Math.cos(row * 0.31 - time * 1.05) +
-            0.5 * Math.sin((col - row) * 0.19 + time * 0.9);
+            Math.sin(col * 0.22 + time * 1.45) * Math.cos(row * 0.28 - time * 1.05) +
+            0.5 * Math.sin((col - row) * 0.17 + time * 0.9);
           const norm = Math.min(0.999, Math.max(0, wave * 0.35 + 0.5));
           const band = (Math.floor(norm * 3) + (splash > 0.35 ? 1 : 0)) % 3;
 
@@ -139,9 +144,9 @@ function ShapeWavesCanvasFallback({
           const r = lerpChannel(baseRgb[0], splashRgb[0], t);
           const g = lerpChannel(baseRgb[1], splashRgb[1], t);
           const b = lerpChannel(baseRgb[2], splashRgb[2], t);
-          const radius = halfCell * 0.68;
+          const radius = halfCell * 0.7;
 
-          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${(edgeAlpha * (0.55 + t * 0.45)).toFixed(3)})`;
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${(edgeAlpha * (0.62 + t * 0.38)).toFixed(3)})`;
           ctx.beginPath();
           if (band === 0) {
             ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
@@ -210,7 +215,7 @@ function ShapeWavesCanvasFallback({
       ro.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
     };
-  }, [text, color, hoverColor, backgroundColor, speed, lowPower]);
+  }, [text, textSize, textY, color, hoverColor, backgroundColor, speed, lowPower]);
 
   return (
     <div ref={containerRef} className="relative h-full w-full" style={{ backgroundColor }}>
@@ -220,8 +225,8 @@ function ShapeWavesCanvasFallback({
 }
 
 /**
- * Interactive Studio hero stage wrapping React Bits WebGPU `<ShapeWaves />` (`vgpu`),
- * seamlessly falling back to an identical 2D canvas wave field if WebGPU is unavailable.
+ * Full-page Studio background wrapping React Bits WebGPU `<ShapeWaves />`,
+ * calibrated for Deep Obsidian Carbon + Signal Crimson / Arctic Ice ripples.
  */
 export function ShapeWavesBanner({
   theme,
@@ -229,45 +234,50 @@ export function ShapeWavesBanner({
   audioLevel,
   lowPower = false,
   introKey = 0,
+  text = "Vaani",
+  textSize = 0.28,
+  textY = 0.25,
 }: ShapeWavesBannerProps) {
   const [webGpuFailed, setWebGpuFailed] = useState(
     () => typeof navigator === "undefined" || !("gpu" in navigator)
   );
 
   const isDark = theme === "dark";
-  const backgroundColor = isDark ? "#09090b" : "#fafafa";
+  const backgroundColor = isDark ? "#050507" : "#e2e4ea";
   const glyphColor =
     state === "listening"
       ? isDark
-        ? "#10b981"
-        : "#059669"
+        ? "#38bdf8"
+        : "#0284c7"
       : state === "processing"
         ? isDark
-          ? "#34d399"
-          : "#0d9488"
+          ? "#fb7185"
+          : "#e11d48"
         : isDark
           ? "#71717a"
-          : "#a1a1aa";
+          : "#52525b";
   const splashColor =
     state === "listening"
       ? isDark
-        ? "#6ee7b7"
-        : "#059669"
+        ? "#bae6fd"
+        : "#0284c7"
       : isDark
-        ? "#ffffff"
-        : "#059669";
+        ? "#f43f5e"
+        : "#e11d48";
 
   const waveSpeed =
     state === "listening"
-      ? 1.8 + Math.min(1, audioLevel) * 1.4
+      ? 1.9 + Math.min(1, audioLevel) * 1.4
       : state === "processing"
         ? 1.7
-        : 0.85;
+        : 0.9;
 
   if (webGpuFailed || lowPower) {
     return (
       <ShapeWavesCanvasFallback
-        text="Vaani"
+        text={text}
+        textSize={textSize}
+        textY={textY}
         color={glyphColor}
         hoverColor={splashColor}
         backgroundColor={backgroundColor}
@@ -279,10 +289,11 @@ export function ShapeWavesBanner({
 
   return (
     <ShapeWaves
-      text="Vaani"
+      text={text}
+      textY={textY}
       fontFamily='"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif'
       fontWeight={700}
-      textSize={0.62}
+      textSize={textSize}
       shapes="mixed"
       cellSize={10}
       dotSize={0.76}
@@ -290,16 +301,16 @@ export function ShapeWavesBanner({
       hoverColor={splashColor}
       backgroundColor={backgroundColor}
       speed={waveSpeed}
-      scale={1}
-      contrast={state === "listening" ? 1.18 : 1}
+      scale={1.05}
+      contrast={state === "listening" ? 1.2 : 1}
       brightness={0.44}
-      flow={state === "listening" ? 1.5 : 0}
+      flow={state === "listening" ? 1.6 : 0}
       direction={15}
-      fade={0.24}
+      fade={0.14}
       interactive={true}
-      splashRadius={48}
-      splashStrength={0.45}
-      glow={isDark ? (state === "listening" ? 0.55 : 0.25) : 0}
+      splashRadius={52}
+      splashStrength={0.5}
+      glow={isDark ? (state === "listening" ? 0.55 : 0.28) : 0}
       intro={true}
       introDuration={0.95}
       introKey={introKey}

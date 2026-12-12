@@ -42,7 +42,7 @@ function createTrayPngBuffer(): Buffer {
     raw[offset + 3] = a;
   };
 
-  // Draw a Midnight Zinc (#111114) rounded tile with subtle border and Emerald Shiro-Wave bars
+  // Draw a Deep Carbon (#0D0D11) rounded tile with subtle border and Signal Crimson Shiro-Wave bars
   for (let y = 0; y < size; y++) {
     raw[y * (size * 4 + 1)] = 0; // PNG filter type 0
     for (let x = 0; x < size; x++) {
@@ -62,26 +62,26 @@ function createTrayPngBuffer(): Buffer {
           y === size - margin - 1 ||
           distSq > (radius - 1) * (radius - 1);
         if (isRim) {
-          setPixel(x, y, 63, 63, 70, 255);
+          setPixel(x, y, 56, 56, 66, 255);
         } else {
-          setPixel(x, y, 17, 17, 20, 255);
+          setPixel(x, y, 13, 13, 17, 255);
         }
       }
     }
   }
 
-  // Crisp Zinc White shirorekha top bar (#FAFAFA)
+  // Crisp White shirorekha top bar (#F4F4F5)
   for (let y = 7; y <= 9; y++) {
     for (let x = 7; x <= 24; x++) {
-      setPixel(x, y, 250, 250, 250, 255);
+      setPixel(x, y, 244, 244, 245, 255);
     }
   }
 
-  // Three crisp Emerald soundwave stems anchored under the shirorekha (#10B981)
+  // Three crisp Signal Crimson soundwave stems anchored under the shirorekha (#F43F5E)
   const drawStem = (cx: number, bottomY: number): void => {
     for (let y = 11; y <= bottomY; y++) {
       for (let x = cx - 1; x <= cx + 1; x++) {
-        setPixel(x, y, 16, 185, 129, 255);
+        setPixel(x, y, 244, 63, 94, 255);
       }
     }
   };

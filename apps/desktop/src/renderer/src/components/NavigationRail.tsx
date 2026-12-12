@@ -28,9 +28,6 @@ interface NavigationRailProps {
   resolvedTheme: "light" | "dark";
   onToggleTheme: () => void;
   isListening: boolean;
-  historyCount: number;
-  dictionaryCount: number;
-  rulesCount: number;
   hotkey: string;
 }
 
@@ -52,22 +49,12 @@ export function NavigationRail({
   resolvedTheme,
   onToggleTheme,
   isListening,
-  historyCount,
-  dictionaryCount,
-  rulesCount,
   hotkey,
 }: NavigationRailProps) {
   const activeHighlight =
     resolvedTheme === "dark"
       ? "inset 0 1px 0 rgba(255,255,255,0.08)"
       : "inset 0 1px 0 rgba(255,255,255,0.85)";
-
-  function countFor(id: NavTab): number | null {
-    if (id === "history") return historyCount;
-    if (id === "dictionary") return dictionaryCount;
-    if (id === "styles") return rulesCount;
-    return null;
-  }
 
   return (
     <WarmTooltipGroup delay={280} warmWindow={300}>
@@ -87,20 +74,15 @@ export function NavigationRail({
           >
             <VaaniLogo size={32} animateDraw />
             <div className="hidden min-w-0 flex-1 items-baseline justify-between md:flex">
-              <div className="flex items-baseline gap-1.5">
-                <span className="font-display text-sm font-semibold tracking-tight">
-                  Vaani
-                </span>
-                <span className="text-[11px]" style={{ color: "var(--muted)" }}>
-                  वाणी
-                </span>
-              </div>
+              <span className="font-display text-sm font-semibold tracking-tight">
+                Vaani
+              </span>
               <span
                 className="h-2 w-2 rounded-full"
                 title={isListening ? "Listening now" : "Ready"}
                 style={{
                   backgroundColor: isListening ? "var(--accent-2)" : "var(--accent)",
-                  opacity: isListening ? 1 : 0.75,
+                  opacity: isListening ? 1 : 0.85,
                 }}
               />
             </div>
@@ -118,7 +100,6 @@ export function NavigationRail({
               {PRIMARY_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
-                const count = countFor(item.id);
                 return (
                   <WarmTooltip key={item.id} content={item.label} side="right">
                     <motion.button
@@ -151,26 +132,17 @@ export function NavigationRail({
                         <span className="hidden md:inline">{item.label}</span>
                       </span>
 
-                      <span className="relative z-10 hidden items-center md:flex">
-                        {item.id === "home" && isListening ? (
-                          <span
-                            className="rounded px-1.5 py-0.5 text-[10px] font-medium"
-                            style={{
-                              backgroundColor: "var(--accent-2-soft)",
-                              color: "var(--accent-2)",
-                            }}
-                          >
-                            Live
-                          </span>
-                        ) : count !== null ? (
-                          <span
-                            className="font-mono-key text-[11px] tabular-nums"
-                            style={{ color: active ? "var(--text)" : "var(--muted)" }}
-                          >
-                            {count}
-                          </span>
-                        ) : null}
-                      </span>
+                      {item.id === "home" && isListening && (
+                        <span
+                          className="relative z-10 hidden rounded px-1.5 py-0.5 text-[10px] font-medium md:inline"
+                          style={{
+                            backgroundColor: "var(--accent-2-soft)",
+                            color: "var(--accent-2)",
+                          }}
+                        >
+                          Live
+                        </span>
+                      )}
                     </motion.button>
                   </WarmTooltip>
                 );
@@ -212,7 +184,7 @@ export function NavigationRail({
           </WarmTooltip>
 
           <WarmTooltip
-            content={resolvedTheme === "dark" ? "Crisp Light mode" : "Midnight Zinc dark"}
+            content={resolvedTheme === "dark" ? "Slate Light mode" : "Obsidian Dark mode"}
             side="right"
           >
             <motion.button
@@ -234,7 +206,7 @@ export function NavigationRail({
                 <Moon className="h-4 w-4 shrink-0" strokeWidth={1.5} />
               )}
               <span className="hidden md:inline">
-                {resolvedTheme === "dark" ? "Crisp light" : "Midnight dark"}
+                {resolvedTheme === "dark" ? "Slate light" : "Obsidian dark"}
               </span>
             </motion.button>
           </WarmTooltip>

@@ -1,8 +1,7 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { motion } from "motion/react";
 import {
   AlertCircle,
-  ArrowRight,
   Check,
   Copy,
   Mic,
@@ -30,7 +29,6 @@ import { useResolvedTheme } from "../../design/theme.js";
 import type { DictationSession } from "../../hooks/useDictationSession.js";
 import { ShapeWavesBanner } from "../ShapeWavesBanner.js";
 import { VoiceOrb3D } from "../VoiceOrb3D.js";
-import CountUp from "../react-bits/CountUp.js";
 import { RubberSegment } from "../react-bits/RubberSegment.js";
 import SpecularButton from "../react-bits/SpecularButton.js";
 import { StatusMark } from "../react-bits/StatusMark.js";
@@ -42,11 +40,7 @@ interface HomeViewProps {
   customStyles: CustomStyle[];
   session: DictationSession;
   history: DictationHistoryEntry[];
-  dictionaryCount: number;
-  rulesCount: number;
   onUpdateSettings: (patch: Partial<AppSettings>, feedback?: string) => Promise<void>;
-  onOpenSettings: () => void;
-  onOpenHistory: () => void;
 }
 
 const STYLES: Array<{ value: WritingStyle; label: string }> = [
@@ -68,16 +62,11 @@ export function HomeView({
   customStyles,
   session,
   history,
-  dictionaryCount,
-  rulesCount,
   onUpdateSettings,
-  onOpenSettings,
-  onOpenHistory,
 }: HomeViewProps) {
   const resolvedTheme = useResolvedTheme();
   const [tryBoxText, setTryBoxText] = useState("");
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [waveIntroKey, setWaveIntroKey] = useState(0);
+  const [copied, setCopied] = useState(false);
 
   const selectedLanguage = findLanguageByCode(settings.outputLanguage);
   const canUseRomanScript =
@@ -89,244 +78,137 @@ export function HomeView({
 
   const hotkeyDisplay = formatHotkeyLabel(settings.hotkey);
 
-  const avgLatencyMs = useMemo(() => {
-    const sample = history.slice(0, 12);
-    if (sample.length === 0) return 0;
-    const sum = sample.reduce((acc, item) => acc + item.totalMs, 0);
-    return Math.round(sum / sample.length);
-  }, [history]);
-
-  const latestComparison = session.pipelineOutput
+  const latestOutput = session.pipelineOutput
     ? {
         heard: session.pipelineOutput.rawTranscript,
         written: session.pipelineOutput.finalText,
-        note: session.statusNote || "Latest dictation",
-        latencyMs: history[0]?.totalMs,
         isLiveSession: true,
       }
     : history[0]
       ? {
           heard: history[0].rawTranscript,
           written: history[0].finalText,
-          note: `Latest · ${history[0].outputLanguage.toUpperCase()} · ${history[0].writingStyle}`,
-          latencyMs: history[0].totalMs,
           isLiveSession: false,
         }
       : null;
 
-  async function copyText(text: string, key: string) {
-    if (!text) return;
-    await navigator.clipboard.writeText(text);
-    setCopiedKey(key);
-    window.setTimeout(() => {
-      setCopiedKey((prev) => (prev === key ? null : prev));
-    }, 1400);
+  async function handleCopyWritten() {
+    if (!latestOutput?.written) return;
+    await navigator.clipboard.writeText(latestOutput.written);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1400);
   }
 
-  const specularPalette =
-    resolvedTheme === "dark"
-      ? {
-          tint: session.isRecording ? "#10b981" : "#27272a",
-          textColor: "#fafafa",
-          lineColor: session.isRecording ? "#6ee7b7" : "#34d399",
-          baseColor: "#27272a",
-        }
-      : {
-          tint: session.isRecording ? "#059669" : "#18181b",
-          textColor: "#09090b",
-          lineColor: "#059669",
-          baseColor: "#d4d4d8",
-        };
+  const isDark = resolvedTheme === "dark";
+  const frostedSurface = isDark
+    ? "rgba(13, 13, 17, 0.82)"
+    : "rgba(241, 242, 246, 0.84)";
+
+  const specularPalette = isDark
+    ? {
+        tint: session.isRecording ? "#38bdf8" : "#18181f",
+        textColor: "#f4f4f5",
+        lineColor: session.isRecording ? "#bae6fd" : "#f43f5e",
+        baseColor: "#272730",
+      }
+    : {
+        tint: session.isRecording ? "#0284c7" : "#18181b",
+        textColor: "#09090b",
+        lineColor: session.isRecording ? "#0284c7" : "#e11d48",
+        baseColor: "#a1a1aa",
+      };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 pt-1">
-      {/* Studio Header + Tabular Metrics */}
-      <header
-        className="flex flex-wrap items-end justify-between gap-4 border-b pb-3.5"
-        style={{ borderColor: "var(--border-subtle)" }}
-      >
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <h1 className="font-display text-xl font-semibold tracking-tight">
-              Dictation studio
-            </h1>
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
-              style={{
-                backgroundColor: session.isRecording
-                  ? "var(--accent-2-soft)"
-                  : "var(--surface)",
-                borderColor: session.isRecording
-                  ? "var(--accent-2)"
-                  : "var(--border-subtle)",
-                color: "var(--text)",
-              }}
-            >
-              <StatusMark
-                status={
-                  hotkeyStatus.error || session.errorNote
-                    ? "failed"
-                    : session.isRecording || session.isProcessing
-                      ? "running"
-                      : "done"
-                }
-                color={session.isRecording ? "var(--accent-2)" : "var(--accent)"}
-                doneColor="var(--accent)"
-                errorColor="var(--danger)"
-                size={12}
-              />
-              {session.isRecording
-                ? "Listening"
-                : session.isProcessing
-                  ? "Formatting"
-                  : hotkeyStatus.error
-                    ? "Shortcut issue"
-                    : "Ready"}
-            </span>
-          </div>
-          <p className="text-xs" style={{ color: "var(--muted)" }}>
-            Speak in any language — typed right where your cursor is
-          </p>
-        </div>
-
-        <div className="flex items-center gap-6 text-right">
-          <div>
-            <div className="text-[11px]" style={{ color: "var(--muted)" }}>
-              Dictations
-            </div>
-            <div className="font-mono-key text-base font-medium tabular-nums">
-              <CountUp to={history.length} duration={0.8} trigger="load" />
-            </div>
-          </div>
-          <div>
-            <div className="text-[11px]" style={{ color: "var(--muted)" }}>
-              Avg turn
-            </div>
-            <div className="font-mono-key text-base font-medium tabular-nums">
-              {avgLatencyMs > 0 ? (
-                <CountUp to={avgLatencyMs} suffix=" ms" duration={0.8} trigger="load" />
-              ) : (
-                "—"
-              )}
-            </div>
-          </div>
-          <div>
-            <div className="text-[11px]" style={{ color: "var(--muted)" }}>
-              Dictionary
-            </div>
-            <div className="font-mono-key text-base font-medium tabular-nums">
-              <CountUp to={dictionaryCount} duration={0.8} trigger="load" />
-            </div>
-          </div>
-          <div className="hidden sm:block">
-            <div className="text-[11px]" style={{ color: "var(--muted)" }}>
-              App rules
-            </div>
-            <div className="font-mono-key text-base font-medium tabular-nums">
-              <CountUp to={rulesCount} duration={0.8} trigger="load" />
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* Offline or hotkey notice if needed */}
-      {(!session.isOnline || session.queuedClips.length > 0 || hotkeyStatus.error) && (
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2 text-xs"
-          style={{
-            backgroundColor: "var(--surface)",
-            borderColor: "var(--border-subtle)",
-          }}
-        >
-          <div className="flex items-center gap-2">
-            {!session.isOnline ? (
-              <WifiOff className="h-4 w-4" strokeWidth={1.5} style={{ color: "var(--accent)" }} />
-            ) : (
-              <AlertCircle className="h-4 w-4" strokeWidth={1.5} style={{ color: "var(--accent)" }} />
-            )}
-            <span>
-              {hotkeyStatus.error
-                ? hotkeyStatus.error
-                : !session.isOnline
-                  ? "Offline — audio recordings queued safely until reconnected"
-                  : `${session.queuedClips.length} queued recording${session.queuedClips.length === 1 ? "" : "s"} waiting to retry`}
-            </span>
-          </div>
-          {session.queuedClips.length > 0 && session.isOnline && (
-            <Button
-              size="xs"
-              onClick={() => void session.retryAllQueued()}
-              disabled={session.isProcessing}
-            >
-              <RotateCw className="h-3.5 w-3.5" strokeWidth={1.5} /> Retry queued
-            </Button>
-          )}
-        </div>
-      )}
-
-      {/* Interactive Hero Stage: React Bits ShapeWaves with "Vaani" Glyph Cutout */}
-      <section
-        className="relative h-[250px] w-full overflow-hidden rounded-2xl border sm:h-[268px]"
-        style={{
-          backgroundColor: "var(--bg)",
-          borderColor: "var(--border-subtle)",
-        }}
-      >
+    <div className="relative flex min-h-full w-full flex-col justify-between overflow-hidden px-6 pt-5 pb-20 lg:px-10">
+      {/* Full-page interactive ShapeWaves WebGPU background */}
+      <div className="absolute inset-0 z-0">
         <ShapeWavesBanner
           theme={resolvedTheme}
           state={session.orbState}
           audioLevel={session.audioLevel}
           lowPower={settings.lowPowerVisuals}
-          introKey={waveIntroKey}
+          text="Vaani"
+          textY={0.26}
+          textSize={0.28}
         />
+      </div>
 
-        <div className="pointer-events-none absolute inset-x-4 top-3 z-10 flex items-center justify-between text-[11px]">
-          <span
-            className="rounded-full border px-2.5 py-0.5 font-medium"
-            style={{
-              backgroundColor: "var(--surface)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text)",
-            }}
-          >
-            {activeCustomStyle
-              ? `Style · ${activeCustomStyle.name}`
-              : `${settings.outputLanguage.toUpperCase()} · ${settings.writingStyle}`}
-          </span>
-          <span
-            className="rounded-full border px-2.5 py-0.5"
-            style={{
-              backgroundColor: "var(--surface)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--muted)",
-            }}
-          >
-            Move cursor across field to splash
-          </span>
+      {/* Minimal top status indicators only */}
+      <div className="relative z-10 flex items-center justify-between">
+        <div>
+          {(!session.isOnline || session.queuedClips.length > 0 || hotkeyStatus.error) && (
+            <div
+              className="flex items-center gap-2 rounded-full border px-3 py-1 text-xs backdrop-blur-md"
+              style={{
+                backgroundColor: frostedSurface,
+                borderColor: "var(--border-subtle)",
+              }}
+            >
+              {!session.isOnline ? (
+                <WifiOff className="h-3.5 w-3.5" strokeWidth={1.5} style={{ color: "var(--accent)" }} />
+              ) : (
+                <AlertCircle className="h-3.5 w-3.5" strokeWidth={1.5} style={{ color: "var(--accent)" }} />
+              )}
+              <span>
+                {hotkeyStatus.error
+                  ? hotkeyStatus.error
+                  : !session.isOnline
+                    ? "Offline — audio queued"
+                    : `${session.queuedClips.length} queued`}
+              </span>
+              {session.queuedClips.length > 0 && session.isOnline && (
+                <Button
+                  size="xs"
+                  onClick={() => void session.retryAllQueued()}
+                  disabled={session.isProcessing}
+                >
+                  Retry
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setWaveIntroKey((k) => k + 1)}
-          aria-label="Replay wave spawn animation"
-          className="absolute right-3.5 bottom-3 z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium [transition:border-color_150ms_ease,color_150ms_ease] hover:text-[var(--text)]"
+        <span
+          className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium backdrop-blur-md"
           style={{
-            backgroundColor: "var(--surface)",
-            borderColor: "var(--border-subtle)",
-            color: "var(--muted)",
+            backgroundColor: frostedSurface,
+            borderColor: session.isRecording
+              ? "var(--accent-2)"
+              : "var(--border-subtle)",
+            color: "var(--text)",
           }}
         >
-          <RotateCw className="h-3 w-3" strokeWidth={1.5} /> Ripple intro
-        </button>
-      </section>
+          <StatusMark
+            status={
+              hotkeyStatus.error || session.errorNote
+                ? "failed"
+                : session.isRecording || session.isProcessing
+                  ? "running"
+                  : "done"
+            }
+            color={session.isRecording ? "var(--accent-2)" : "var(--accent)"}
+            doneColor="var(--accent)"
+            errorColor="var(--danger)"
+            size={12}
+          />
+          {session.isRecording
+            ? "Listening"
+            : session.isProcessing
+              ? "Formatting"
+              : hotkeyStatus.error
+                ? "Shortcut error"
+                : "Ready"}
+        </span>
+      </div>
 
-      {/* Bottom Studio Workbench: Compact Acoustic Orb + Live Scratchpad & Output */}
-      <div className="grid items-stretch gap-5 lg:grid-cols-12">
-        {/* Compact Acoustic Voice Instrument Card */}
+      {/* Lower Frosted Studio Console floating cleanly over full-page waves */}
+      <div className="relative z-10 mx-auto mt-auto grid w-full max-w-5xl items-stretch gap-4 pt-56 lg:grid-cols-12">
+        {/* Acoustic Orb + Core Dictation Controls */}
         <section
-          className="flex flex-col justify-between space-y-4 rounded-2xl border p-5 lg:col-span-6"
+          className="flex flex-col justify-between space-y-4 rounded-2xl border p-5 backdrop-blur-xl lg:col-span-6"
           style={{
-            backgroundColor: "var(--surface)",
+            backgroundColor: frostedSurface,
             borderColor: "var(--border-subtle)",
           }}
         >
@@ -336,11 +218,11 @@ export function HomeView({
               audioLevel={session.audioLevel}
               lowPower={settings.lowPowerVisuals}
               onClick={() => void session.toggleRecording()}
-              size={140}
+              size={128}
               backdrop="surface"
             />
 
-            <div className="min-w-[220px] flex-1 space-y-3">
+            <div className="min-w-[210px] flex-1 space-y-3">
               <div>
                 {session.isRecording ? (
                   <SpecularButton
@@ -375,20 +257,20 @@ export function HomeView({
                     }}
                   >
                     <StatusMark status="running" color="var(--accent)" size={14} />
-                    Formatting transcript
+                    Formatting
                   </motion.div>
                 ) : (
                   <SpecularButton
                     size="sm"
                     radius={12}
                     tint={specularPalette.tint}
-                    tintOpacity={0.08}
+                    tintOpacity={0.14}
                     textColor={specularPalette.textColor}
                     lineColor={specularPalette.lineColor}
                     baseColor={specularPalette.baseColor}
                     intensity={0.95}
-                    idleIntensity={0.3}
-                    glow={0.45}
+                    idleIntensity={0.34}
+                    glow={0.48}
                     onClick={() => void session.toggleRecording()}
                   >
                     <Mic className="h-3.5 w-3.5" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
@@ -399,17 +281,14 @@ export function HomeView({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span style={{ color: "var(--muted)" }}>Auto</span>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} style={{ color: "var(--muted)" }} />
-                <span style={{ color: "var(--muted)" }}>Write</span>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
                 <select
                   aria-label="Output language"
                   value={settings.outputLanguage}
                   onChange={(e) =>
                     void onUpdateSettings({ outputLanguage: e.target.value })
                   }
-                  className="max-w-[152px] cursor-pointer truncate rounded-lg border px-2 py-1 text-xs font-medium outline-none"
+                  className="max-w-[170px] cursor-pointer truncate rounded-lg border px-2.5 py-1 text-xs font-medium outline-none"
                   style={{
                     backgroundColor: "var(--surface-2)",
                     borderColor: "var(--border-subtle)",
@@ -423,9 +302,7 @@ export function HomeView({
                     </option>
                   ))}
                 </select>
-              </div>
 
-              <div>
                 <RubberSegment
                   size="sm"
                   aria-label="Output script"
@@ -433,7 +310,7 @@ export function HomeView({
                   onChange={(next) => void onUpdateSettings({ outputScript: next as OutputScript })}
                   items={[
                     { value: "native", label: "Native" },
-                    { value: "roman", label: "Roman / Hinglish", disabled: !canUseRomanScript },
+                    { value: "roman", label: "Roman", disabled: !canUseRomanScript },
                   ]}
                 />
               </div>
@@ -445,9 +322,6 @@ export function HomeView({
             style={{ borderColor: "var(--border-subtle)" }}
           >
             <div className="flex flex-wrap items-center gap-1">
-              <span className="mr-0.5" style={{ color: "var(--muted)" }}>
-                Tone
-              </span>
               {STYLES.map((item) => {
                 const active = !activeCustomStyle && settings.writingStyle === item.value;
                 return (
@@ -474,9 +348,6 @@ export function HomeView({
             </div>
 
             <div className="flex items-center gap-1">
-              <span className="mr-0.5" style={{ color: "var(--muted)" }}>
-                Cleanup
-              </span>
               {CORRECTIONS.map((item) => {
                 const active = settings.correctionLevel === item.value;
                 return (
@@ -501,37 +372,21 @@ export function HomeView({
           </div>
         </section>
 
-        {/* Live Scratchpad & Latest Output Card */}
+        {/* Minimal Try Box & Live Transcript Comparison */}
         <aside className="flex flex-col justify-between gap-4 lg:col-span-6">
           <div
-            className="space-y-2 rounded-2xl border p-4"
+            className="rounded-2xl border p-4 backdrop-blur-xl"
             style={{
-              backgroundColor: "var(--surface)",
+              backgroundColor: frostedSurface,
               borderColor: "var(--border-subtle)",
             }}
           >
-            <div className="flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2">
-                <span className="font-medium">Try it here</span>
-                <span style={{ color: "var(--muted)" }}>
-                  Focus and hold <span className="font-mono-key">{hotkeyDisplay}</span>
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                className="cursor-pointer underline-offset-2 hover:underline"
-                style={{ color: "var(--muted)" }}
-              >
-                Change hotkey
-              </button>
-            </div>
             <textarea
               data-flow-try-box="true"
               value={tryBoxText}
               onChange={(e) => setTryBoxText(e.target.value)}
               rows={2}
-              placeholder="Speak Hindi, Tamil, Marathi, or English"
+              placeholder={`Try it here — focus and hold ${hotkeyDisplay}`}
               className="w-full resize-none rounded-xl border px-3.5 py-2 text-sm leading-relaxed outline-none [transition:border-color_150ms_ease] focus:border-[var(--accent)]"
               style={{
                 backgroundColor: "var(--surface-2)",
@@ -542,9 +397,9 @@ export function HomeView({
           </div>
 
           <div
-            className="flex-1 space-y-2.5 rounded-2xl border p-4 text-xs"
+            className="flex-1 space-y-2.5 rounded-2xl border p-4 text-xs backdrop-blur-xl"
             style={{
-              backgroundColor: "var(--surface)",
+              backgroundColor: frostedSurface,
               borderColor: session.errorNote ? "var(--danger)" : "var(--border-subtle)",
             }}
           >
@@ -561,24 +416,12 @@ export function HomeView({
                   </Button>
                 )}
               </div>
-            ) : latestComparison ? (
+            ) : latestOutput ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium">{latestComparison.note}</span>
-                    {latestComparison.latencyMs !== undefined && (
-                      <span
-                        className="font-mono-key rounded px-1.5 py-0.5 text-[11px] tabular-nums"
-                        style={{
-                          backgroundColor: "var(--surface-2)",
-                          color: "var(--muted)",
-                        }}
-                      >
-                        {latestComparison.latencyMs} ms
-                      </span>
-                    )}
-                  </div>
-
+                  <span className="font-medium" style={{ color: "var(--muted)" }}>
+                    Latest output
+                  </span>
                   <div className="flex items-center gap-1.5">
                     {session.capturedClip && (
                       <>
@@ -607,15 +450,15 @@ export function HomeView({
                         </Button>
                       </>
                     )}
-                    {latestComparison.written && (
+                    {latestOutput.written && (
                       <Button
                         variant="outline"
                         size="xs"
-                        onClick={() => void copyText(latestComparison.written, "latest")}
+                        onClick={() => void handleCopyWritten()}
                       >
-                        {copiedKey === "latest" ? (
+                        {copied ? (
                           <>
-                            <Check className="h-3 w-3 text-emerald-500" /> Copied
+                            <Check className="h-3 w-3" style={{ color: "var(--accent)" }} /> Copied
                           </>
                         ) : (
                           <>
@@ -624,20 +467,10 @@ export function HomeView({
                         )}
                       </Button>
                     )}
-                    {latestComparison.isLiveSession && (
+                    {latestOutput.isLiveSession && (
                       <Button variant="ghost" size="xs" onClick={() => void session.undoLast()}>
                         <Undo2 className="h-3 w-3" strokeWidth={1.5} /> Undo
                       </Button>
-                    )}
-                    {history.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={onOpenHistory}
-                        className="ml-1 cursor-pointer font-medium underline-offset-2 hover:underline"
-                        style={{ color: "var(--accent)" }}
-                      >
-                        History ({history.length})
-                      </button>
                     )}
                   </div>
                 </div>
@@ -651,7 +484,7 @@ export function HomeView({
                       Heard
                     </span>
                     <p className="mt-1 line-clamp-3 select-text text-xs leading-relaxed opacity-90">
-                      {latestComparison.heard || "—"}
+                      {latestOutput.heard || "—"}
                     </p>
                   </div>
                   <div
@@ -665,16 +498,16 @@ export function HomeView({
                       Written
                     </span>
                     <p className="mt-1 line-clamp-3 select-text text-xs leading-relaxed font-medium">
-                      {latestComparison.written || "—"}
+                      {latestOutput.written || "—"}
                     </p>
                   </div>
                 </div>
               </>
             ) : (
               <div className="space-y-1">
-                <div className="font-medium">Latest dictation</div>
+                <div className="font-medium">Latest output</div>
                 <p style={{ color: "var(--muted)" }}>
-                  Your raw speech and formatted output appear side-by-side here after your first recording.
+                  Your raw speech and formatted text appear here after your first recording.
                 </p>
               </div>
             )}

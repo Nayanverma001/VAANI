@@ -273,6 +273,7 @@ const parseColor = (value: string | undefined, fallback: string): [number, numbe
 
 export interface ShapeWavesProps {
   text?: string;
+  textY?: number;
   fontFamily?: string;
   fontWeight?: string | number;
   textSize?: number;
@@ -303,6 +304,7 @@ export interface ShapeWavesProps {
 
 interface ShapeWavesSettings {
   text: string;
+  textY: number;
   fontFamily: string;
   fontWeight: string | number;
   textSize: number;
@@ -331,6 +333,7 @@ interface ShapeWavesSettings {
 
 export default function ShapeWaves({
   text = '',
+  textY = 0.5,
   fontFamily = 'Geist, "Geist Sans", system-ui, sans-serif',
   fontWeight = 500,
   textSize = 0.6,
@@ -368,6 +371,7 @@ export default function ShapeWaves({
 
   settingsRef.current = {
     text: String(text ?? ''),
+    textY: Math.min(0.9, Math.max(0.1, textY)),
     fontFamily,
     fontWeight,
     textSize,
@@ -417,7 +421,7 @@ export default function ShapeWaves({
     introDuration,
     paused
   ].join('|');
-  const maskSignature = [text, fontFamily, fontWeight, textSize].join('|');
+  const maskSignature = [text, textY, fontFamily, fontWeight, textSize].join('|');
   const replayRef = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -792,7 +796,7 @@ export default function ShapeWaves({
             maskContext.textBaseline = 'alphabetic';
             const metrics = maskContext.measureText(content);
             const x = (maskWidth + metrics.actualBoundingBoxLeft - metrics.actualBoundingBoxRight) / 2;
-            const y = (maskHeight + metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
+            const y = maskHeight * settings.textY + (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
             maskContext.fillStyle = '#fff';
             maskContext.fillText(content, x, y);
           }

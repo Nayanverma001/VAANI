@@ -43,7 +43,7 @@ export function createMainWindow(options?: {
     title: BRAND_NAME,
     ...(windowIcon ? { icon: windowIcon } : {}),
     autoHideMenuBar: true,
-    backgroundColor: "#09090b",
+    backgroundColor: "#050507",
     webPreferences: {
       preload: path.join(__dirname, "../preload/index.cjs"),
       contextIsolation: true,

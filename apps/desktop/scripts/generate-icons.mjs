@@ -5,10 +5,10 @@ import { deflateSync } from "node:zlib";
 const ASSETS_DIR = path.resolve("assets");
 const SIZES_FOR_ICO = [16, 24, 32, 48, 64, 128, 256];
 
-const BG_COLOR = [17, 17, 20]; // #111114 Midnight Zinc
-const RIM_COLOR = [250, 250, 250, 0.14]; // #FAFAFA Subtle border
-const IVORY = [250, 250, 250]; // #FAFAFA Crisp White
-const EMERALD = [16, 185, 129]; // #10B981 Emerald Signal
+const BG_COLOR = [13, 13, 17]; // #0D0D11 Deep Carbon
+const RIM_COLOR = [244, 244, 245, 0.14]; // #F4F4F5 Subtle border
+const IVORY = [244, 244, 245]; // #F4F4F5 Crisp White
+const EMERALD = [244, 63, 94]; // #F43F5E Signal Crimson
 
 function clamp01(v) {
   return v < 0 ? 0 : v > 1 ? 1 : v;

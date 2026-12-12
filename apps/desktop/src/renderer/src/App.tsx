@@ -252,16 +252,21 @@ export function App() {
           resolvedTheme={resolvedTheme}
           onToggleTheme={() => void handleToggleTheme()}
           isListening={session.isRecording}
-          historyCount={history.length}
-          dictionaryCount={dictionary.length}
-          rulesCount={appRules.filter((r) => r.enabled).length}
           hotkey={settings.hotkey}
         />
 
-        <main className="flex-1 overflow-y-auto px-6 pt-7 pb-24 lg:px-10">
+        <main
+          className={
+            activeTab === "home"
+              ? "relative flex-1 overflow-y-auto"
+              : "flex-1 overflow-y-auto px-6 pt-7 pb-24 lg:px-10"
+          }
+        >
           {bannerNote && (
             <div
-              className="mx-auto mb-5 flex max-w-6xl items-center justify-between rounded-xl border px-4 py-2.5 text-xs"
+              className={`relative z-20 mx-auto mb-5 flex max-w-6xl items-center justify-between rounded-xl border px-4 py-2.5 text-xs ${
+                activeTab === "home" ? "mx-6 mt-5 lg:mx-10" : ""
+              }`}
               style={{
                 backgroundColor: "var(--accent-soft)",
                 borderColor: "var(--border-subtle)",
@@ -279,25 +284,31 @@ export function App() {
           )}
 
           {(!settings.onboardingCompleted || showSetupGuide) && activeTab === "home" && (
-            <OnboardingPanel
-              settings={settings}
-              readiness={osReadiness}
-              onRefreshReadiness={refreshOsReadiness}
-              onUpdateSettings={patchSettings}
-              onImportEnvFile={handleImportEnvFile}
-              onComplete={async () => {
-                setShowSetupGuide(false);
-                await patchSettings(
-                  { onboardingCompleted: true },
-                  "All set — hold your shortcut anywhere to speak."
-                );
-              }}
-              onDismiss={() => setShowSetupGuide(false)}
-            />
+            <div className="relative z-20 px-6 pt-5 lg:px-10">
+              <OnboardingPanel
+                settings={settings}
+                readiness={osReadiness}
+                onRefreshReadiness={refreshOsReadiness}
+                onUpdateSettings={patchSettings}
+                onImportEnvFile={handleImportEnvFile}
+                onComplete={async () => {
+                  setShowSetupGuide(false);
+                  await patchSettings(
+                    { onboardingCompleted: true },
+                    "All set — hold your shortcut anywhere to speak."
+                  );
+                }}
+                onDismiss={() => setShowSetupGuide(false)}
+              />
+            </div>
           )}
 
           <AnimatePresence mode="wait">
-            <motion.div key={activeTab} {...PAGE_TRANSITION}>
+            <motion.div
+              key={activeTab}
+              {...PAGE_TRANSITION}
+              className={activeTab === "home" ? "h-full w-full" : undefined}
+            >
               {activeTab === "home" && (
                 <HomeView
                   settings={settings}
@@ -305,11 +316,7 @@ export function App() {
                   customStyles={customStyles}
                   session={session}
                   history={history}
-                  dictionaryCount={dictionary.length}
-                  rulesCount={appRules.filter((r) => r.enabled).length}
                   onUpdateSettings={patchSettings}
-                  onOpenSettings={() => setActiveTab("settings")}
-                  onOpenHistory={() => setActiveTab("history")}
                 />
               )}
 

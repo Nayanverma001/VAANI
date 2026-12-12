@@ -18,12 +18,12 @@ interface DesignSystemViewProps {
 }
 
 const TOKEN_SWATCHES = [
-  { name: "--bg (Canvas)", varName: "var(--bg)", hexDark: "#09090B", hexLight: "#FAFAFA" },
-  { name: "--surface", varName: "var(--surface)", hexDark: "#111114", hexLight: "#FFFFFF" },
-  { name: "--surface-2", varName: "var(--surface-2)", hexDark: "#18181B", hexLight: "#F1F1F4" },
-  { name: "--accent (Emerald Signal)", varName: "var(--accent)", hexDark: "#10B981", hexLight: "#059669" },
-  { name: "--accent-2 (Listening Pulse)", varName: "var(--accent-2)", hexDark: "#34D399", hexLight: "#10B981" },
-  { name: "--text", varName: "var(--text)", hexDark: "#FAFAFA", hexLight: "#09090B" },
+  { name: "--bg (Obsidian Void)", varName: "var(--bg)", hexDark: "#050507", hexLight: "#E2E4EA" },
+  { name: "--surface", varName: "var(--surface)", hexDark: "#0D0D11", hexLight: "#F1F2F6" },
+  { name: "--surface-2", varName: "var(--surface-2)", hexDark: "#16161C", hexLight: "#D8DBE4" },
+  { name: "--accent (Signal Crimson)", varName: "var(--accent)", hexDark: "#F43F5E", hexLight: "#E11D48" },
+  { name: "--accent-2 (Arctic Ice)", varName: "var(--accent-2)", hexDark: "#38BDF8", hexLight: "#0284C7" },
+  { name: "--text", varName: "var(--text)", hexDark: "#F4F4F5", hexLight: "#09090B" },
 ];
 
 const ORB_STATES: OrbVisualState[] = ["idle", "listening", "processing", "done", "error"];
@@ -51,12 +51,12 @@ export function DesignSystemView({
             Vaani Design Language
           </h1>
           <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
-            Midnight Zinc Monochrome &amp; Emerald Signal paired with Crisp Light
+            Deep Obsidian Carbon, Signal Crimson-Rose &amp; Arctic Ice
           </p>
         </div>
 
         <Button variant="outline" size="sm" onClick={onToggleTheme}>
-          Theme: {resolvedTheme === "dark" ? "Midnight Zinc" : "Crisp Light"}
+          Theme: {resolvedTheme === "dark" ? "Obsidian Dark" : "Slate Light"}
         </Button>
       </div>
 

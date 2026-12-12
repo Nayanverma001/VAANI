@@ -21,14 +21,14 @@ interface VoiceOrb3DProps {
 
 const BACKDROP_HEX: Record<"light" | "dark", Record<OrbBackdrop, string>> = {
   light: {
-    bg: "#FAFAFA",
-    surface: "#FFFFFF",
-    "surface-2": "#F1F1F4",
+    bg: "#E2E4EA",
+    surface: "#F1F2F6",
+    "surface-2": "#D8DBE4",
   },
   dark: {
-    bg: "#09090B",
-    surface: "#111114",
-    "surface-2": "#18181B",
+    bg: "#050507",
+    surface: "#0D0D11",
+    "surface-2": "#16161C",
   },
 };
 
@@ -49,7 +49,7 @@ const ORB_PALETTE: Record<
 > = {
   dark: {
     idle: {
-      colors: ["#10B981", "#D4D4D8", "#141418"],
+      colors: ["#F43F5E", "#E4E4E7", "#121218"],
       speed: 0.65,
       wobble: 0.75,
       glow: 1.05,
@@ -58,7 +58,7 @@ const ORB_PALETTE: Record<
       trail: 0.9,
     },
     listening: {
-      colors: ["#10B981", "#6EE7B7", "#06231C"],
+      colors: ["#38BDF8", "#BAE6FD", "#081C26"],
       speed: 1.5,
       wobble: 1.15,
       glow: 1.25,
@@ -67,7 +67,7 @@ const ORB_PALETTE: Record<
       trail: 1.3,
     },
     processing: {
-      colors: ["#34D399", "#FAFAFA", "#0F241D"],
+      colors: ["#FB7185", "#FAFAFA", "#1C1216"],
       speed: 2.2,
       wobble: 0.95,
       glow: 1.15,
@@ -76,16 +76,16 @@ const ORB_PALETTE: Record<
       trail: 1.5,
     },
     done: {
-      colors: ["#22C55E", "#86EFAC", "#0C2918"],
+      colors: ["#E4E4E7", "#F43F5E", "#121218"],
       speed: 0.9,
       wobble: 0.4,
-      glow: 1.15,
-      bleed: 0.9,
+      glow: 1.1,
+      bleed: 0.85,
       highlight: 1.0,
       trail: 0.9,
     },
     error: {
-      colors: ["#EF4444", "#FCA5A5", "#291010"],
+      colors: ["#F59E0B", "#FDE68A", "#261A08"],
       speed: 1.3,
       wobble: 1.1,
       glow: 1.1,
@@ -96,7 +96,7 @@ const ORB_PALETTE: Record<
   },
   light: {
     idle: {
-      colors: ["#059669", "#52525B", "#FFFFFF"],
+      colors: ["#E11D48", "#3F3F46", "#F1F2F6"],
       speed: 0.65,
       wobble: 0.55,
       glow: 0.58,
@@ -105,7 +105,7 @@ const ORB_PALETTE: Record<
       trail: 0.85,
     },
     listening: {
-      colors: ["#059669", "#10B981", "#FFFFFF"],
+      colors: ["#0284C7", "#38BDF8", "#F1F2F6"],
       speed: 1.5,
       wobble: 0.95,
       glow: 0.72,
@@ -114,7 +114,7 @@ const ORB_PALETTE: Record<
       trail: 1.2,
     },
     processing: {
-      colors: ["#059669", "#34D399", "#FFFFFF"],
+      colors: ["#E11D48", "#FB7185", "#F1F2F6"],
       speed: 2.1,
       wobble: 0.75,
       glow: 0.66,
@@ -123,7 +123,7 @@ const ORB_PALETTE: Record<
       trail: 1.35,
     },
     done: {
-      colors: ["#15803D", "#22C55E", "#FFFFFF"],
+      colors: ["#18181B", "#E11D48", "#F1F2F6"],
       speed: 0.85,
       wobble: 0.35,
       glow: 0.62,
@@ -132,7 +132,7 @@ const ORB_PALETTE: Record<
       trail: 0.85,
     },
     error: {
-      colors: ["#DC2626", "#F87171", "#FFFFFF"],
+      colors: ["#D97706", "#F59E0B", "#F1F2F6"],
       speed: 1.25,
       wobble: 0.9,
       glow: 0.65,
@@ -193,7 +193,7 @@ function OrbCenterCore({
       ) : state === "processing" ? (
         <StatusMark status="running" color="var(--accent)" size={18} />
       ) : state === "done" ? (
-        <StatusMark status="done" doneColor="#22a06b" size={18} />
+        <StatusMark status="done" doneColor="var(--accent)" size={18} />
       ) : state === "error" ? (
         <StatusMark status="failed" errorColor="var(--danger)" size={18} />
       ) : (

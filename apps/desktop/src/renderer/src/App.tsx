@@ -253,12 +253,15 @@ export function App() {
           onToggleTheme={() => void handleToggleTheme()}
           isListening={session.isRecording}
           historyCount={history.length}
+          dictionaryCount={dictionary.length}
+          rulesCount={appRules.filter((r) => r.enabled).length}
+          hotkey={settings.hotkey}
         />
 
-        <main className="flex-1 overflow-y-auto px-6 py-7 sm:px-10">
+        <main className="flex-1 overflow-y-auto px-6 pt-7 pb-24 lg:px-10">
           {bannerNote && (
             <div
-              className="mx-auto mb-5 flex max-w-4xl items-center justify-between rounded-xl border px-4 py-2.5 text-xs"
+              className="mx-auto mb-5 flex max-w-6xl items-center justify-between rounded-xl border px-4 py-2.5 text-xs"
               style={{
                 backgroundColor: "var(--accent-soft)",
                 borderColor: "var(--border-subtle)",
@@ -301,8 +304,12 @@ export function App() {
                   hotkeyStatus={hotkeyStatus}
                   customStyles={customStyles}
                   session={session}
+                  history={history}
+                  dictionaryCount={dictionary.length}
+                  rulesCount={appRules.filter((r) => r.enabled).length}
                   onUpdateSettings={patchSettings}
                   onOpenSettings={() => setActiveTab("settings")}
+                  onOpenHistory={() => setActiveTab("history")}
                 />
               )}
 

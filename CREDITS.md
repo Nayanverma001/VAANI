@@ -6,7 +6,7 @@ This file tracks every UI, animation, 3D, font, and desktop runtime library used
 - **React & React DOM** (`19.3.1`) — MIT License
 - **Tailwind CSS & @tailwindcss/vite** (`4.3.5`) — MIT License
 - **shadcn/ui** (registry primitives, initialized with `new-york` / `stone` config) — MIT License
-- **React Bits** ([`DavidHDev/react-bits`](https://github.com/DavidHDev/react-bits)) — MIT + Commons Clause License Condition v1.0 *(adapted `SquishSwitch`, `RubberSegment`, `StatusMark`, and `WarmTooltip` micro-interaction controls, customized with Vaani design tokens)*
+- **React Bits** ([`DavidHDev/react-bits`](https://github.com/DavidHDev/react-bits)) — MIT + Commons Clause License Condition v1.0 *(integrated `Orb`, `SpecularButton`, `CountUp`, `SquishSwitch`, `RubberSegment`, `StatusMark`, and `WarmTooltip` WebGL2/Motion components, customized with Vaani design tokens)*
 - **unslop** ([`heydamir/unslop`](https://github.com/heydamir/unslop) by Damir Sokolovsky / `@heydamir`) — CC-BY-4.0 *(editorial craft system, spacing/typography tokens, and anti-slop review passes)*
 - **radix-ui** (`1.8.4`) — MIT License
 - **lucide-react** (`1.89.0`) — ISC License

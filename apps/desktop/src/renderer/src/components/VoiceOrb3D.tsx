@@ -1,12 +1,14 @@
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Float, Lightformer, MeshDistortMaterial, Sparkles } from "@react-three/drei";
+import { Component, useEffect, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import * as THREE from "three";
+import { Mic } from "lucide-react";
 import type { PillStatus } from "../../../shared/ipc.js";
 import { SPRING_SMOOTH, UNSLOP_EASE } from "../design/motion.js";
+import { useResolvedTheme } from "../design/theme.js";
+import Orb from "./react-bits/Orb.js";
+import { StatusMark } from "./react-bits/StatusMark.js";
 
 export type OrbVisualState = PillStatus;
+export type OrbBackdrop = "bg" | "surface" | "surface-2";
 
 interface VoiceOrb3DProps {
   state: OrbVisualState;
@@ -14,157 +16,200 @@ interface VoiceOrb3DProps {
   lowPower?: boolean;
   onClick?: () => void;
   size?: number;
+  backdrop?: OrbBackdrop;
 }
 
-const STATE_COLORS: Record<
-  OrbVisualState,
-  { core: string; emissive: string; rim: string; distort: number; speed: number }
-> = {
-  idle: {
-    core: "#1b1411",
-    emissive: "#d97b24",
-    rim: "#f3c189",
-    distort: 0.3,
-    speed: 1.15,
+const BACKDROP_HEX: Record<"light" | "dark", Record<OrbBackdrop, string>> = {
+  light: {
+    bg: "#F6F1E8",
+    surface: "#FFFDF9",
+    "surface-2": "#EBE3D5",
   },
-  listening: {
-    core: "#0e3b38",
-    emissive: "#1d8a82",
-    rim: "#58d5c9",
-    distort: 0.56,
-    speed: 3.1,
-  },
-  processing: {
-    core: "#3a2314",
-    emissive: "#e8923a",
-    rim: "#ffd08e",
-    distort: 0.42,
-    speed: 3.8,
-  },
-  done: {
-    core: "#113628",
-    emissive: "#22a06b",
-    rim: "#6fe3ad",
-    distort: 0.16,
-    speed: 1.5,
-  },
-  error: {
-    core: "#3d1b18",
-    emissive: "#e06c58",
-    rim: "#ff9a8a",
-    distort: 0.34,
-    speed: 2.2,
+  dark: {
+    bg: "#0C0A09",
+    surface: "#161311",
+    "surface-2": "#1F1A17",
   },
 };
 
-function LivingOrbMesh({
+const ORB_PALETTE: Record<
+  "light" | "dark",
+  Record<
+    OrbVisualState,
+    {
+      colors: [string, string, string];
+      speed: number;
+      wobble: number;
+      glow: number;
+      bleed: number;
+      highlight: number;
+      trail: number;
+    }
+  >
+> = {
+  dark: {
+    idle: {
+      colors: ["#E8923A", "#F6C584", "#281910"],
+      speed: 0.65,
+      wobble: 0.75,
+      glow: 1.05,
+      bleed: 0.85,
+      highlight: 0.85,
+      trail: 0.9,
+    },
+    listening: {
+      colors: ["#1D8A82", "#5EEAD4", "#0C2927"],
+      speed: 1.5,
+      wobble: 1.15,
+      glow: 1.25,
+      bleed: 1.15,
+      highlight: 1.2,
+      trail: 1.3,
+    },
+    processing: {
+      colors: ["#E8923A", "#FFD08E", "#2C1D11"],
+      speed: 2.2,
+      wobble: 0.95,
+      glow: 1.15,
+      bleed: 1.0,
+      highlight: 1.35,
+      trail: 1.5,
+    },
+    done: {
+      colors: ["#22A06B", "#6FE3AD", "#102B20"],
+      speed: 0.9,
+      wobble: 0.4,
+      glow: 1.15,
+      bleed: 0.9,
+      highlight: 1.0,
+      trail: 0.9,
+    },
+    error: {
+      colors: ["#B43C2F", "#E8715E", "#2B1412"],
+      speed: 1.3,
+      wobble: 1.1,
+      glow: 1.1,
+      bleed: 0.95,
+      highlight: 1.1,
+      trail: 1.1,
+    },
+  },
+  light: {
+    idle: {
+      colors: ["#C76A15", "#E8923A", "#FFFDF9"],
+      speed: 0.65,
+      wobble: 0.55,
+      glow: 0.58,
+      bleed: 0.16,
+      highlight: 0.9,
+      trail: 0.85,
+    },
+    listening: {
+      colors: ["#0F766E", "#1D8A82", "#FFFDF9"],
+      speed: 1.5,
+      wobble: 0.95,
+      glow: 0.72,
+      bleed: 0.24,
+      highlight: 1.15,
+      trail: 1.2,
+    },
+    processing: {
+      colors: ["#C76A15", "#F59E0B", "#FFFDF9"],
+      speed: 2.1,
+      wobble: 0.75,
+      glow: 0.66,
+      bleed: 0.2,
+      highlight: 1.25,
+      trail: 1.35,
+    },
+    done: {
+      colors: ["#15803D", "#22A06B", "#FFFDF9"],
+      speed: 0.85,
+      wobble: 0.35,
+      glow: 0.62,
+      bleed: 0.16,
+      highlight: 0.9,
+      trail: 0.85,
+    },
+    error: {
+      colors: ["#B43C2F", "#DC5C49", "#FFFDF9"],
+      speed: 1.25,
+      wobble: 0.9,
+      glow: 0.65,
+      bleed: 0.2,
+      highlight: 1.0,
+      trail: 1.0,
+    },
+  },
+};
+
+const BAR_WEIGHTS = [0.48, 0.82, 1.0, 0.78, 0.52];
+
+function OrbCenterCore({
   state,
   audioLevel,
+  size,
 }: {
   state: OrbVisualState;
   audioLevel: number;
+  size: number;
 }) {
-  const groupRef = useRef<THREE.Group>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const materialRef = useRef<any>(null);
-  const smoothedLevel = useRef(0);
-  const targetColor = useMemo(() => new THREE.Color(), []);
-  const targetEmissive = useMemo(() => new THREE.Color(), []);
-
-  useFrame((rootState, delta) => {
-    const dt = Math.min(delta, 0.05);
-    const config = STATE_COLORS[state];
-
-    smoothedLevel.current = THREE.MathUtils.lerp(
-      smoothedLevel.current,
-      state === "listening" ? audioLevel : 0,
-      dt * 12
-    );
-    const levelBoost = smoothedLevel.current;
-
-    if (groupRef.current) {
-      const targetScale =
-        state === "listening"
-          ? 1.07 + levelBoost * 0.28
-          : state === "processing"
-            ? 1.03 + Math.sin(rootState.clock.elapsedTime * 3) * 0.03
-            : state === "done"
-              ? 1.1
-              : 1.0;
-
-      const s = THREE.MathUtils.lerp(groupRef.current.scale.x, targetScale, dt * 8);
-      groupRef.current.scale.setScalar(s);
-
-      // Gentle mouse parallax tilt
-      const px = rootState.pointer.x * 0.25;
-      const py = rootState.pointer.y * 0.2;
-      groupRef.current.rotation.y = THREE.MathUtils.lerp(
-        groupRef.current.rotation.y,
-        px + (state === "processing" ? rootState.clock.elapsedTime * 0.7 : rootState.clock.elapsedTime * 0.12),
-        dt * 4
-      );
-      groupRef.current.rotation.x = THREE.MathUtils.lerp(groupRef.current.rotation.x, -py, dt * 4);
-    }
-
-    if (materialRef.current) {
-      targetColor.set(config.core);
-      targetEmissive.set(config.emissive);
-      materialRef.current.color.lerp(targetColor, dt * 6);
-      materialRef.current.emissive.lerp(targetEmissive, dt * 6);
-      materialRef.current.emissiveIntensity =
-        state === "listening"
-          ? 0.52 + levelBoost * 0.85
-          : state === "processing"
-            ? 0.62
-            : state === "done"
-              ? 0.58
-              : 0.24;
-      materialRef.current.distort = THREE.MathUtils.lerp(
-        materialRef.current.distort,
-        config.distort + levelBoost * 0.28,
-        dt * 7
-      );
-      materialRef.current.speed = config.speed + levelBoost * 2.2;
-    }
-  });
+  const coreDiameter = Math.max(44, Math.round(size * 0.25));
+  const accentColor =
+    state === "listening"
+      ? "var(--accent-2)"
+      : state === "done"
+        ? "#22a06b"
+        : state === "error"
+          ? "var(--danger)"
+          : "var(--accent)";
 
   return (
-    <group ref={groupRef}>
-      <Float speed={state === "idle" ? 1.6 : 2.6} rotationIntensity={0.22} floatIntensity={0.28}>
-        <mesh>
-          <sphereGeometry args={[1.18, 48, 48]} />
-          <MeshDistortMaterial
-            ref={materialRef}
-            color={STATE_COLORS[state].core}
-            emissive={STATE_COLORS[state].emissive}
-            emissiveIntensity={0.35}
-            roughness={0.22}
-            metalness={0.68}
-            clearcoat={0.75}
-            clearcoatRoughness={0.18}
-            distort={STATE_COLORS[state].distort}
-            speed={STATE_COLORS[state].speed}
-          />
-        </mesh>
-      </Float>
-
-      {state === "processing" && (
-        <Sparkles
-          count={26}
-          scale={3.1}
-          size={2.8}
-          speed={0.9}
-          opacity={0.75}
-          color="#ffd08e"
+    <div
+      className="pointer-events-none relative z-10 flex items-center justify-center rounded-full border shadow-sm transition-colors duration-200"
+      style={{
+        width: coreDiameter,
+        height: coreDiameter,
+        backgroundColor: "var(--surface)",
+        borderColor: state === "listening" ? "var(--accent-2)" : "var(--border-subtle)",
+      }}
+    >
+      {state === "listening" ? (
+        <span className="flex items-center gap-[3px]" aria-hidden="true">
+          {BAR_WEIGHTS.map((weight, index) => {
+            const barHeight = Math.round(6 + Math.min(1, audioLevel) * 14 * weight);
+            return (
+              <span
+                key={index}
+                className="w-[2.5px] rounded-full transition-[height] duration-75"
+                style={{
+                  height: `${barHeight}px`,
+                  backgroundColor: "var(--accent-2)",
+                }}
+              />
+            );
+          })}
+        </span>
+      ) : state === "processing" ? (
+        <StatusMark status="running" color="var(--accent)" size={18} />
+      ) : state === "done" ? (
+        <StatusMark status="done" doneColor="#22a06b" size={18} />
+      ) : state === "error" ? (
+        <StatusMark status="failed" errorColor="var(--danger)" size={18} />
+      ) : (
+        <Mic
+          className="h-4 w-4 transition-transform duration-150 group-hover:scale-110"
+          strokeWidth={1.6}
+          style={{ color: accentColor }}
         />
       )}
-    </group>
+    </div>
   );
 }
 
 /**
  * Lightweight 2D SVG/CSS fallback orb used when "Low-power visuals" or "Reduced Motion" is enabled,
- * or on environments without WebGL.
+ * or on environments without WebGL2.
  */
 function VoiceOrb2DFallback({
   state,
@@ -186,49 +231,36 @@ function VoiceOrb2DFallback({
           ? "var(--danger)"
           : "var(--accent)";
 
-  const scale = state === "listening" ? 1 + audioLevel * 0.14 : state === "done" ? 1.06 : 1;
+  const scale = state === "listening" ? 1 + audioLevel * 0.1 : state === "done" ? 1.04 : 1;
 
   return (
     <motion.button
       type="button"
       onClick={onClick}
-      aria-label="Voice instrument orb"
+      aria-label="Voice instrument orb — click to dictate"
       animate={
         state === "error"
           ? { x: [0, -4, 4, -2, 0] }
           : { scale, x: 0 }
       }
       transition={{ duration: 0.22, ease: UNSLOP_EASE }}
-      className="relative flex cursor-pointer items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+      className="group relative flex cursor-pointer items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
       style={{ width: size, height: size }}
     >
       <motion.span
         animate={{
-          scale: state === "listening" ? 1 + audioLevel * 0.1 : 1,
-          opacity: state === "listening" ? 0.55 : 0.2,
+          scale: state === "listening" ? 1 + audioLevel * 0.08 : 1,
+          opacity: state === "listening" ? 0.55 : 0.25,
         }}
         transition={SPRING_SMOOTH}
         className="pointer-events-none absolute inset-4 rounded-full border"
         style={{ borderColor: accentColor }}
       />
-      <motion.div
-        animate={{ rotate: state === "processing" ? 360 : 0 }}
-        transition={
-          state === "processing"
-            ? { repeat: Infinity, duration: 3.6, ease: "linear" }
-            : SPRING_SMOOTH
-        }
-        className="relative flex h-[64%] w-[64%] items-center justify-center rounded-full border"
-        style={{
-          backgroundColor: "var(--surface-2)",
-          borderColor: accentColor,
-        }}
-      >
-        <span
-          className="h-3 w-3 rounded-full"
-          style={{ backgroundColor: accentColor }}
-        />
-      </motion.div>
+      <span
+        className="pointer-events-none absolute inset-10 rounded-full border"
+        style={{ borderColor: "var(--border-subtle)" }}
+      />
+      <OrbCenterCore state={state} audioLevel={audioLevel} size={size} />
     </motion.button>
   );
 }
@@ -250,17 +282,19 @@ class OrbErrorBoundary extends Component<
 }
 
 /**
- * Hero interactive 3D Voice Orb with strict desktop performance controls:
- * caps DPR at 1.5, pauses WebGL when hidden or idle+unfocused, and swaps cleanly
- * to 2D when Low-power visuals is turned on.
+ * Hero Voice Instrument powered by React Bits WebGL2 acoustic ring shader (`Orb.tsx`),
+ * calibrated for both Warm Obsidian dark and Khadi light paper, with DPR caps and
+ * automatic idle pause when unfocused.
  */
 export function VoiceOrb3D({
   state,
   audioLevel,
   lowPower = false,
   onClick,
-  size = 240,
+  size = 224,
+  backdrop = "surface",
 }: VoiceOrb3DProps) {
+  const theme = useResolvedTheme();
   const [isVisible, setIsVisible] = useState(
     typeof document !== "undefined" ? !document.hidden : true
   );
@@ -302,8 +336,10 @@ export function VoiceOrb3D({
     return fallback2D;
   }
 
-  // Keep 1 resting demand frame when unfocused+idle so WebGL renders frame 1 cleanly without background loops
-  const pauseCanvas = !isVisible || (!isFocused && state === "idle");
+  const pauseOrb = !isVisible || (!isFocused && state === "idle");
+  const palette = ORB_PALETTE[theme][state];
+  const backgroundHex = BACKDROP_HEX[theme][backdrop];
+  const levelBoost = state === "listening" ? Math.min(1, audioLevel) : 0;
 
   return (
     <OrbErrorBoundary fallback={fallback2D}>
@@ -317,71 +353,38 @@ export function VoiceOrb3D({
             onClick?.();
           }
         }}
-        aria-label="Interactive 3D voice orb — click to dictate"
-        animate={
-          state === "error"
-            ? { x: [0, -4, 4, -2, 0] }
-            : { x: 0 }
-        }
-        transition={SPRING_SNAPPY_FALLBACK}
-        className="relative cursor-pointer select-none rounded-full focus:outline-none focus-visible:ring-2"
+        aria-label="Interactive acoustic voice orb — click to dictate"
+        animate={state === "error" ? { x: [0, -4, 4, -2, 0] } : { x: 0 }}
+        transition={{ duration: 0.32, ease: UNSLOP_EASE }}
+        className="group relative flex cursor-pointer select-none items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
         style={{
           width: size,
           height: size,
-          borderColor: "var(--ring)",
         }}
       >
-        <Canvas
-          dpr={[1, 1.5]}
-          frameloop={pauseCanvas ? "demand" : "always"}
-          camera={{ position: [0, 0, 3.65], fov: 40 }}
-          gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
-        >
-          <OrbDemandInvalidator trigger={`${state}:${pauseCanvas}:${size}`} />
-          <ambientLight intensity={0.55} />
-          <pointLight
-            position={[2.5, 2.5, 3]}
-            intensity={18}
-            color={state === "listening" ? "#58d5c9" : "#f5a552"}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-full">
+          <Orb
+            colors={palette.colors}
+            backgroundColor={backgroundHex}
+            size={0.92 + levelBoost * 0.1}
+            glow={palette.glow + levelBoost * 0.45}
+            bleed={palette.bleed}
+            wobble={palette.wobble + levelBoost * 1.25}
+            highlight={palette.highlight + levelBoost * 0.35}
+            trail={palette.trail}
+            speed={palette.speed + levelBoost * 2.1}
+            hoverIntensity={0.65}
+            forceHoverState={state === "listening" || state === "processing"}
+            followCursor={true}
+            clickPulse={true}
+            intro={false}
+            paused={pauseOrb}
+            dpr={1.5}
           />
-          <pointLight
-            position={[-2.5, -1.8, 2]}
-            intensity={9}
-            color={state === "processing" ? "#ffcf8c" : "#1d8a82"}
-          />
-          {/* Procedural lighting environment (100% offline, baked once cleanly) */}
-          <Environment resolution={64} frames={1}>
-            <Lightformer
-              form="circle"
-              intensity={2.4}
-              position={[3, 3, 2]}
-              scale={3}
-              color="#ffcf99"
-            />
-            <Lightformer
-              form="ring"
-              intensity={1.4}
-              position={[-3, -2, 2]}
-              scale={3}
-              color="#43b5ab"
-            />
-          </Environment>
-          <LivingOrbMesh state={state} audioLevel={audioLevel} />
-        </Canvas>
+        </div>
+
+        <OrbCenterCore state={state} audioLevel={audioLevel} size={size} />
       </motion.div>
     </OrbErrorBoundary>
   );
 }
-
-function OrbDemandInvalidator({ trigger }: { trigger: string }) {
-  const invalidate = useThree((s) => s.invalidate);
-  useEffect(() => {
-    invalidate();
-  }, [invalidate, trigger]);
-  return null;
-}
-
-const SPRING_SNAPPY_FALLBACK = {
-  duration: 0.35,
-  ease: "easeInOut" as const,
-};

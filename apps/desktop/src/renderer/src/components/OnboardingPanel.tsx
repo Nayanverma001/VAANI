@@ -23,6 +23,7 @@ import { classifyMicrophoneError } from "../audio/retry-queue.js";
 import { SPRING_SMOOTH } from "../design/motion.js";
 import { VaaniLogo } from "./VaaniLogo.js";
 import { Button } from "./ui/button.js";
+import { VaaniSelect } from "./ui/vaani-select.js";
 
 interface OnboardingPanelProps {
   settings: AppSettings;
@@ -234,72 +235,57 @@ export function OnboardingPanel({
 
       {/* Quick setup controls */}
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="block space-y-1">
-          <span className="text-[11px]" style={{ color: "var(--muted)" }}>
+        <div className="space-y-1">
+          <span className="block text-[11px]" style={{ color: "var(--muted)" }}>
             Type output in
           </span>
-          <select
+          <VaaniSelect
+            ariaLabel="Type output in"
+            className="w-full"
+            minMenuWidth={190}
             value={settings.outputLanguage}
-            onChange={(e) => void onUpdateSettings({ outputLanguage: e.target.value })}
-            className="w-full rounded-xl border px-3 py-2 text-xs outline-none"
-            style={{
-              backgroundColor: "var(--surface-2)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text)",
-            }}
-          >
-            <option value={SAME_AS_SPOKEN_CODE}>Same as spoken</option>
-            {SUPPORTED_LANGUAGES.map((lang) => (
-              <option key={lang.code} value={lang.code}>
-                {lang.name}
-              </option>
-            ))}
-          </select>
-        </label>
+            onValueChange={(val) => void onUpdateSettings({ outputLanguage: val })}
+            options={[
+              { value: SAME_AS_SPOKEN_CODE, label: "Same as spoken" },
+              ...SUPPORTED_LANGUAGES.map((lang) => ({
+                value: lang.code,
+                label: lang.name,
+              })),
+            ]}
+          />
+        </div>
 
-        <label className="block space-y-1">
-          <span className="text-[11px]" style={{ color: "var(--muted)" }}>
+        <div className="space-y-1">
+          <span className="block text-[11px]" style={{ color: "var(--muted)" }}>
             Script
           </span>
-          <select
+          <VaaniSelect
+            ariaLabel="Output script"
+            className="w-full"
             disabled={!canUseRoman}
             value={settings.outputScript}
-            onChange={(e) =>
-              void onUpdateSettings({ outputScript: e.target.value as OutputScript })
+            onValueChange={(val) =>
+              void onUpdateSettings({ outputScript: val as OutputScript })
             }
-            className="w-full rounded-xl border px-3 py-2 text-xs outline-none disabled:opacity-50"
-            style={{
-              backgroundColor: "var(--surface-2)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text)",
-            }}
-          >
-            <option value="native">Native script</option>
-            <option value="roman">Roman (Hinglish)</option>
-          </select>
-        </label>
+            options={[
+              { value: "native", label: "Native script" },
+              { value: "roman", label: "Roman (Hinglish)" },
+            ]}
+          />
+        </div>
 
-        <label className="block space-y-1">
-          <span className="text-[11px]" style={{ color: "var(--muted)" }}>
+        <div className="space-y-1">
+          <span className="block text-[11px]" style={{ color: "var(--muted)" }}>
             Speak shortcut
           </span>
-          <select
+          <VaaniSelect
+            ariaLabel="Speak shortcut"
+            className="w-full"
             value={settings.hotkey}
-            onChange={(e) => void onUpdateSettings({ hotkey: e.target.value })}
-            className="w-full rounded-xl border px-3 py-2 text-xs outline-none"
-            style={{
-              backgroundColor: "var(--surface-2)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text)",
-            }}
-          >
-            {SUPPORTED_HOTKEY_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            onValueChange={(val) => void onUpdateSettings({ hotkey: val })}
+            options={SUPPORTED_HOTKEY_OPTIONS}
+          />
+        </div>
       </div>
 
       {/* Footer finish bar */}

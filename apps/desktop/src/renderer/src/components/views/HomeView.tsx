@@ -32,6 +32,7 @@ import { RubberSegment } from "../react-bits/RubberSegment.js";
 import SpecularButton from "../react-bits/SpecularButton.js";
 import { StatusMark } from "../react-bits/StatusMark.js";
 import { Button } from "../ui/button.js";
+import { VaaniSelect } from "../ui/vaani-select.js";
 
 interface HomeViewProps {
   settings: AppSettings;
@@ -259,26 +260,23 @@ export function HomeView({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <select
-                  aria-label="Output language"
+                <VaaniSelect
+                  ariaLabel="Output language"
+                  size="sm"
+                  className="max-w-[175px]"
+                  minMenuWidth={210}
                   value={settings.outputLanguage}
-                  onChange={(e) =>
-                    void onUpdateSettings({ outputLanguage: e.target.value })
+                  onValueChange={(next) =>
+                    void onUpdateSettings({ outputLanguage: next })
                   }
-                  className="max-w-[170px] cursor-pointer truncate rounded-lg border px-2.5 py-1 text-xs font-medium [transition:border-color_150ms_ease,background-color_150ms_ease] hover:border-[var(--accent)]/55 outline-none"
-                  style={{
-                    backgroundColor: "var(--surface-2)",
-                    borderColor: "var(--border-subtle)",
-                    color: "var(--text)",
-                  }}
-                >
-                  <option value={SAME_AS_SPOKEN_CODE}>Same as spoken</option>
-                  {SUPPORTED_LANGUAGES.map((lang) => (
-                    <option key={lang.code} value={lang.code}>
-                      {lang.name} ({lang.nativeName})
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: SAME_AS_SPOKEN_CODE, label: "Same as spoken" },
+                    ...SUPPORTED_LANGUAGES.map((lang) => ({
+                      value: lang.code,
+                      label: `${lang.name} (${lang.nativeName})`,
+                    })),
+                  ]}
+                />
 
                 <RubberSegment
                   size="sm"

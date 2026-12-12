@@ -24,6 +24,7 @@ import { RubberSegment } from "../react-bits/RubberSegment.js";
 import { SquishSwitch } from "../react-bits/SquishSwitch.js";
 import { StatusMark } from "../react-bits/StatusMark.js";
 import { Button } from "../ui/button.js";
+import { VaaniSelect } from "../ui/vaani-select.js";
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -102,29 +103,20 @@ export function SettingsView({
         <h2 className="font-display text-[17px] font-normal tracking-wider">Shortcut and microphone</h2>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block space-y-1.5">
-            <span className="text-xs" style={{ color: "var(--muted)" }}>
+          <div className="space-y-1.5">
+            <span className="block text-xs" style={{ color: "var(--muted)" }}>
               Global dictation key
             </span>
-            <select
+            <VaaniSelect
+              ariaLabel="Global dictation key"
+              className="w-full"
               value={settings.hotkey}
-              onChange={(e) =>
-                void onUpdateSettings({ hotkey: e.target.value }, "Hotkey updated.")
+              onValueChange={(val) =>
+                void onUpdateSettings({ hotkey: val }, "Hotkey updated.")
               }
-              className="w-full rounded-lg border px-3 py-2 text-xs font-medium outline-none focus:border-[var(--accent)]"
-              style={{
-                backgroundColor: "var(--surface-2)",
-                borderColor: "var(--border-subtle)",
-                color: "var(--text)",
-              }}
-            >
-              {SUPPORTED_HOTKEY_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={SUPPORTED_HOTKEY_OPTIONS}
+            />
+          </div>
 
           <div className="space-y-1.5">
             <span className="block text-xs" style={{ color: "var(--muted)" }}>
@@ -146,7 +138,7 @@ export function SettingsView({
           </div>
         </div>
 
-        <label className="block space-y-1.5">
+        <div className="space-y-1.5">
           <span className="flex items-center justify-between text-xs" style={{ color: "var(--muted)" }}>
             <span>Microphone input</span>
             <button
@@ -157,31 +149,27 @@ export function SettingsView({
               <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} /> Refresh list
             </button>
           </span>
-          <select
+          <VaaniSelect
+            ariaLabel="Microphone input"
+            className="w-full"
             value={settings.micDeviceId}
-            onChange={(e) =>
-              void onUpdateSettings({ micDeviceId: e.target.value }, "Microphone updated.")
+            onValueChange={(val) =>
+              void onUpdateSettings({ micDeviceId: val }, "Microphone updated.")
             }
-            className="w-full rounded-lg border px-3 py-2 text-xs font-medium outline-none focus:border-[var(--accent)]"
-            style={{
-              backgroundColor: "var(--surface-2)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text)",
-            }}
-          >
-            <option value="default">System default microphone</option>
-            {session.devices.map((mic) => (
-              <option key={mic.deviceId} value={mic.deviceId}>
-                {mic.label}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: "default", label: "System default microphone" },
+              ...session.devices.map((mic) => ({
+                value: mic.deviceId,
+                label: mic.label,
+              })),
+            ]}
+          />
           {session.devices.length === 0 && (
             <span className="block text-xs" style={{ color: "var(--accent)" }}>
               No microphone detected — plug one in or allow mic access in OS Privacy Settings
             </span>
           )}
-        </label>
+        </div>
 
         <div className="space-y-1.5">
           <span className="block text-xs" style={{ color: "var(--muted)" }}>

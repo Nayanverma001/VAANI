@@ -13,6 +13,7 @@ import {
 import { SPRING_SMOOTH } from "../design/motion.js";
 import { SquishSwitch } from "./react-bits/SquishSwitch.js";
 import { Button } from "./ui/button.js";
+import { VaaniSelect } from "./ui/vaani-select.js";
 
 interface StylesPanelProps {
   customStyles: CustomStyle[];
@@ -164,23 +165,13 @@ export function StylesPanel({
               color: "var(--text)",
             }}
           />
-          <select
-            aria-label="Base writing style"
+          <VaaniSelect
+            ariaLabel="Base writing style"
+            className="w-full sm:col-span-3"
             value={baseStyle}
-            onChange={(e) => setBaseStyle(e.target.value as WritingStyle)}
-            className="rounded-xl border px-2.5 py-2 text-xs outline-none sm:col-span-3"
-            style={{
-              backgroundColor: "var(--surface-2)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text)",
-            }}
-          >
-            {BASE_STYLES.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+            onValueChange={(val) => setBaseStyle(val as WritingStyle)}
+            options={BASE_STYLES}
+          />
           <input
             type="text"
             value={instructions}
@@ -292,11 +283,12 @@ export function StylesPanel({
               color: "var(--text)",
             }}
           />
-          <select
-            aria-label="Rule writing style"
+          <VaaniSelect
+            ariaLabel="Rule writing style"
+            className="w-full sm:col-span-3"
+            minMenuWidth={200}
             value={ruleCustomStyleId ? `custom:${ruleCustomStyleId}` : ruleWritingStyle}
-            onChange={(e) => {
-              const val = e.target.value;
+            onValueChange={(val) => {
               if (val.startsWith("custom:")) {
                 setRuleCustomStyleId(val.slice(7));
                 setRuleWritingStyle("");
@@ -305,44 +297,33 @@ export function StylesPanel({
                 setRuleWritingStyle(val as WritingStyle | "");
               }
             }}
-            className="rounded-xl border px-2.5 py-2 text-xs outline-none sm:col-span-3"
-            style={{
-              backgroundColor: "var(--surface-2)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text)",
-            }}
-          >
-            <option value="">Default tone</option>
-            {BASE_STYLES.map((item) => (
-              <option key={item.value} value={item.value}>
-                Tone: {item.label}
-              </option>
-            ))}
-            {customStyles.map((style) => (
-              <option key={style.id} value={`custom:${style.id}`}>
-                Custom: {style.name}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Rule output language"
+            options={[
+              { value: "", label: "Default tone" },
+              ...BASE_STYLES.map((item) => ({
+                value: item.value,
+                label: `Tone: ${item.label}`,
+              })),
+              ...customStyles.map((style) => ({
+                value: `custom:${style.id}`,
+                label: `Custom: ${style.name}`,
+              })),
+            ]}
+          />
+          <VaaniSelect
+            ariaLabel="Rule output language"
+            className="w-full sm:col-span-3"
+            minMenuWidth={185}
             value={ruleLanguage}
-            onChange={(e) => setRuleLanguage(e.target.value)}
-            className="rounded-xl border px-2.5 py-2 text-xs outline-none sm:col-span-3"
-            style={{
-              backgroundColor: "var(--surface-2)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text)",
-            }}
-          >
-            <option value="">Any language</option>
-            <option value="auto">Same as spoken</option>
-            {SUPPORTED_LANGUAGES.map((lang) => (
-              <option key={lang.code} value={lang.code}>
-                {lang.name}
-              </option>
-            ))}
-          </select>
+            onValueChange={setRuleLanguage}
+            options={[
+              { value: "", label: "Any language" },
+              { value: "auto", label: "Same as spoken" },
+              ...SUPPORTED_LANGUAGES.map((lang) => ({
+                value: lang.code,
+                label: lang.name,
+              })),
+            ]}
+          />
           <Button type="submit" disabled={savingRule || !appPattern.trim()} className="h-9 sm:col-span-2">
             <Plus className="h-3.5 w-3.5" /> Add Rule
           </Button>

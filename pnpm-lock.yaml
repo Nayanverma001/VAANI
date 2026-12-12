@@ -38,6 +38,9 @@ importers:
       '@fontsource/jetbrains-mono':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/lobster':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/noto-sans-devanagari':
         specifier: ^5.3.2
         version: 5.3.2
@@ -499,6 +502,9 @@ packages:
 
   '@fontsource/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-3OfoLKmS/+uhTMWUhJRlrzkw/1L0fFQ76nMa6KEa4XooF2vI1h8kFIf2G7LOt9GMiYnXWHBfFKwDjrpjqy/5bQ==}
+
+  '@fontsource/lobster@5.3.1':
+    resolution: {integrity: sha512-y4FQ0t0JMO/F8ay9NzqGhHDS506x66YAV8LdDaMR39xwPIcDlZ24ZOx2ql/XsIViYNKUv8XaAxewlPGC8Yk7PQ==}
 
   '@fontsource/noto-sans-devanagari@5.3.2':
     resolution: {integrity: sha512-+Xavw/t+nCMCdfY/SF0HSkObUjBK09I60fKTy4JMK8jEHKy1ihXJksO47qyiwN9ZH3JviQubvIKJCA3yfHiPHA==}
@@ -4330,6 +4336,8 @@ snapshots:
   '@fontsource/instrument-sans@5.3.1': {}
 
   '@fontsource/jetbrains-mono@5.3.1': {}
+
+  '@fontsource/lobster@5.3.1': {}
 
   '@fontsource/noto-sans-devanagari@5.3.2': {}
 

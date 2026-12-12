@@ -8,7 +8,7 @@
 
 ## Download & Install (Windows x64)
 
-- **Latest Release (`v0.1.0`):** Download `Vaani-Setup-0.1.0-x64.exe` from [GitHub Releases](https://github.com/Nayanverma001/flow/releases).
+- **Latest Release (`v0.1.0`):** Download `Vaani-Setup-0.1.0-x64.exe` from [GitHub Releases](https://github.com/Nayanverma001/VAANI/releases).
 - **Zero-Quota BYOK Setup:** Launch **Vaani**, open **Setup guide** (or **Settings -> Privacy and startup**), and click **Import .env keys** to encrypt your own `SARVAM_API_KEY`, `GROQ_API_KEY`, and `GEMINI_API_KEY` directly into the Windows Credential Manager / OS Keychain.
 
 > [!WARNING]

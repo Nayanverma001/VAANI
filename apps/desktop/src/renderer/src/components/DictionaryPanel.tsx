@@ -48,7 +48,7 @@ export function DictionaryPanel({ entries, onAdd, onDelete }: DictionaryPanelPro
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-12">
+    <div className="mx-auto max-w-4xl space-y-6 pb-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight">Dictionary</h1>
@@ -81,9 +81,8 @@ export function DictionaryPanel({ entries, onAdd, onDelete }: DictionaryPanelPro
       </div>
 
       <section
-        className="space-y-4 rounded-2xl border p-5"
+        className="vaani-glass space-y-4 rounded-2xl border p-5"
         style={{
-          backgroundColor: "var(--surface)",
           borderColor: "var(--border-subtle)",
         }}
       >
@@ -161,7 +160,7 @@ export function DictionaryPanel({ entries, onAdd, onDelete }: DictionaryPanelPro
                   type="button"
                   onClick={() => void onDelete(entry.id)}
                   aria-label={`Remove ${entry.term}`}
-                  className="cursor-pointer opacity-60 [transition:opacity_150ms_ease] hover:opacity-100"
+                  className="cursor-pointer rounded-md p-1 opacity-60 [transition:opacity_150ms_ease,color_150ms_ease,background-color_150ms_ease,transform_140ms_ease] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] hover:opacity-100 active:scale-95"
                 >
                   <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
                 </button>

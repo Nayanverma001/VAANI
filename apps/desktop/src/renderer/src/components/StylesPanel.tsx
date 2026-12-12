@@ -119,7 +119,7 @@ export function StylesPanel({
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-12">
+    <div className="mx-auto max-w-4xl space-y-6 pb-24">
       <div>
         <h1 className="font-display text-2xl font-semibold tracking-tight">Styles &amp; app rules</h1>
         <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
@@ -129,9 +129,8 @@ export function StylesPanel({
 
       {/* Custom Writing Styles */}
       <section
-        className="space-y-4 rounded-2xl border p-5"
+        className="vaani-glass space-y-4 rounded-2xl border p-5"
         style={{
-          backgroundColor: "var(--surface)",
           borderColor: "var(--border-subtle)",
         }}
       >
@@ -217,7 +216,7 @@ export function StylesPanel({
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={SPRING_SMOOTH}
-                  className="flex items-start justify-between gap-2 rounded-xl border p-3.5 text-xs"
+                  className="flex items-start justify-between gap-2 rounded-xl border p-3.5 text-xs [transition:transform_140ms_ease,border-color_150ms_ease,background-color_150ms_ease] hover:-translate-y-[1px] hover:border-[var(--accent)]"
                   style={{
                     backgroundColor: active ? "var(--accent-soft)" : "var(--surface-2)",
                     borderColor: active ? "var(--accent)" : "var(--border-subtle)",
@@ -226,10 +225,10 @@ export function StylesPanel({
                   <button
                     type="button"
                     onClick={() => void onSelectCustomStyle(active ? undefined : style.id)}
-                    className="flex-1 text-left"
+                    className="flex-1 cursor-pointer text-left"
                   >
                     <div className="flex items-center gap-1.5 font-semibold">
-                      {active && <Check className="h-3.5 w-3.5 text-emerald-500" />}
+                      {active && <Check className="h-3.5 w-3.5" style={{ color: "var(--accent)" }} />}
                       <span>{style.name}</span>
                       <span
                         className="rounded-full border px-1.5 py-0.5 text-[10px] font-normal"
@@ -246,7 +245,7 @@ export function StylesPanel({
                     type="button"
                     onClick={() => void onDeleteCustomStyle(style.id)}
                     title={`Delete ${style.name}`}
-                    className="rounded-lg p-1 opacity-60 hover:opacity-100"
+                    className="cursor-pointer rounded-lg p-1 opacity-60 [transition:opacity_150ms_ease,color_150ms_ease,background-color_150ms_ease,transform_140ms_ease] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] hover:opacity-100 active:scale-95"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -259,9 +258,8 @@ export function StylesPanel({
 
       {/* Per-App Automatic Style Rules */}
       <section
-        className="space-y-4 rounded-2xl border p-5"
+        className="vaani-glass space-y-4 rounded-2xl border p-5"
         style={{
-          backgroundColor: "var(--surface)",
           borderColor: "var(--border-subtle)",
         }}
       >
@@ -413,7 +411,7 @@ export function StylesPanel({
                     type="button"
                     onClick={() => void onDeleteAppRule(rule.id)}
                     aria-label={`Remove ${rule.label}`}
-                    className="cursor-pointer rounded-lg p-1.5 opacity-60 [transition:opacity_150ms_ease] hover:opacity-100"
+                    className="cursor-pointer rounded-lg p-1.5 opacity-60 [transition:opacity_150ms_ease,color_150ms_ease,background-color_150ms_ease,transform_140ms_ease] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] hover:opacity-100 active:scale-95"
                   >
                     <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
                   </button>

@@ -27,7 +27,6 @@ import { formatHotkeyLabel } from "../../design/format.js";
 import { SPRING_SNAPPY } from "../../design/motion.js";
 import { useResolvedTheme } from "../../design/theme.js";
 import type { DictationSession } from "../../hooks/useDictationSession.js";
-import { ShapeWavesBanner } from "../ShapeWavesBanner.js";
 import { VoiceOrb3D } from "../VoiceOrb3D.js";
 import { RubberSegment } from "../react-bits/RubberSegment.js";
 import SpecularButton from "../react-bits/SpecularButton.js";
@@ -100,9 +99,6 @@ export function HomeView({
   }
 
   const isDark = resolvedTheme === "dark";
-  const frostedSurface = isDark
-    ? "rgba(13, 13, 17, 0.82)"
-    : "rgba(241, 242, 246, 0.84)";
 
   const specularPalette = isDark
     ? {
@@ -119,30 +115,14 @@ export function HomeView({
       };
 
   return (
-    <div className="relative flex min-h-full w-full flex-col justify-between overflow-hidden px-6 pt-5 pb-20 lg:px-10">
-      {/* Full-page interactive ShapeWaves WebGPU background */}
-      <div className="absolute inset-0 z-0">
-        <ShapeWavesBanner
-          theme={resolvedTheme}
-          state={session.orbState}
-          audioLevel={session.audioLevel}
-          lowPower={settings.lowPowerVisuals}
-          text="Vaani"
-          textY={0.26}
-          textSize={0.28}
-        />
-      </div>
-
-      {/* Minimal top status indicators only */}
-      <div className="relative z-10 flex items-center justify-between">
+    <div className="flex min-h-screen w-full flex-col justify-between px-6 pt-5 pb-20 lg:px-10">
+      {/* Minimal top status indicators */}
+      <div className="flex items-center justify-between">
         <div>
           {(!session.isOnline || session.queuedClips.length > 0 || hotkeyStatus.error) && (
             <div
-              className="flex items-center gap-2 rounded-full border px-3 py-1 text-xs backdrop-blur-md"
-              style={{
-                backgroundColor: frostedSurface,
-                borderColor: "var(--border-subtle)",
-              }}
+              className="vaani-glass flex items-center gap-2 rounded-full border px-3 py-1 text-xs"
+              style={{ borderColor: "var(--border-subtle)" }}
             >
               {!session.isOnline ? (
                 <WifiOff className="h-3.5 w-3.5" strokeWidth={1.5} style={{ color: "var(--accent)" }} />
@@ -170,9 +150,8 @@ export function HomeView({
         </div>
 
         <span
-          className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium backdrop-blur-md"
+          className="vaani-glass inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
           style={{
-            backgroundColor: frostedSurface,
             borderColor: session.isRecording
               ? "var(--accent-2)"
               : "var(--border-subtle)",
@@ -203,14 +182,11 @@ export function HomeView({
       </div>
 
       {/* Lower Frosted Studio Console floating cleanly over full-page waves */}
-      <div className="relative z-10 mx-auto mt-auto grid w-full max-w-5xl items-stretch gap-4 pt-56 lg:grid-cols-12">
+      <div className="mx-auto mt-auto grid w-full max-w-5xl items-stretch gap-4 pt-52 lg:grid-cols-12">
         {/* Acoustic Orb + Core Dictation Controls */}
         <section
-          className="flex flex-col justify-between space-y-4 rounded-2xl border p-5 backdrop-blur-xl lg:col-span-6"
-          style={{
-            backgroundColor: frostedSurface,
-            borderColor: "var(--border-subtle)",
-          }}
+          className="vaani-glass flex flex-col justify-between space-y-4 rounded-2xl border p-5 lg:col-span-6"
+          style={{ borderColor: "var(--border-subtle)" }}
         >
           <div className="my-auto flex flex-wrap items-center gap-5">
             <VoiceOrb3D
@@ -288,7 +264,7 @@ export function HomeView({
                   onChange={(e) =>
                     void onUpdateSettings({ outputLanguage: e.target.value })
                   }
-                  className="max-w-[170px] cursor-pointer truncate rounded-lg border px-2.5 py-1 text-xs font-medium outline-none"
+                  className="max-w-[170px] cursor-pointer truncate rounded-lg border px-2.5 py-1 text-xs font-medium [transition:border-color_150ms_ease,background-color_150ms_ease] hover:border-[var(--accent)]/55 outline-none"
                   style={{
                     backgroundColor: "var(--surface-2)",
                     borderColor: "var(--border-subtle)",
@@ -334,7 +310,7 @@ export function HomeView({
                         activeCustomStyleId: undefined,
                       })
                     }
-                    className="cursor-pointer rounded-md border px-2 py-0.5 font-medium [transition:color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease]"
+                    className="cursor-pointer rounded-md border px-2 py-0.5 font-medium [transition:transform_140ms_ease,color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease] hover:-translate-y-[1px] hover:border-[var(--accent)]/60 hover:text-[var(--text)] active:scale-[0.97]"
                     style={{
                       backgroundColor: active ? "var(--accent-soft)" : "var(--surface-2)",
                       borderColor: active ? "var(--accent)" : "var(--border-subtle)",
@@ -357,7 +333,7 @@ export function HomeView({
                     onClick={() =>
                       void onUpdateSettings({ correctionLevel: item.value })
                     }
-                    className="cursor-pointer rounded-md border px-2 py-0.5 font-medium [transition:color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease]"
+                    className="cursor-pointer rounded-md border px-2 py-0.5 font-medium [transition:transform_140ms_ease,color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease] hover:-translate-y-[1px] hover:border-[var(--accent)]/60 hover:bg-[var(--surface-2)] hover:text-[var(--text)] active:scale-[0.97]"
                     style={{
                       backgroundColor: active ? "var(--surface-2)" : "transparent",
                       borderColor: active ? "var(--accent)" : "var(--border-subtle)",
@@ -375,11 +351,8 @@ export function HomeView({
         {/* Minimal Try Box & Live Transcript Comparison */}
         <aside className="flex flex-col justify-between gap-4 lg:col-span-6">
           <div
-            className="rounded-2xl border p-4 backdrop-blur-xl"
-            style={{
-              backgroundColor: frostedSurface,
-              borderColor: "var(--border-subtle)",
-            }}
+            className="vaani-glass rounded-2xl border p-4"
+            style={{ borderColor: "var(--border-subtle)" }}
           >
             <textarea
               data-flow-try-box="true"
@@ -397,9 +370,8 @@ export function HomeView({
           </div>
 
           <div
-            className="flex-1 space-y-2.5 rounded-2xl border p-4 text-xs backdrop-blur-xl"
+            className="vaani-glass flex-1 space-y-2.5 rounded-2xl border p-4 text-xs"
             style={{
-              backgroundColor: frostedSurface,
               borderColor: session.errorNote ? "var(--danger)" : "var(--border-subtle)",
             }}
           >

@@ -75,7 +75,7 @@ export function SettingsView({
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-12">
+    <div className="mx-auto max-w-4xl space-y-6 pb-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight">Settings</h1>
@@ -96,8 +96,8 @@ export function SettingsView({
 
       {/* Shortcut & Voice Input */}
       <section
-        className="space-y-4 rounded-2xl border p-5"
-        style={{ backgroundColor: "var(--surface)", borderColor: "var(--border-subtle)" }}
+        className="vaani-glass space-y-4 rounded-2xl border p-5"
+        style={{ borderColor: "var(--border-subtle)" }}
       >
         <h2 className="font-display text-sm font-semibold">Shortcut &amp; microphone</h2>
 
@@ -152,7 +152,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={() => void session.refreshDevices()}
-              className="inline-flex cursor-pointer items-center gap-1 hover:text-[var(--text)]"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 [transition:background-color_150ms_ease,color_150ms_ease,transform_140ms_ease] hover:bg-[var(--surface-2)] hover:text-[var(--text)] active:scale-95"
             >
               <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} /> Refresh list
             </button>
@@ -197,7 +197,7 @@ export function SettingsView({
                   onClick={() =>
                     void onUpdateSettings({ providerPreference: route.value })
                   }
-                  className="cursor-pointer rounded-xl border p-3.5 text-left [transition:background-color_150ms_ease,border-color_150ms_ease]"
+                  className="cursor-pointer rounded-xl border p-3.5 text-left [transition:transform_140ms_ease,background-color_150ms_ease,border-color_150ms_ease] hover:-translate-y-[1px] hover:border-[var(--accent)]/60 hover:bg-[var(--surface-2)] active:scale-[0.985]"
                   style={{
                     backgroundColor: active ? "var(--accent-soft)" : "var(--surface-2)",
                     borderColor: active ? "var(--accent)" : "var(--border-subtle)",
@@ -216,8 +216,8 @@ export function SettingsView({
 
       {/* Appearance & Performance */}
       <section
-        className="space-y-4 rounded-2xl border p-5"
-        style={{ backgroundColor: "var(--surface)", borderColor: "var(--border-subtle)" }}
+        className="vaani-glass space-y-4 rounded-2xl border p-5"
+        style={{ borderColor: "var(--border-subtle)" }}
       >
         <h2 className="font-display text-sm font-semibold">Appearance &amp; comfort</h2>
 
@@ -278,8 +278,8 @@ export function SettingsView({
 
       {/* Behavior & Privacy (zero raw API key inputs per design brief) */}
       <section
-        className="space-y-3 rounded-2xl border p-5 text-xs"
-        style={{ backgroundColor: "var(--surface)", borderColor: "var(--border-subtle)" }}
+        className="vaani-glass space-y-3 rounded-2xl border p-5 text-xs"
+        style={{ borderColor: "var(--border-subtle)" }}
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-sm font-semibold">Privacy &amp; startup</h2>
@@ -372,13 +372,13 @@ export function SettingsView({
 
       {/* Collapsible Latency Diagnostics */}
       <section
-        className="rounded-2xl border p-4 text-xs"
-        style={{ backgroundColor: "var(--surface)", borderColor: "var(--border-subtle)" }}
+        className="vaani-glass rounded-2xl border p-4 text-xs"
+        style={{ borderColor: "var(--border-subtle)" }}
       >
         <button
           type="button"
           onClick={() => setShowDiagnostics((v) => !v)}
-          className="flex w-full cursor-pointer items-center justify-between font-medium"
+          className="flex w-full cursor-pointer items-center justify-between rounded-lg px-1 py-0.5 font-medium [transition:color_150ms_ease] hover:text-[var(--accent)]"
         >
           <span className="inline-flex items-center gap-2">
             <Activity className="h-4 w-4" strokeWidth={1.5} style={{ color: "var(--muted)" }} />

@@ -4,19 +4,20 @@ import { Slot } from "radix-ui";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg text-sm font-medium whitespace-nowrap [transition:color_150ms_cubic-bezier(0.22,1,0.36,1),background-color_150ms_cubic-bezier(0.22,1,0.36,1),border-color_150ms_cubic-bezier(0.22,1,0.36,1),opacity_150ms_ease,transform_120ms_cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg text-sm font-medium whitespace-nowrap [transition:transform_140ms_cubic-bezier(0.22,1,0.36,1),color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease,box-shadow_180ms_ease,opacity_150ms_ease] hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.97] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        default:
+          "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:shadow-[0_6px_20px_-6px_var(--accent-soft)]",
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
+          "bg-destructive text-white hover:bg-destructive/90 hover:shadow-[0_6px_20px_-6px_var(--danger-soft)] focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
         outline:
-          "border bg-background hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+          "border border-[var(--border-subtle)] bg-[var(--surface-2)]/70 text-[var(--text)] hover:border-[var(--accent)]/60 hover:bg-[var(--surface-2)] hover:shadow-[0_6px_18px_-8px_var(--accent-soft)]",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+          "border border-[var(--border-subtle)] bg-secondary text-secondary-foreground hover:border-[var(--text)]/20 hover:brightness-110",
         ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+          "text-[var(--muted)] hover:bg-[var(--surface-2)]/85 hover:text-[var(--text)]",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

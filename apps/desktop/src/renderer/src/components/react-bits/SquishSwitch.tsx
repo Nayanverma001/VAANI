@@ -75,7 +75,7 @@ export function SquishSwitch({
   radius = 12,
   speed = 58,
   stretch = 10,
-  hoverScale = 1,
+  hoverScale = 1.06,
   colorDuration = 160,
   ariaLabel,
   className = "",

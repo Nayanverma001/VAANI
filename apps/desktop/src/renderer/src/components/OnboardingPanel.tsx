@@ -87,9 +87,8 @@ export function OnboardingPanel({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={SPRING_SMOOTH}
-      className="mx-auto mb-6 max-w-3xl space-y-5 rounded-2xl border p-6"
+      className="vaani-glass mx-auto mb-6 max-w-3xl space-y-5 rounded-2xl border p-6"
       style={{
-        backgroundColor: "var(--surface)",
         borderColor: "var(--border-subtle)",
       }}
     >

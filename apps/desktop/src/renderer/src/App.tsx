@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import {
   DEFAULT_APP_SETTINGS,
@@ -12,25 +12,33 @@ import {
   type NewDictionaryEntry,
 } from "@flow/core";
 import type { HotkeyStatus, OsReadinessStatus } from "../../shared/ipc.js";
-import { PAGE_TRANSITION } from "./design/motion.js";
+import { TAB_VARIANTS } from "./design/motion.js";
 import { useDictationSession } from "./hooks/useDictationSession.js";
 import { DictionaryPanel } from "./components/DictionaryPanel.js";
 import { HistoryPanel } from "./components/HistoryPanel.js";
 import { NavigationRail, type NavTab } from "./components/NavigationRail.js";
 import { OnboardingPanel } from "./components/OnboardingPanel.js";
+import { ShapeWavesBanner } from "./components/ShapeWavesBanner.js";
 import { StylesPanel } from "./components/StylesPanel.js";
-import { DesignSystemView } from "./components/views/DesignSystemView.js";
 import { HomeView } from "./components/views/HomeView.js";
 import { SettingsView } from "./components/views/SettingsView.js";
 
-function resolveInitialTab(): NavTab {
-  if (typeof window === "undefined") return "home";
-  const path = `${window.location.pathname}${window.location.hash}`.toLowerCase();
-  return path.includes("/design") ? "design" : "home";
-}
+const TAB_ORDER: NavTab[] = ["home", "history", "dictionary", "styles", "settings"];
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>(resolveInitialTab);
+  const [activeTab, setActiveTab] = useState<NavTab>("home");
+  const prevTabIndexRef = useRef(0);
+  const [tabDirection, setTabDirection] = useState(1);
+
+  function selectTab(next: NavTab) {
+    const nextIdx = TAB_ORDER.indexOf(next);
+    const prevIdx = prevTabIndexRef.current;
+    if (nextIdx !== prevIdx) {
+      setTabDirection(nextIdx > prevIdx ? 1 : -1);
+      prevTabIndexRef.current = nextIdx;
+    }
+    setActiveTab(next);
+  }
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
   const [dictionary, setDictionary] = useState<DictionaryEntry[]>([]);
   const [history, setHistory] = useState<DictationHistoryEntry[]>([]);
@@ -248,135 +256,162 @@ export function App() {
       <div className="vaani-grain flex h-screen w-screen overflow-hidden">
         <NavigationRail
           activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          onSelectTab={selectTab}
           resolvedTheme={resolvedTheme}
           onToggleTheme={() => void handleToggleTheme()}
           isListening={session.isRecording}
           hotkey={settings.hotkey}
         />
 
-        <main
-          className={
-            activeTab === "home"
-              ? "relative flex-1 overflow-y-auto"
-              : "flex-1 overflow-y-auto px-6 pt-7 pb-24 lg:px-10"
-          }
-        >
-          {bannerNote && (
-            <div
-              className={`relative z-20 mx-auto mb-5 flex max-w-6xl items-center justify-between rounded-xl border px-4 py-2.5 text-xs ${
-                activeTab === "home" ? "mx-6 mt-5 lg:mx-10" : ""
-              }`}
-              style={{
-                backgroundColor: "var(--accent-soft)",
-                borderColor: "var(--border-subtle)",
-              }}
-            >
-              <span>{bannerNote}</span>
-              <button
-                type="button"
-                onClick={() => setBannerNote("")}
-                className="opacity-70 hover:opacity-100"
+        <main className="relative flex-1 overflow-hidden">
+          {/* Persistent interactive ShapeWaves canvas shared smoothly across all tabs */}
+          <div
+            className={`pointer-events-none absolute inset-0 z-0 [transition:opacity_350ms_ease] ${
+              activeTab === "home" ? "opacity-100" : "opacity-55"
+            }`}
+          >
+            <ShapeWavesBanner
+              theme={resolvedTheme}
+              state={session.orbState}
+              audioLevel={session.audioLevel}
+              lowPower={settings.lowPowerVisuals}
+              text={activeTab === "home" ? "Vaani" : ""}
+              textY={0.26}
+              textSize={0.28}
+              ambient={activeTab !== "home"}
+            />
+          </div>
+
+          <div
+            data-vaani-scroll="true"
+            className={
+              activeTab === "home"
+                ? "relative z-10 h-full w-full overflow-y-auto"
+                : "relative z-10 h-full w-full overflow-y-auto px-6 pt-7 pb-24 lg:px-10"
+            }
+          >
+            {bannerNote && (
+              <div
+                className={`vaani-glass relative z-20 mx-auto mb-5 flex max-w-6xl items-center justify-between rounded-xl border px-4 py-2.5 text-xs ${
+                  activeTab === "home" ? "mx-6 mt-5 lg:mx-10" : ""
+                }`}
+                style={{
+                  borderColor: "var(--accent)",
+                }}
               >
-                Dismiss
-              </button>
-            </div>
-          )}
+                <span>{bannerNote}</span>
+                <button
+                  type="button"
+                  onClick={() => setBannerNote("")}
+                  className="cursor-pointer rounded px-2 py-0.5 opacity-75 [transition:opacity_150ms_ease,background-color_150ms_ease] hover:bg-[var(--surface-2)] hover:opacity-100"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            <AnimatePresence mode="wait" custom={tabDirection}>
+              <motion.div
+                key={activeTab}
+                custom={tabDirection}
+                variants={TAB_VARIANTS}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                className={activeTab === "home" ? "min-h-full w-full" : "w-full"}
+              >
+                {activeTab === "home" && (
+                  <HomeView
+                    settings={settings}
+                    hotkeyStatus={hotkeyStatus}
+                    customStyles={customStyles}
+                    session={session}
+                    history={history}
+                    onUpdateSettings={patchSettings}
+                  />
+                )}
+
+                {activeTab === "history" && (
+                  <HistoryPanel
+                    entries={history}
+                    onDelete={handleDeleteHistory}
+                    onClear={handleClearHistory}
+                    onUpdate={handleUpdateHistory}
+                    onLearnTerm={handleAddDictionary}
+                  />
+                )}
+
+                {activeTab === "dictionary" && (
+                  <DictionaryPanel
+                    entries={dictionary}
+                    onAdd={handleAddDictionary}
+                    onDelete={handleDeleteDictionary}
+                  />
+                )}
+
+                {activeTab === "styles" && (
+                  <StylesPanel
+                    customStyles={customStyles}
+                    activeCustomStyleId={settings.activeCustomStyleId}
+                    appRules={appRules}
+                    onSelectCustomStyle={handleSelectCustomStyle}
+                    onAddCustomStyle={handleAddCustomStyle}
+                    onDeleteCustomStyle={handleDeleteCustomStyle}
+                    onAddAppRule={handleAddAppRule}
+                    onToggleAppRule={handleToggleAppRule}
+                    onDeleteAppRule={handleDeleteAppRule}
+                    onDetectLastWindow={() => window.flowApi.getLastActiveWindow()}
+                  />
+                )}
+
+                {activeTab === "settings" && (
+                  <SettingsView
+                    settings={settings}
+                    osReadiness={osReadiness}
+                    session={session}
+                    onUpdateSettings={patchSettings}
+                    onResetDefaults={handleReset}
+                    onImportEnvFile={handleImportEnvFile}
+                    onOpenSetupGuide={() => {
+                      setShowSetupGuide(true);
+                      selectTab("home");
+                    }}
+                  />
+                )}
+              </motion.div>
+            </AnimatePresence>
+          </div>
 
           {(!settings.onboardingCompleted || showSetupGuide) && activeTab === "home" && (
-            <div className="relative z-20 px-6 pt-5 lg:px-10">
-              <OnboardingPanel
-                settings={settings}
-                readiness={osReadiness}
-                onRefreshReadiness={refreshOsReadiness}
-                onUpdateSettings={patchSettings}
-                onImportEnvFile={handleImportEnvFile}
-                onComplete={async () => {
-                  setShowSetupGuide(false);
-                  await patchSettings(
-                    { onboardingCompleted: true },
-                    "All set — hold your shortcut anywhere to speak."
-                  );
-                }}
-                onDismiss={() => setShowSetupGuide(false)}
-              />
+            <div
+              className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto px-6 py-8 lg:px-10"
+              style={{
+                backgroundColor:
+                  resolvedTheme === "dark"
+                    ? "rgba(5, 5, 7, 0.62)"
+                    : "rgba(226, 228, 234, 0.62)",
+                backdropFilter: "blur(8px)",
+              }}
+            >
+              <div className="w-full max-w-3xl">
+                <OnboardingPanel
+                  settings={settings}
+                  readiness={osReadiness}
+                  onRefreshReadiness={refreshOsReadiness}
+                  onUpdateSettings={patchSettings}
+                  onImportEnvFile={handleImportEnvFile}
+                  onComplete={async () => {
+                    setShowSetupGuide(false);
+                    await patchSettings(
+                      { onboardingCompleted: true },
+                      "All set — hold your shortcut anywhere to speak."
+                    );
+                  }}
+                  onDismiss={() => setShowSetupGuide(false)}
+                />
+              </div>
             </div>
           )}
-
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeTab}
-              {...PAGE_TRANSITION}
-              className={activeTab === "home" ? "h-full w-full" : undefined}
-            >
-              {activeTab === "home" && (
-                <HomeView
-                  settings={settings}
-                  hotkeyStatus={hotkeyStatus}
-                  customStyles={customStyles}
-                  session={session}
-                  history={history}
-                  onUpdateSettings={patchSettings}
-                />
-              )}
-
-              {activeTab === "history" && (
-                <HistoryPanel
-                  entries={history}
-                  onDelete={handleDeleteHistory}
-                  onClear={handleClearHistory}
-                  onUpdate={handleUpdateHistory}
-                  onLearnTerm={handleAddDictionary}
-                />
-              )}
-
-              {activeTab === "dictionary" && (
-                <DictionaryPanel
-                  entries={dictionary}
-                  onAdd={handleAddDictionary}
-                  onDelete={handleDeleteDictionary}
-                />
-              )}
-
-              {activeTab === "styles" && (
-                <StylesPanel
-                  customStyles={customStyles}
-                  activeCustomStyleId={settings.activeCustomStyleId}
-                  appRules={appRules}
-                  onSelectCustomStyle={handleSelectCustomStyle}
-                  onAddCustomStyle={handleAddCustomStyle}
-                  onDeleteCustomStyle={handleDeleteCustomStyle}
-                  onAddAppRule={handleAddAppRule}
-                  onToggleAppRule={handleToggleAppRule}
-                  onDeleteAppRule={handleDeleteAppRule}
-                  onDetectLastWindow={() => window.flowApi.getLastActiveWindow()}
-                />
-              )}
-
-              {activeTab === "settings" && (
-                <SettingsView
-                  settings={settings}
-                  osReadiness={osReadiness}
-                  session={session}
-                  onUpdateSettings={patchSettings}
-                  onResetDefaults={handleReset}
-                  onImportEnvFile={handleImportEnvFile}
-                  onOpenSetupGuide={() => {
-                    setShowSetupGuide(true);
-                    setActiveTab("home");
-                  }}
-                />
-              )}
-
-              {activeTab === "design" && (
-                <DesignSystemView
-                  resolvedTheme={resolvedTheme}
-                  onToggleTheme={() => void handleToggleTheme()}
-                  lowPowerVisuals={settings.lowPowerVisuals}
-                />
-              )}
-            </motion.div>
-          </AnimatePresence>
         </main>
       </div>
     </MotionConfig>

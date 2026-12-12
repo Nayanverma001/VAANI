@@ -86,7 +86,7 @@ export function HistoryPanel({
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-12">
+    <div className="mx-auto max-w-4xl space-y-6 pb-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight">History</h1>
@@ -104,9 +104,8 @@ export function HistoryPanel({
 
       {entries.length === 0 ? (
         <div
-          className="flex flex-col items-center justify-center rounded-2xl border py-14 text-center"
+          className="vaani-glass flex flex-col items-center justify-center rounded-2xl border py-14 text-center"
           style={{
-            backgroundColor: "var(--surface)",
             borderColor: "var(--border-subtle)",
           }}
         >
@@ -129,9 +128,8 @@ export function HistoryPanel({
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ ...SPRING_SMOOTH, delay: Math.min(idx * 0.03, 0.18) }}
-                className="space-y-3 rounded-2xl border p-4"
+                className="vaani-glass space-y-3 rounded-2xl border p-4 [transition:border-color_160ms_ease]"
                 style={{
-                  backgroundColor: "var(--surface)",
                   borderColor: "var(--border-subtle)",
                 }}
               >
@@ -173,7 +171,7 @@ export function HistoryPanel({
                     <Button variant="outline" size="xs" onClick={() => void handleCopy(entry)}>
                       {copiedId === entry.id ? (
                         <>
-                          <Check className="h-3.5 w-3.5 text-emerald-500" strokeWidth={1.5} /> Copied
+                          <Check className="h-3.5 w-3.5" style={{ color: "var(--accent)" }} strokeWidth={1.5} /> Copied
                         </>
                       ) : (
                         <>
@@ -185,7 +183,7 @@ export function HistoryPanel({
                       type="button"
                       onClick={() => void onDelete(entry.id)}
                       aria-label="Delete entry"
-                      className="cursor-pointer rounded-lg p-1.5 opacity-60 [transition:opacity_150ms_ease] hover:opacity-100"
+                      className="cursor-pointer rounded-lg p-1.5 opacity-60 [transition:opacity_150ms_ease,color_150ms_ease,background-color_150ms_ease,transform_140ms_ease] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] hover:opacity-100 active:scale-95"
                     >
                       <Trash2 className="h-4 w-4" strokeWidth={1.5} />
                     </button>
@@ -256,7 +254,7 @@ export function HistoryPanel({
                           type="button"
                           disabled={learned}
                           onClick={() => void acceptSuggestion(entry.id, suggestion)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium disabled:opacity-65"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium [transition:transform_140ms_ease,border-color_150ms_ease,background-color_150ms_ease] hover:-translate-y-[1px] hover:border-[var(--accent)] hover:bg-[var(--surface-2)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-65"
                           style={{
                             backgroundColor: learned ? "var(--accent-2-soft)" : "var(--surface-2)",
                             borderColor: "var(--border-subtle)",
@@ -264,7 +262,7 @@ export function HistoryPanel({
                         >
                           {learned ? (
                             <>
-                              <Check className="h-3.5 w-3.5 text-emerald-500" strokeWidth={1.5} />
+                              <Check className="h-3.5 w-3.5" style={{ color: "var(--accent)" }} strokeWidth={1.5} />
                               Saved &ldquo;{suggestion.term}&rdquo;
                             </>
                           ) : (

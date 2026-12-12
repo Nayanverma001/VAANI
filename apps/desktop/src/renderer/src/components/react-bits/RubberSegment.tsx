@@ -338,7 +338,7 @@ export function RubberSegment({
           aria-checked={i === index}
           tabIndex={i === index ? 0 : -1}
           disabled={disabled || item.disabled}
-          className="inline-flex h-[calc(var(--rs-h)-var(--rs-inset)*2)] min-w-[var(--rs-min)] items-center justify-center gap-1.5 m-0 border-0 bg-transparent px-[var(--rs-pad)] py-0 rounded-[var(--rs-thumb-radius)] text-[length:var(--rs-font)] font-medium leading-none whitespace-nowrap outline-none [transition:color_150ms_ease,opacity_150ms_ease,transform_140ms_cubic-bezier(0.22,1,0.36,1)] cursor-pointer [color:var(--rs-ink)] disabled:cursor-not-allowed disabled:opacity-40 aria-checked:cursor-default data-[pressed]:[transform:scale(0.98)] focus-visible:ring-2 focus-visible:ring-[var(--ring)] hover:[color:var(--text)]"
+          className="inline-flex h-[calc(var(--rs-h)-var(--rs-inset)*2)] min-w-[var(--rs-min)] items-center justify-center gap-1.5 m-0 border-0 bg-transparent px-[var(--rs-pad)] py-0 rounded-[var(--rs-thumb-radius)] text-[length:var(--rs-font)] font-medium leading-none whitespace-nowrap outline-none [transition:color_150ms_ease,background-color_150ms_ease,opacity_150ms_ease,transform_140ms_cubic-bezier(0.22,1,0.36,1)] cursor-pointer [color:var(--rs-ink)] disabled:cursor-not-allowed disabled:opacity-40 aria-checked:cursor-default data-[pressed]:[transform:scale(0.98)] focus-visible:ring-2 focus-visible:ring-[var(--ring)] hover:bg-[var(--surface)]/45 hover:[color:var(--text)]"
           onPointerDown={(e) => handlePointerDown(e, i)}
           onKeyDown={handleKeyDown}
         >

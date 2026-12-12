@@ -1,4 +1,4 @@
-import type { Transition } from "motion/react";
+import type { Transition, Variants } from "motion/react";
 
 /**
  * Shared unslop easing curve and calibrated calm springs for Vaani UI transitions.
@@ -23,8 +23,34 @@ export const SPRING_BOUNCY: Transition = {
 };
 
 export const PAGE_TRANSITION = {
-  initial: { opacity: 0, y: 6 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -4 },
-  transition: { duration: 0.14, ease: UNSLOP_EASE },
+  initial: { opacity: 0, y: 12, scale: 0.99 },
+  animate: { opacity: 1, y: 0, scale: 1 },
+  exit: { opacity: 0, y: -8, scale: 0.99 },
+  transition: { duration: 0.24, ease: UNSLOP_EASE },
+};
+
+export const TAB_VARIANTS: Variants = {
+  enter: (direction: number) => ({
+    opacity: 0,
+    y: direction >= 0 ? 18 : -18,
+    scale: 0.985,
+  }),
+  center: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: {
+      duration: 0.28,
+      ease: UNSLOP_EASE,
+    },
+  },
+  exit: (direction: number) => ({
+    opacity: 0,
+    y: direction >= 0 ? -12 : 12,
+    scale: 0.985,
+    transition: {
+      duration: 0.18,
+      ease: UNSLOP_EASE,
+    },
+  }),
 };

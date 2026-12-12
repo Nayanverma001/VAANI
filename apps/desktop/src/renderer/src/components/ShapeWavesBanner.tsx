@@ -12,6 +12,7 @@ interface ShapeWavesBannerProps {
   text?: string;
   textSize?: number;
   textY?: number;
+  ambient?: boolean;
 }
 
 function parseHexRgb(hex: string): [number, number, number] {
@@ -47,6 +48,7 @@ function ShapeWavesCanvasFallback({
   backgroundColor,
   speed,
   lowPower,
+  ambient,
 }: {
   text: string;
   textSize: number;
@@ -56,6 +58,7 @@ function ShapeWavesCanvasFallback({
   backgroundColor: string;
   speed: number;
   lowPower: boolean;
+  ambient: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -93,12 +96,14 @@ function ShapeWavesCanvasFallback({
 
       maskCtx.fillStyle = "#000";
       maskCtx.fillRect(0, 0, maskCols, maskRows);
-      const fontPx = Math.max(6, Math.round(maskRows * textSize));
-      maskCtx.font = `700 ${fontPx}px "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif`;
-      maskCtx.textAlign = "center";
-      maskCtx.textBaseline = "middle";
-      maskCtx.fillStyle = "#fff";
-      maskCtx.fillText(text, maskCols / 2, maskRows * textY);
+      if (text.trim().length > 0) {
+        const fontPx = Math.max(6, Math.round(maskRows * textSize));
+        maskCtx.font = `700 ${fontPx}px "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif`;
+        maskCtx.textAlign = "center";
+        maskCtx.textBaseline = "middle";
+        maskCtx.fillStyle = "#fff";
+        maskCtx.fillText(text, maskCols / 2, maskRows * textY);
+      }
       maskData = maskCtx.getImageData(0, 0, maskCols, maskRows).data;
     };
 
@@ -144,9 +149,10 @@ function ShapeWavesCanvasFallback({
           const r = lerpChannel(baseRgb[0], splashRgb[0], t);
           const g = lerpChannel(baseRgb[1], splashRgb[1], t);
           const b = lerpChannel(baseRgb[2], splashRgb[2], t);
-          const radius = halfCell * 0.7;
+          const radius = halfCell * (ambient ? 0.56 : 0.7);
+          const baseOpacity = ambient ? 0.36 : 0.62;
 
-          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${(edgeAlpha * (0.62 + t * 0.38)).toFixed(3)})`;
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${(edgeAlpha * (baseOpacity + t * (1 - baseOpacity))).toFixed(3)})`;
           ctx.beginPath();
           if (band === 0) {
             ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
@@ -215,7 +221,7 @@ function ShapeWavesCanvasFallback({
       ro.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
     };
-  }, [text, textSize, textY, color, hoverColor, backgroundColor, speed, lowPower]);
+  }, [text, textSize, textY, color, hoverColor, backgroundColor, speed, lowPower, ambient]);
 
   return (
     <div ref={containerRef} className="relative h-full w-full" style={{ backgroundColor }}>
@@ -237,6 +243,7 @@ export function ShapeWavesBanner({
   text = "Vaani",
   textSize = 0.28,
   textY = 0.25,
+  ambient = false,
 }: ShapeWavesBannerProps) {
   const [webGpuFailed, setWebGpuFailed] = useState(
     () => typeof navigator === "undefined" || !("gpu" in navigator)
@@ -253,9 +260,13 @@ export function ShapeWavesBanner({
         ? isDark
           ? "#fb7185"
           : "#e11d48"
-        : isDark
-          ? "#71717a"
-          : "#52525b";
+        : ambient
+          ? isDark
+            ? "#3f3f46"
+            : "#9ca3af"
+          : isDark
+            ? "#71717a"
+            : "#52525b";
   const splashColor =
     state === "listening"
       ? isDark
@@ -270,7 +281,9 @@ export function ShapeWavesBanner({
       ? 1.9 + Math.min(1, audioLevel) * 1.4
       : state === "processing"
         ? 1.7
-        : 0.9;
+        : ambient
+          ? 0.55
+          : 0.9;
 
   if (webGpuFailed || lowPower) {
     return (
@@ -283,6 +296,7 @@ export function ShapeWavesBanner({
         backgroundColor={backgroundColor}
         speed={waveSpeed}
         lowPower={lowPower}
+        ambient={ambient}
       />
     );
   }
@@ -296,21 +310,21 @@ export function ShapeWavesBanner({
       textSize={textSize}
       shapes="mixed"
       cellSize={10}
-      dotSize={0.76}
+      dotSize={ambient ? 0.58 : 0.76}
       color={glyphColor}
       hoverColor={splashColor}
       backgroundColor={backgroundColor}
       speed={waveSpeed}
-      scale={1.05}
-      contrast={state === "listening" ? 1.2 : 1}
+      scale={ambient ? 1.25 : 1.05}
+      contrast={state === "listening" ? 1.2 : ambient ? 0.9 : 1}
       brightness={0.44}
       flow={state === "listening" ? 1.6 : 0}
       direction={15}
-      fade={0.14}
+      fade={ambient ? 0.22 : 0.14}
       interactive={true}
       splashRadius={52}
       splashStrength={0.5}
-      glow={isDark ? (state === "listening" ? 0.55 : 0.28) : 0}
+      glow={isDark ? (state === "listening" ? 0.55 : ambient ? 0.14 : 0.28) : 0}
       intro={true}
       introDuration={0.95}
       introKey={introKey}

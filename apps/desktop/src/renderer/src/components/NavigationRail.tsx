@@ -4,7 +4,6 @@ import {
   History,
   Home,
   Moon,
-  Palette,
   Settings,
   SlidersHorizontal,
   Sun,
@@ -14,13 +13,7 @@ import { SPRING_SNAPPY } from "../design/motion.js";
 import { VaaniLogo } from "./VaaniLogo.js";
 import { WarmTooltip, WarmTooltipGroup } from "./react-bits/WarmTooltip.js";
 
-export type NavTab =
-  | "home"
-  | "history"
-  | "dictionary"
-  | "styles"
-  | "settings"
-  | "design";
+export type NavTab = "home" | "history" | "dictionary" | "styles" | "settings";
 
 interface NavigationRailProps {
   activeTab: NavTab;
@@ -59,7 +52,7 @@ export function NavigationRail({
   return (
     <WarmTooltipGroup delay={280} warmWindow={300}>
       <aside
-        className="flex w-[72px] shrink-0 flex-col justify-between border-r px-2.5 py-5 select-none md:w-[228px] md:px-3.5"
+        className="relative z-20 flex w-[72px] shrink-0 flex-col justify-between border-r px-2.5 py-5 select-none md:w-[228px] md:px-3.5"
         style={{
           backgroundColor: "var(--surface)",
           borderColor: "var(--border-subtle)",
@@ -70,7 +63,7 @@ export function NavigationRail({
             type="button"
             onClick={() => onSelectTab("home")}
             aria-label="Vaani — Studio Home"
-            className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-lg px-1 py-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] md:justify-start md:px-2"
+            className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl px-1.5 py-1.5 text-left [transition:transform_140ms_ease,background-color_150ms_ease] hover:bg-[var(--surface-2)]/70 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] md:justify-start md:px-2"
           >
             <VaaniLogo size={32} animateDraw />
             <div className="hidden min-w-0 flex-1 items-baseline justify-between md:flex">
@@ -105,11 +98,12 @@ export function NavigationRail({
                     <motion.button
                       type="button"
                       onClick={() => onSelectTab(item.id)}
-                      whileTap={{ scale: 0.98 }}
+                      whileHover={{ x: active ? 0 : 2 }}
+                      whileTap={{ scale: 0.97 }}
                       transition={SPRING_SNAPPY}
                       aria-label={item.label}
                       aria-current={active ? "page" : undefined}
-                      className="relative flex h-9 w-10 cursor-pointer items-center justify-center rounded-lg px-0 text-[13px] font-medium [transition:color_150ms_ease,background-color_150ms_ease] hover:bg-[var(--surface-2)]/65 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] md:w-full md:justify-between md:px-2.5"
+                      className="relative flex h-9 w-10 cursor-pointer items-center justify-center rounded-lg px-0 text-[13px] font-medium [transition:color_150ms_ease,background-color_150ms_ease] hover:bg-[var(--surface-2)]/75 hover:text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] md:w-full md:justify-between md:px-3"
                       style={{
                         color: active ? "var(--text)" : "var(--muted)",
                       }}
@@ -124,11 +118,20 @@ export function NavigationRail({
                             borderColor: "var(--border-subtle)",
                             boxShadow: activeHighlight,
                           }}
-                        />
+                        >
+                          <span
+                            className="absolute top-2 bottom-2 left-0 w-[2.5px] rounded-full"
+                            style={{ backgroundColor: "var(--accent)" }}
+                          />
+                        </motion.span>
                       )}
 
                       <span className="relative z-10 flex items-center gap-2.5">
-                        <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                        <Icon
+                          className="h-4 w-4 shrink-0"
+                          strokeWidth={1.6}
+                          style={{ color: active ? "var(--accent)" : undefined }}
+                        />
                         <span className="hidden md:inline">{item.label}</span>
                       </span>
 
@@ -156,32 +159,17 @@ export function NavigationRail({
           style={{ borderColor: "var(--border-subtle)" }}
         >
           <div
-            className="hidden items-center justify-between rounded-lg px-2.5 py-2 text-xs md:flex"
-            style={{ backgroundColor: "var(--surface-2)" }}
+            className="hidden items-center justify-between rounded-lg border px-2.5 py-2 text-xs md:flex"
+            style={{
+              backgroundColor: "var(--surface-2)",
+              borderColor: "var(--border-subtle)",
+            }}
           >
             <span style={{ color: "var(--muted)" }}>Shortcut</span>
             <kbd className="font-mono-key text-[11px] font-medium">
               {formatHotkeyLabel(hotkey)}
             </kbd>
           </div>
-
-          <WarmTooltip content="Design system" side="right">
-            <motion.button
-              type="button"
-              onClick={() => onSelectTab("design")}
-              whileTap={{ scale: 0.98 }}
-              transition={SPRING_SNAPPY}
-              aria-label="Design System"
-              className="flex h-9 w-10 cursor-pointer items-center justify-center rounded-lg px-0 text-[13px] font-medium [transition:color_150ms_ease,background-color_150ms_ease] hover:bg-[var(--surface-2)]/65 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] md:w-full md:justify-start md:gap-2.5 md:px-2.5"
-              style={{
-                color: activeTab === "design" ? "var(--accent)" : "var(--muted)",
-                backgroundColor: activeTab === "design" ? "var(--accent-soft)" : "transparent",
-              }}
-            >
-              <Palette className="h-4 w-4 shrink-0" strokeWidth={1.5} />
-              <span className="hidden md:inline">Design system</span>
-            </motion.button>
-          </WarmTooltip>
 
           <WarmTooltip
             content={resolvedTheme === "dark" ? "Slate Light mode" : "Obsidian Dark mode"}
@@ -190,10 +178,11 @@ export function NavigationRail({
             <motion.button
               type="button"
               onClick={onToggleTheme}
-              whileTap={{ scale: 0.98 }}
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.97 }}
               transition={SPRING_SNAPPY}
               aria-label="Toggle theme"
-              className="flex h-9 w-10 cursor-pointer items-center justify-center rounded-lg border px-0 text-[13px] font-medium [transition:color_150ms_ease,background-color_150ms_ease] hover:text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] md:w-full md:justify-start md:gap-2.5 md:px-2.5"
+              className="flex h-9 w-10 cursor-pointer items-center justify-center rounded-lg border px-0 text-[13px] font-medium [transition:color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease,box-shadow_180ms_ease] hover:border-[var(--accent)]/55 hover:shadow-[0_6px_18px_-8px_var(--accent-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] md:w-full md:justify-start md:gap-2.5 md:px-2.5"
               style={{
                 backgroundColor: "var(--surface-2)",
                 borderColor: "var(--border-subtle)",

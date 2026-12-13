@@ -2,8 +2,8 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
- * Direction: Deep Obsidian Carbon & Signal Crimson-Rose
- * Listening Wave: Arctic Ice
+ * Dynamic Multi-Theme Engine (Arctic Daylight, Warm Cream, Ocean Mist, Obsidian Night)
+ * Accent CSS vars (--accent, --accent-light, --accent-dark, --accent-glow) update live.
  */
 @font-face {
   font-family: "Eleven Twenty";
@@ -15,21 +15,24 @@
 
 :root {
   color-scheme: light;
-  --bg: #e2e4ea;
-  --surface: #f1f2f6;
-  --surface-2: #d8dbe4;
-  --text: #09090b;
-  --muted: #52525b;
-  --accent: #e11d48;
-  --accent-soft: rgba(225, 29, 72, 0.12);
-  --accent-2: #0284c7;
-  --accent-2-soft: rgba(2, 132, 199, 0.14);
+  --bg: #eef3fa;
+  --surface: #ffffff;
+  --surface-2: #e4ecf7;
+  --text: #0f172a;
+  --muted: #475569;
+  --accent: #2563eb;
+  --accent-light: #5a89f0;
+  --accent-dark: #1c4bb2;
+  --accent-soft: rgba(37, 99, 235, 0.12);
+  --accent-glow: rgba(37, 99, 235, 0.28);
+  --accent-2: #0d9488;
+  --accent-2-soft: rgba(13, 148, 136, 0.14);
   --danger: #d97706;
   --danger-soft: rgba(217, 119, 6, 0.14);
-  --border-subtle: rgba(9, 9, 11, 0.12);
-  --surface-glass: rgba(246, 247, 250, 0.88);
-  --popover-glass: rgba(249, 250, 253, 0.97);
-  --card-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --border-subtle: rgba(15, 23, 42, 0.11);
+  --surface-glass: rgba(255, 255, 255, 0.84);
+  --popover-glass: rgba(255, 255, 255, 0.96);
+  --card-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.92);
 
   /* Backward-compatible semantic aliases + shadcn/ui theme variables */
   --bg-canvas: var(--bg);
@@ -44,8 +47,8 @@
   --card-foreground: var(--text);
   --popover: var(--surface);
   --popover-foreground: var(--text);
-  --primary: #18181b;
-  --primary-foreground: #fafafa;
+  --primary: #0f172a;
+  --primary-foreground: #f8fafc;
   --secondary: var(--surface-2);
   --secondary-foreground: var(--text);
   --muted-foreground: var(--muted);
@@ -57,23 +60,37 @@
   --radius: 0.875rem;
 }
 
-:root[data-theme="dark"] {
+:root[data-theme-preset="paper"] {
+  color-scheme: light;
+  --bg: #f5efe6;
+  --surface: #fffcf7;
+  --surface-2: #ebe2d5;
+  --text: #1c1917;
+  --muted: #6b6258;
+  --danger: #b45309;
+  --danger-soft: rgba(180, 83, 9, 0.14);
+  --border-subtle: rgba(28, 25, 23, 0.12);
+  --surface-glass: rgba(255, 252, 247, 0.86);
+  --popover-glass: rgba(255, 252, 247, 0.97);
+  --card-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.88);
+  --primary: #1c1917;
+  --primary-foreground: #fffcf7;
+}
+
+:root[data-theme="dark"],
+:root[data-theme-preset="ocean"] {
   color-scheme: dark;
-  --bg: #050507;
-  --surface: #0d0d11;
-  --surface-2: #16161c;
-  --text: #f4f4f5;
-  --muted: #9ca3af;
-  --accent: #f43f5e;
-  --accent-soft: rgba(244, 63, 94, 0.15);
-  --accent-2: #38bdf8;
-  --accent-2-soft: rgba(56, 189, 248, 0.18);
+  --bg: #0b1623;
+  --surface: #102032;
+  --surface-2: #172c42;
+  --text: #f0f7ff;
+  --muted: #93b0cf;
   --danger: #f59e0b;
   --danger-soft: rgba(245, 158, 11, 0.16);
-  --border-subtle: rgba(244, 244, 245, 0.09);
-  --surface-glass: rgba(13, 13, 17, 0.78);
-  --popover-glass: rgba(11, 11, 16, 0.96);
-  --card-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --border-subtle: rgba(186, 230, 253, 0.13);
+  --surface-glass: rgba(16, 32, 50, 0.78);
+  --popover-glass: rgba(13, 27, 43, 0.96);
+  --card-highlight: inset 0 1px 0 rgba(186, 230, 253, 0.09);
 
   --background: var(--bg);
   --foreground: var(--text);
@@ -81,8 +98,8 @@
   --card-foreground: var(--text);
   --popover: var(--surface);
   --popover-foreground: var(--text);
-  --primary: #f4f4f5;
-  --primary-foreground: #050507;
+  --primary: #f0f7ff;
+  --primary-foreground: #0b1623;
   --secondary: var(--surface-2);
   --secondary-foreground: var(--text);
   --muted-foreground: var(--muted);
@@ -91,6 +108,21 @@
   --border: var(--border-subtle);
   --input: var(--border-subtle);
   --ring: var(--accent);
+}
+
+:root[data-theme-preset="dark"] {
+  color-scheme: dark;
+  --bg: #07080c;
+  --surface: #0f1016;
+  --surface-2: #181a24;
+  --text: #f4f4f5;
+  --muted: #9ca3af;
+  --border-subtle: rgba(244, 244, 245, 0.10);
+  --surface-glass: rgba(15, 16, 22, 0.80);
+  --popover-glass: rgba(13, 14, 20, 0.96);
+  --card-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --primary: #f4f4f5;
+  --primary-foreground: #07080c;
 }
 
 @theme inline {

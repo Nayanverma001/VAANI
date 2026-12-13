@@ -66,6 +66,7 @@ type PillSettingsSlice = Pick<
   | "outputScript"
   | "writingStyle"
   | "theme"
+  | "accentColor"
   | "showFloatingDock"
   | "hotkey"
   | "hotkeyMode"
@@ -92,6 +93,7 @@ export class PillStateController {
       outputScript: initialSettings.outputScript,
       writingStyle: initialSettings.writingStyle,
       theme: initialSettings.theme,
+      accentColor: initialSettings.accentColor,
       showFloatingDock: initialSettings.showFloatingDock,
       hotkey: initialSettings.hotkey,
       hotkeyMode: initialSettings.hotkeyMode,
@@ -119,6 +121,7 @@ export class PillStateController {
       outputScript: settings.outputScript,
       writingStyle: settings.writingStyle,
       theme: settings.theme,
+      accentColor: settings.accentColor,
       showFloatingDock: settings.showFloatingDock,
       hotkey: settings.hotkey,
       hotkeyMode: settings.hotkeyMode,

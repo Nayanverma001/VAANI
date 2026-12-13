@@ -18,6 +18,7 @@ export type {
 export type {
   ApiKeyProvider,
   AppSettings,
+  BackgroundStyle,
   HotkeyMode,
   ProviderPreference,
   ThemeMode,
@@ -26,6 +27,7 @@ export type {
 export {
   API_KEY_PROVIDERS,
   DEFAULT_APP_SETTINGS,
+  normalizeHexColor,
   normalizeSettings,
 } from "./types/settings.js";
 

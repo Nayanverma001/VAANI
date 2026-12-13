@@ -1,24 +1,34 @@
 import { useState } from "react";
 import {
   Activity,
+  Check,
   ChevronDown,
   ChevronUp,
   KeyRound,
+  Palette,
   RefreshCw,
   RotateCcw,
   Sparkles,
 } from "lucide-react";
-import type {
-  AppSettings,
-  HotkeyMode,
-  ProviderPreference,
-  ThemeMode,
+import {
+  normalizeHexColor,
+  type AppSettings,
+  type BackgroundStyle,
+  type HotkeyMode,
+  type ProviderPreference,
+  type ThemeMode,
 } from "@flow/core";
 import {
   SUPPORTED_HOTKEY_OPTIONS,
   type OsReadinessStatus,
 } from "../../../../shared/ipc.js";
 import { LATENCY_TARGET_MS } from "../../audio/retry-queue.js";
+import {
+  ACCENT_PRESETS,
+  BACKGROUND_PRESETS,
+  THEME_PRESETS,
+  resolveThemePreset,
+} from "../../design/theme.js";
 import type { DictationSession } from "../../hooks/useDictationSession.js";
 import { RubberSegment } from "../react-bits/RubberSegment.js";
 import { SquishSwitch } from "../react-bits/SquishSwitch.js";
@@ -204,27 +214,190 @@ export function SettingsView({
 
       {/* Appearance & Performance */}
       <section
-        className="vaani-glass space-y-4 rounded-2xl border p-5"
+        className="vaani-glass space-y-5 rounded-2xl border p-5"
         style={{ borderColor: "var(--border-subtle)" }}
       >
-        <h2 className="font-display text-[17px] font-normal tracking-wider">Appearance and comfort</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-[17px] font-normal tracking-wider">Appearance and comfort</h2>
+            <p className="mt-0.5 text-xs" style={{ color: "var(--muted)" }}>
+              Customize canvas polarity, accent color, and animated shaders
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void onUpdateSettings({ theme: "system" as ThemeMode })}
+            className="vaani-btn-sheen cursor-pointer rounded-full border px-3 py-1 text-xs font-medium [transition:transform_140ms_ease,border-color_150ms_ease,background-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
+            style={{
+              backgroundColor: settings.theme === "system" ? "var(--accent-soft)" : "var(--surface-2)",
+              borderColor: settings.theme === "system" ? "var(--accent)" : "var(--border-subtle)",
+              color: settings.theme === "system" ? "var(--text)" : "var(--muted)",
+            }}
+          >
+            {settings.theme === "system" ? "Following OS ✓" : "Follow OS"}
+          </button>
+        </div>
 
-        <div className="space-y-1.5">
+        {/* Theme presets */}
+        <div className="space-y-2">
           <span className="block text-xs" style={{ color: "var(--muted)" }}>
-            Theme
+            Color palette theme
           </span>
-          <RubberSegment
-            size="md"
-            className="w-full"
-            aria-label="Theme"
-            value={settings.theme}
-            onChange={(mode) => void onUpdateSettings({ theme: mode as ThemeMode })}
-            items={[
-              { value: "dark", label: "Obsidian Dark" },
-              { value: "light", label: "Slate Light" },
-              { value: "system", label: "Follow OS" },
-            ]}
-          />
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {THEME_PRESETS.map((preset) => {
+              const resolvedId = resolveThemePreset(settings.theme);
+              const active = settings.theme !== "system" && resolvedId === preset.id;
+              const usesDefaultAccent = THEME_PRESETS.some(
+                (item) => item.recommendedAccent.toLowerCase() === settings.accentColor.toLowerCase(),
+              );
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() =>
+                    void onUpdateSettings({
+                      theme: preset.id,
+                      ...(usesDefaultAccent ? { accentColor: preset.recommendedAccent } : {}),
+                    })
+                  }
+                  className="vaani-btn-sheen cursor-pointer rounded-xl border p-3 text-left [transition:transform_170ms_cubic-bezier(0.22,1,0.36,1),border-color_160ms_ease,box-shadow_200ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]/80 hover:shadow-[0_10px_22px_-8px_var(--accent-soft)] active:scale-[0.985]"
+                  style={{
+                    backgroundColor: active ? "var(--accent-soft)" : "var(--surface-2)",
+                    borderColor: active ? "var(--accent)" : "var(--border-subtle)",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        className="h-4 w-4 rounded-full border"
+                        style={{ backgroundColor: preset.bgHex, borderColor: "var(--border-subtle)" }}
+                      />
+                      <span
+                        className="h-4 w-4 -ml-2 rounded-full border"
+                        style={{ backgroundColor: preset.surfaceHex, borderColor: "var(--border-subtle)" }}
+                      />
+                      <span
+                        className="h-4 w-4 -ml-2 rounded-full border"
+                        style={{
+                          backgroundColor: preset.recommendedAccent,
+                          borderColor: "var(--border-subtle)",
+                        }}
+                      />
+                    </span>
+                    {active && (
+                      <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} style={{ color: "var(--accent)" }} />
+                    )}
+                  </div>
+                  <div className="mt-2.5 text-xs font-medium">{preset.label}</div>
+                  <div className="mt-0.5 text-[11px] leading-snug" style={{ color: "var(--muted)" }}>
+                    {preset.desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Accent color swatches + custom picker */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span style={{ color: "var(--muted)" }}>Accent color</span>
+            <span className="font-mono-key text-[11px]" style={{ color: "var(--muted)" }}>
+              {normalizeHexColor(settings.accentColor).toUpperCase()}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {ACCENT_PRESETS.map((swatch) => {
+              const normalizedCurrent = normalizeHexColor(settings.accentColor).toLowerCase();
+              const active = normalizedCurrent === swatch.hex.toLowerCase();
+              return (
+                <button
+                  key={swatch.hex}
+                  type="button"
+                  title={swatch.label}
+                  aria-label={`Accent ${swatch.label}`}
+                  onClick={() => void onUpdateSettings({ accentColor: swatch.hex })}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium [transition:transform_140ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 active:scale-95"
+                  style={{
+                    backgroundColor: active ? "var(--accent-soft)" : "var(--surface-2)",
+                    borderColor: active ? swatch.hex : "var(--border-subtle)",
+                    color: active ? "var(--text)" : "var(--muted)",
+                  }}
+                >
+                  <span
+                    className="flex h-3.5 w-3.5 items-center justify-center rounded-full"
+                    style={{ backgroundColor: swatch.hex }}
+                  >
+                    {active && <Check className="h-2.5 w-2.5 text-white" strokeWidth={2.4} />}
+                  </span>
+                  <span>{swatch.label}</span>
+                </button>
+              );
+            })}
+
+            <label
+              className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border px-2.5 text-xs font-medium [transition:transform_140ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
+              style={{
+                backgroundColor: "var(--surface-2)",
+                borderColor: "var(--border-subtle)",
+                color: "var(--text)",
+              }}
+              title="Pick custom hex color"
+            >
+              <Palette className="h-3.5 w-3.5" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
+              <span>Custom</span>
+              <input
+                type="color"
+                aria-label="Custom accent color"
+                value={normalizeHexColor(settings.accentColor)}
+                onChange={(event) =>
+                  void onUpdateSettings({ accentColor: normalizeHexColor(event.target.value) })
+                }
+                className="h-5 w-5 cursor-pointer rounded-full border-0 bg-transparent p-0"
+              />
+            </label>
+          </div>
+        </div>
+
+        {/* Animated backdrop selector */}
+        <div className="space-y-2">
+          <span className="block text-xs" style={{ color: "var(--muted)" }}>
+            Animated backdrop
+          </span>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {BACKGROUND_PRESETS.map((bg) => {
+              const active = settings.backgroundStyle === bg.id;
+              return (
+                <button
+                  key={bg.id}
+                  type="button"
+                  onClick={() => void onUpdateSettings({ backgroundStyle: bg.id as BackgroundStyle })}
+                  className="vaani-btn-sheen cursor-pointer rounded-xl border p-3 text-left [transition:transform_170ms_cubic-bezier(0.22,1,0.36,1),border-color_160ms_ease,box-shadow_200ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]/80 hover:shadow-[0_10px_22px_-8px_var(--accent-soft)] active:scale-[0.985]"
+                  style={{
+                    backgroundColor: active ? "var(--accent-soft)" : "var(--surface-2)",
+                    borderColor: active ? "var(--accent)" : "var(--border-subtle)",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                      <Sparkles
+                        className="h-3.5 w-3.5 shrink-0"
+                        strokeWidth={1.6}
+                        style={{ color: active ? "var(--accent)" : "var(--muted)" }}
+                      />
+                      {bg.label}
+                    </span>
+                    {active && (
+                      <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} style={{ color: "var(--accent)" }} />
+                    )}
+                  </div>
+                  <div className="mt-1 text-[11px] leading-snug" style={{ color: "var(--muted)" }}>
+                    {bg.desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="space-y-2.5 text-xs">

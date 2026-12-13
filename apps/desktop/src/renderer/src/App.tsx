@@ -13,14 +13,20 @@ import {
 } from "@flow/core";
 import type { HotkeyStatus, OsReadinessStatus } from "../../shared/ipc.js";
 import { TAB_VARIANTS } from "./design/motion.js";
+import {
+  THEME_PRESETS,
+  applyDocumentAppearance,
+  getThemePresetMeta,
+  resolveThemePreset,
+} from "./design/theme.js";
 import { useDictationSession } from "./hooks/useDictationSession.js";
-import { FractureVeil } from "./components/motion/FractureStage.js";
+import { BlockRebuildVeil } from "./components/motion/BlockRebuildStage.js";
 import { SmoothScrollArea } from "./components/motion/SmoothScrollArea.js";
+import { BackgroundStage } from "./components/BackgroundStage.js";
 import { DictionaryPanel } from "./components/DictionaryPanel.js";
 import { HistoryPanel } from "./components/HistoryPanel.js";
 import { NavigationRail, type NavTab } from "./components/NavigationRail.js";
 import { OnboardingPanel } from "./components/OnboardingPanel.js";
-import { ShapeWavesBanner } from "./components/ShapeWavesBanner.js";
 import { StylesPanel } from "./components/StylesPanel.js";
 import { HomeView } from "./components/views/HomeView.js";
 import { SettingsView } from "./components/views/SettingsView.js";
@@ -123,16 +129,32 @@ export function App() {
     };
   }, []);
 
-  const resolvedTheme = useMemo<"light" | "dark">(() => {
-    if (settings.theme === "system") {
-      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    }
-    return settings.theme;
-  }, [settings.theme]);
+  const [systemPrefersDark, setSystemPrefersDark] = useState(() =>
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches,
+  );
 
   useEffect(() => {
-    document.documentElement.dataset.theme = resolvedTheme;
-  }, [resolvedTheme]);
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!mq) return undefined;
+    const onChange = () => setSystemPrefersDark(mq.matches);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
+
+  const resolvedPreset = useMemo(
+    () => resolveThemePreset(settings.theme, systemPrefersDark),
+    [settings.theme, systemPrefersDark],
+  );
+  const activePreset = useMemo(
+    () => getThemePresetMeta(resolvedPreset),
+    [resolvedPreset],
+  );
+  const resolvedTheme = activePreset.base;
+
+  useEffect(() => {
+    applyDocumentAppearance(resolvedPreset, settings.accentColor);
+  }, [resolvedPreset, settings.accentColor]);
 
   async function patchSettings(patch: Partial<AppSettings>, feedback?: string) {
     const next = await window.flowApi.updateSettings(patch);
@@ -143,8 +165,17 @@ export function App() {
   }
 
   async function handleToggleTheme() {
+    const order = THEME_PRESETS.map((preset) => preset.id);
+    const currentIndex = order.indexOf(resolvedPreset);
+    const nextPreset = order[(currentIndex + 1) % order.length] ?? "daylight";
+    const usesPresetDefaultAccent = THEME_PRESETS.some(
+      (preset) => preset.recommendedAccent.toLowerCase() === settings.accentColor.toLowerCase(),
+    );
     await patchSettings({
-      theme: resolvedTheme === "dark" ? "light" : "dark",
+      theme: nextPreset,
+      ...(usesPresetDefaultAccent
+        ? { accentColor: getThemePresetMeta(nextPreset).recommendedAccent }
+        : {}),
     });
   }
 
@@ -262,27 +293,25 @@ export function App() {
           activeTab={activeTab}
           onSelectTab={selectTab}
           resolvedTheme={resolvedTheme}
+          activePreset={activePreset}
           onToggleTheme={() => void handleToggleTheme()}
           isListening={session.isRecording}
           hotkey={settings.hotkey}
         />
 
         <main className="relative flex-1 overflow-hidden" style={{ perspective: "1200px" }}>
-          {/* Persistent interactive ShapeWaves canvas shared smoothly across all tabs */}
+          {/* Persistent interactive multi-shader canvas shared smoothly across all tabs */}
           <div
             className={`pointer-events-none absolute inset-0 z-0 [transition:opacity_350ms_ease] ${
               activeTab === "home" ? "opacity-100" : "opacity-55"
             }`}
           >
-            <ShapeWavesBanner
-              theme={resolvedTheme}
+            <BackgroundStage
+              backgroundStyle={settings.backgroundStyle}
               state={session.orbState}
               audioLevel={session.audioLevel}
               lowPower={settings.lowPowerVisuals}
-              text={activeTab === "home" ? "Vaani" : ""}
-              textY={0.26}
-              textSize={0.28}
-              ambient={activeTab !== "home"}
+              isHome={activeTab === "home"}
             />
           </div>
 
@@ -314,7 +343,7 @@ export function App() {
               </div>
             )}
 
-            <AnimatePresence mode="wait" custom={tabDirection}>
+            <AnimatePresence mode="popLayout" initial={false} custom={tabDirection}>
               <motion.div
                 key={activeTab}
                 custom={tabDirection}
@@ -387,7 +416,7 @@ export function App() {
             </AnimatePresence>
           </SmoothScrollArea>
 
-          <FractureVeil
+          <BlockRebuildVeil
             transitionKey={tabTransitionCount}
             direction={tabDirection}
             resolvedTheme={resolvedTheme}
@@ -397,10 +426,7 @@ export function App() {
             <div
               className="absolute inset-0 z-40 flex items-center justify-center overflow-y-auto px-6 py-8 lg:px-10"
               style={{
-                backgroundColor:
-                  resolvedTheme === "dark"
-                    ? "rgba(5, 5, 7, 0.62)"
-                    : "rgba(226, 228, 234, 0.62)",
+                backgroundColor: `color-mix(in srgb, ${activePreset.bgHex} 66%, transparent)`,
                 backdropFilter: "blur(8px)",
               }}
             >

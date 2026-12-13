@@ -4,12 +4,14 @@ import {
   History,
   Home,
   Moon,
+  Palette,
   Settings,
   SlidersHorizontal,
   Sun,
 } from "lucide-react";
 import { formatHotkeyLabel } from "../design/format.js";
 import { SPRING_SNAPPY } from "../design/motion.js";
+import type { ThemePresetMeta } from "../design/theme.js";
 import { VaaniLogo } from "./VaaniLogo.js";
 import { WarmTooltip, WarmTooltipGroup } from "./react-bits/WarmTooltip.js";
 
@@ -19,6 +21,7 @@ interface NavigationRailProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   resolvedTheme: "light" | "dark";
+  activePreset: ThemePresetMeta;
   onToggleTheme: () => void;
   isListening: boolean;
   hotkey: string;
@@ -40,6 +43,7 @@ export function NavigationRail({
   activeTab,
   onSelectTab,
   resolvedTheme,
+  activePreset,
   onToggleTheme,
   isListening,
   hotkey,
@@ -172,7 +176,7 @@ export function NavigationRail({
           </div>
 
           <WarmTooltip
-            content={resolvedTheme === "dark" ? "Slate Light mode" : "Obsidian Dark mode"}
+            content={`Theme: ${activePreset.label} — click to switch`}
             side="right"
           >
             <motion.button
@@ -182,21 +186,22 @@ export function NavigationRail({
               whileTap={{ scale: 0.97 }}
               transition={SPRING_SNAPPY}
               aria-label="Toggle theme"
-              className="vaani-btn-sheen flex h-9 w-10 cursor-pointer items-center justify-center rounded-xl border px-0 text-[13px] font-medium [transition:color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease,box-shadow_200ms_ease] hover:border-[var(--accent)]/70 hover:shadow-[0_10px_22px_-6px_var(--accent-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] md:w-full md:justify-start md:gap-2.5 md:px-2.5"
+              className="vaani-btn-sheen flex h-9 w-10 cursor-pointer items-center justify-center rounded-xl border px-0 text-[13px] font-medium [transition:color_150ms_ease,background-color_150ms_ease,border-color_150ms_ease,box-shadow_200ms_ease] hover:border-[var(--accent)]/70 hover:shadow-[0_10px_22px_-6px_var(--accent-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] md:w-full md:justify-between md:gap-2 md:px-3"
               style={{
                 backgroundColor: "var(--surface-2)",
                 borderColor: "var(--border-subtle)",
                 color: "var(--text)",
               }}
             >
-              {resolvedTheme === "dark" ? (
-                <Sun className="h-4 w-4 shrink-0" strokeWidth={1.5} />
-              ) : (
-                <Moon className="h-4 w-4 shrink-0" strokeWidth={1.5} />
-              )}
-              <span className="hidden md:inline">
-                {resolvedTheme === "dark" ? "Slate light" : "Obsidian dark"}
+              <span className="flex min-w-0 items-center gap-2">
+                {resolvedTheme === "dark" ? (
+                  <Moon className="h-4 w-4 shrink-0" strokeWidth={1.5} style={{ color: "var(--accent)" }} />
+                ) : (
+                  <Sun className="h-4 w-4 shrink-0" strokeWidth={1.5} style={{ color: "var(--accent)" }} />
+                )}
+                <span className="hidden truncate md:inline">{activePreset.label}</span>
               </span>
+              <Palette className="hidden h-3.5 w-3.5 shrink-0 opacity-65 md:inline" strokeWidth={1.5} />
             </motion.button>
           </WarmTooltip>
         </div>

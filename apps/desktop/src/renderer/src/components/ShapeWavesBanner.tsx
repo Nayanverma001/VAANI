@@ -5,6 +5,10 @@ import ShapeWaves from "./react-bits/ShapeWaves.js";
 
 interface ShapeWavesBannerProps {
   theme: ResolvedTheme;
+  bgHex?: string;
+  mutedHex?: string;
+  accentHex?: string;
+  accent2Hex?: string;
   state: OrbVisualState;
   audioLevel: number;
   lowPower?: boolean;
@@ -33,6 +37,15 @@ function parseHexRgb(hex: string): [number, number, number] {
 
 function lerpChannel(a: number, b: number, t: number): number {
   return Math.round(a + (b - a) * t);
+}
+
+function blendHex(hexA: string, hexB: string, t: number): string {
+  const [ar, ag, ab] = parseHexRgb(hexA);
+  const [br, bg, bb] = parseHexRgb(hexB);
+  const clamped = Math.max(0, Math.min(1, t));
+  return `#${[lerpChannel(ar, br, clamped), lerpChannel(ag, bg, clamped), lerpChannel(ab, bb, clamped)]
+    .map((v) => v.toString(16).padStart(2, "0"))
+    .join("")}`;
 }
 
 /**
@@ -247,6 +260,10 @@ function ShapeWavesCanvasFallback({
  */
 export function ShapeWavesBanner({
   theme,
+  bgHex,
+  mutedHex,
+  accentHex,
+  accent2Hex,
   state,
   audioLevel,
   lowPower = false,
@@ -261,31 +278,21 @@ export function ShapeWavesBanner({
   );
 
   const isDark = theme === "dark";
-  const backgroundColor = isDark ? "#050507" : "#e2e4ea";
+  const backgroundColor = bgHex || (isDark ? "#0b1623" : "#eef3fa");
+  const idleAccent = accentHex || (isDark ? "#0ea5e9" : "#2563eb");
+  const activeAccent = accent2Hex || (isDark ? "#2dd4bf" : "#0d9488");
+  const baseIdleGlyph = blendHex(
+    mutedHex || (isDark ? "#7388a6" : "#64748b"),
+    backgroundColor,
+    isDark ? (ambient ? 0.48 : 0.2) : ambient ? 0.68 : 0.44,
+  );
   const glyphColor =
     state === "listening"
-      ? isDark
-        ? "#38bdf8"
-        : "#0284c7"
+      ? activeAccent
       : state === "processing"
-        ? isDark
-          ? "#fb7185"
-          : "#e11d48"
-        : ambient
-          ? isDark
-            ? "#3f3f46"
-            : "#9ca3af"
-          : isDark
-            ? "#71717a"
-            : "#52525b";
-  const splashColor =
-    state === "listening"
-      ? isDark
-        ? "#bae6fd"
-        : "#0284c7"
-      : isDark
-        ? "#f43f5e"
-        : "#e11d48";
+        ? idleAccent
+        : baseIdleGlyph;
+  const splashColor = state === "listening" ? activeAccent : idleAccent;
 
   const waveSpeed =
     state === "listening"

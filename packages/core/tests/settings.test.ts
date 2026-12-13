@@ -42,8 +42,23 @@ describe("settings normalization", () => {
     const result = normalizeSettings({
       hotkey: "   ",
       writingStyle: "invalid" as never,
+      accentColor: "not-a-color",
+      backgroundStyle: "broken" as never,
     });
     expect(result.hotkey).toBe(DEFAULT_APP_SETTINGS.hotkey);
     expect(result.writingStyle).toBe(DEFAULT_APP_SETTINGS.writingStyle);
+    expect(result.accentColor).toBe(DEFAULT_APP_SETTINGS.accentColor);
+    expect(result.backgroundStyle).toBe(DEFAULT_APP_SETTINGS.backgroundStyle);
+  });
+
+  it("normalizes short 3-digit hex accents and accepts new theme & background presets", () => {
+    const result = normalizeSettings({
+      theme: "ocean",
+      accentColor: " #0EA ",
+      backgroundStyle: "galaxy",
+    });
+    expect(result.theme).toBe("ocean");
+    expect(result.accentColor).toBe("#00eeaa");
+    expect(result.backgroundStyle).toBe("galaxy");
   });
 });

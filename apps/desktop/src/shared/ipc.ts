@@ -82,6 +82,7 @@ export interface PillViewState {
   outputScript: OutputScript;
   writingStyle: WritingStyle;
   theme: ThemeMode;
+  accentColor: string;
   showFloatingDock: boolean;
   hotkey: string;
   hotkeyMode: HotkeyMode;

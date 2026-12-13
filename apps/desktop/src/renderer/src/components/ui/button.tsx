@@ -9,7 +9,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "vaani-btn-sheen border border-white/25 bg-gradient-to-b from-[#fb7185] via-[#f43f5e] to-[#be123c] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_20px_-6px_rgba(244,63,94,0.52)] hover:brightness-110 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.48),0_14px_28px_-6px_rgba(244,63,94,0.72)] disabled:from-zinc-500/25 disabled:via-zinc-500/20 disabled:to-zinc-600/25 disabled:text-[var(--text)]/55 disabled:border-white/10 disabled:shadow-none",
+          "vaani-btn-sheen border border-white/25 [background:linear-gradient(180deg,var(--accent-light)_0%,var(--accent)_52%,var(--accent-dark)_100%)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_20px_-6px_var(--accent-glow)] hover:brightness-110 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.48),0_14px_28px_-6px_var(--accent-glow)] disabled:[background:none] disabled:bg-[var(--surface-2)]/70 disabled:text-[var(--text)]/45 disabled:border-[var(--border-subtle)] disabled:shadow-none",
         destructive:
           "vaani-btn-sheen border border-white/20 bg-gradient-to-b from-amber-500 to-rose-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_6px_18px_-6px_var(--danger-soft)] hover:brightness-110 hover:shadow-[0_12px_26px_-6px_var(--danger-soft)]",
         outline:

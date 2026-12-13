@@ -244,23 +244,20 @@ export function VaaniSelect({
                 aria-label={ariaLabel}
                 initial={{
                   opacity: 0,
-                  y: coords.placement === "bottom" ? -8 : 8,
-                  scale: 0.96,
-                  filter: "blur(6px)",
+                  y: coords.placement === "bottom" ? -6 : 6,
+                  scale: 0.97,
                 }}
                 animate={{
                   opacity: 1,
                   y: 0,
                   scale: 1,
-                  filter: "blur(0px)",
                 }}
                 exit={{
                   opacity: 0,
-                  y: coords.placement === "bottom" ? -6 : 6,
-                  scale: 0.97,
-                  filter: "blur(4px)",
+                  y: coords.placement === "bottom" ? -4 : 4,
+                  scale: 0.98,
                 }}
-                transition={{ duration: 0.18, ease: UNSLOP_EASE }}
+                transition={{ duration: 0.16, ease: UNSLOP_EASE }}
                 className="fixed z-[120] overflow-hidden rounded-2xl border p-1.5 backdrop-blur-2xl"
                 style={{
                   left: coords.left,
@@ -268,9 +265,9 @@ export function VaaniSelect({
                   top: coords.top,
                   bottom: coords.bottom,
                   backgroundColor: "var(--popover-glass)",
-                  borderColor: "rgba(244, 63, 94, 0.48)",
+                  borderColor: "color-mix(in srgb, var(--accent) 46%, var(--border-subtle))",
                   boxShadow:
-                    "var(--card-highlight), 0 24px 52px -12px rgba(0, 0, 0, 0.82), 0 0 28px -8px var(--accent-soft)",
+                    "var(--card-highlight), 0 24px 52px -12px rgba(0, 0, 0, 0.35), 0 0 28px -8px var(--accent-soft)",
                 }}
               >
                 <div

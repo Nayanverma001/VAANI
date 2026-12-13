@@ -10,8 +10,31 @@ export type HotkeyMode = "hold" | "toggle";
 
 /**
  * UI color theme preference.
+ * - "daylight": Bright Pearl/Slate light theme (default)
+ * - "paper": Warm Cream editorial theme
+ * - "ocean": Calm twilight slate-navy theme
+ * - "dark": Deep Obsidian night theme
+ * - "light": Legacy alias resolved cleanly as daylight
+ * - "system": Follow OS dark/light preference (daylight vs ocean)
  */
-export type ThemeMode = "system" | "light" | "dark";
+export type ThemeMode =
+  | "system"
+  | "light"
+  | "daylight"
+  | "paper"
+  | "ocean"
+  | "dark";
+
+/**
+ * Interactive animated canvas background across Vaani views.
+ */
+export type BackgroundStyle =
+  | "shape-waves"
+  | "soft-aurora"
+  | "lightfall"
+  | "galaxy"
+  | "gradient-ascii"
+  | "minimal";
 
 /**
  * Routing preference across speech/text providers.
@@ -54,6 +77,10 @@ export interface AppSettings {
   micDeviceId: string;
   /** App theme preference. */
   theme: ThemeMode;
+  /** Primary UI & shader accent hex color (for example "#2563eb"). */
+  accentColor: string;
+  /** Interactive background visual preset rendered across tabs. */
+  backgroundStyle: BackgroundStyle;
   /** Whether completed dictations are automatically pasted at the active cursor. */
   autoPaste: boolean;
   /** Whether completed dictations are saved to local history. */
@@ -80,7 +107,9 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   hotkey: "RightAlt",
   hotkeyMode: "hold",
   micDeviceId: "default",
-  theme: "dark",
+  theme: "daylight",
+  accentColor: "#2563eb",
+  backgroundStyle: "shape-waves",
   autoPaste: true,
   saveHistory: true,
   launchAtLogin: false,
@@ -94,7 +123,37 @@ const VALID_SCRIPTS = new Set<OutputScript>(["native", "roman"]);
 const VALID_STYLES = new Set<WritingStyle>(["casual", "formal", "professional", "exact"]);
 const VALID_CORRECTIONS = new Set<CorrectionLevel>(["raw", "light", "polished"]);
 const VALID_HOTKEY_MODES = new Set<HotkeyMode>(["hold", "toggle"]);
-const VALID_THEMES = new Set<ThemeMode>(["system", "light", "dark"]);
+const VALID_THEMES = new Set<ThemeMode>([
+  "system",
+  "light",
+  "daylight",
+  "paper",
+  "ocean",
+  "dark",
+]);
+const VALID_BACKGROUNDS = new Set<BackgroundStyle>([
+  "shape-waves",
+  "soft-aurora",
+  "lightfall",
+  "galaxy",
+  "gradient-ascii",
+  "minimal",
+]);
+
+export function normalizeHexColor(
+  raw: unknown,
+  fallback = DEFAULT_APP_SETTINGS.accentColor
+): string {
+  if (typeof raw !== "string") return fallback;
+  const trimmed = raw.trim();
+  const match = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(trimmed);
+  if (!match) return fallback;
+  const hex = match[1]!;
+  if (hex.length === 3) {
+    return `#${hex[0]}${hex[0]}${hex[1]}${hex[1]}${hex[2]}${hex[2]}`.toLowerCase();
+  }
+  return `#${hex.toLowerCase()}`;
+}
 const VALID_PROVIDERS = new Set<ProviderPreference>(["auto", "sarvam", "global"]);
 
 /**
@@ -157,6 +216,10 @@ export function normalizeSettings(input: Partial<AppSettings>): AppSettings {
       : DEFAULT_APP_SETTINGS.hotkeyMode,
     micDeviceId,
     theme: VALID_THEMES.has(merged.theme) ? merged.theme : DEFAULT_APP_SETTINGS.theme,
+    accentColor: normalizeHexColor(merged.accentColor, DEFAULT_APP_SETTINGS.accentColor),
+    backgroundStyle: VALID_BACKGROUNDS.has(merged.backgroundStyle)
+      ? merged.backgroundStyle
+      : DEFAULT_APP_SETTINGS.backgroundStyle,
     autoPaste: Boolean(merged.autoPaste),
     saveHistory: Boolean(merged.saveHistory),
     launchAtLogin: Boolean(merged.launchAtLogin),

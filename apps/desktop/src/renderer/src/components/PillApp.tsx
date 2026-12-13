@@ -9,6 +9,7 @@ import {
 } from "@flow/core";
 import type { PillViewState } from "../../../shared/ipc.js";
 import { SPRING_SNAPPY, UNSLOP_EASE } from "../design/motion.js";
+import { applyDocumentAppearance, resolveThemePreset } from "../design/theme.js";
 import { StatusMark } from "./react-bits/StatusMark.js";
 
 const PILL_BARS = [
@@ -50,6 +51,7 @@ const INITIAL_PILL_STATE: PillViewState = {
   outputScript: DEFAULT_APP_SETTINGS.outputScript,
   writingStyle: DEFAULT_APP_SETTINGS.writingStyle,
   theme: DEFAULT_APP_SETTINGS.theme,
+  accentColor: DEFAULT_APP_SETTINGS.accentColor,
   showFloatingDock: DEFAULT_APP_SETTINGS.showFloatingDock,
   hotkey: DEFAULT_APP_SETTINGS.hotkey,
   hotkeyMode: DEFAULT_APP_SETTINGS.hotkeyMode,
@@ -82,16 +84,15 @@ export function PillApp() {
     };
   }, []);
 
-  const isDark = useMemo(() => {
-    if (pill.theme === "system") {
-      return window.matchMedia("(prefers-color-scheme: dark)").matches;
-    }
-    return pill.theme === "dark";
-  }, [pill.theme]);
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = isDark ? "dark" : "light";
-  }, [isDark]);
+  const appearance = useMemo(
+    () =>
+      applyDocumentAppearance(
+        resolveThemePreset(pill.theme),
+        pill.accentColor || DEFAULT_APP_SETTINGS.accentColor,
+      ),
+    [pill.theme, pill.accentColor],
+  );
+  const isDark = appearance.base === "dark";
 
   useEffect(() => {
     if (pill.status !== "listening") {

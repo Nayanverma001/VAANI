@@ -5,8 +5,10 @@ import {
   Check,
   Copy,
   Mic,
+  Palette,
   Play,
   RotateCw,
+  Sparkles,
   Square,
   Undo2,
   WifiOff,
@@ -25,8 +27,14 @@ import {
 import type { HotkeyStatus } from "../../../../shared/ipc.js";
 import { formatHotkeyLabel } from "../../design/format.js";
 import { SPRING_SNAPPY } from "../../design/motion.js";
-import { useResolvedTheme } from "../../design/theme.js";
+import {
+  BACKGROUND_PRESETS,
+  THEME_PRESETS,
+  getThemePresetMeta,
+  useResolvedAppearance,
+} from "../../design/theme.js";
 import type { DictationSession } from "../../hooks/useDictationSession.js";
+import { VaaniLogo } from "../VaaniLogo.js";
 import { VoiceOrb3D } from "../VoiceOrb3D.js";
 import { RubberSegment } from "../react-bits/RubberSegment.js";
 import SpecularButton from "../react-bits/SpecularButton.js";
@@ -64,7 +72,7 @@ export function HomeView({
   history,
   onUpdateSettings,
 }: HomeViewProps) {
-  const resolvedTheme = useResolvedTheme();
+  const appearance = useResolvedAppearance();
   const [tryBoxText, setTryBoxText] = useState("");
   const [copied, setCopied] = useState(false);
 
@@ -99,27 +107,77 @@ export function HomeView({
     window.setTimeout(() => setCopied(false), 1400);
   }
 
-  const isDark = resolvedTheme === "dark";
+  const isDark = appearance.base === "dark";
+  const currentBgMeta =
+    BACKGROUND_PRESETS.find((item) => item.id === settings.backgroundStyle) ?? BACKGROUND_PRESETS[0]!;
+
+  function handleCycleThemePreset() {
+    const order = THEME_PRESETS.map((preset) => preset.id);
+    const idx = order.indexOf(appearance.preset);
+    const nextId = order[(idx + 1) % order.length] ?? "daylight";
+    const usesPresetDefaultAccent = THEME_PRESETS.some(
+      (preset) => preset.recommendedAccent.toLowerCase() === appearance.accentColor.toLowerCase(),
+    );
+    void onUpdateSettings({
+      theme: nextId,
+      ...(usesPresetDefaultAccent
+        ? { accentColor: getThemePresetMeta(nextId).recommendedAccent }
+        : {}),
+    });
+  }
+
+  function handleCycleBackgroundStyle() {
+    const order = BACKGROUND_PRESETS.map((item) => item.id);
+    const idx = order.indexOf(currentBgMeta.id);
+    const nextBg = order[(idx + 1) % order.length] ?? "shape-waves";
+    void onUpdateSettings({ backgroundStyle: nextBg });
+  }
 
   const specularPalette = isDark
     ? {
-        tint: session.isRecording ? "#38bdf8" : "#18181f",
-        textColor: "#f4f4f5",
-        lineColor: session.isRecording ? "#bae6fd" : "#f43f5e",
-        baseColor: "#272730",
+        tint: session.isRecording ? appearance.accent2 : appearance.meta.surfaceHex,
+        textColor: appearance.meta.textHex,
+        lineColor: session.isRecording ? appearance.accent2 : appearance.accentColor,
+        baseColor: appearance.meta.surface2Hex,
       }
     : {
-        tint: session.isRecording ? "#0284c7" : "#18181b",
-        textColor: "#09090b",
-        lineColor: session.isRecording ? "#0284c7" : "#e11d48",
-        baseColor: "#a1a1aa",
+        tint: session.isRecording ? appearance.accent2 : appearance.accentColor,
+        textColor: appearance.meta.textHex,
+        lineColor: session.isRecording ? appearance.accent2 : appearance.accentColor,
+        baseColor: appearance.meta.surface2Hex,
       };
 
   return (
     <div className="flex min-h-screen w-full flex-col justify-between px-6 pt-5 pb-20 lg:px-10">
-      {/* Minimal top status indicators */}
-      <div className="flex items-center justify-between">
-        <div>
+      {/* Minimal top bar: live theme/backdrop cyclers & voice readiness pill */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleCycleThemePreset}
+            title="Switch visual theme palette"
+            className="vaani-glass vaani-btn-sheen inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
+            style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
+          >
+            <Palette className="h-3 w-3" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: "var(--accent)" }}
+            />
+            <span>{appearance.meta.label}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCycleBackgroundStyle}
+            title="Switch animated backdrop"
+            className="vaani-glass vaani-btn-sheen inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
+            style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
+          >
+            <Sparkles className="h-3 w-3" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
+            <span>{currentBgMeta.label}</span>
+          </button>
+
           {(!session.isOnline || session.queuedClips.length > 0 || hotkeyStatus.error) && (
             <div
               className="vaani-glass flex items-center gap-2 rounded-full border px-3 py-1 text-xs"
@@ -182,8 +240,28 @@ export function HomeView({
         </span>
       </div>
 
-      {/* Lower Frosted Studio Console floating cleanly over full-page waves */}
-      <div className="mx-auto mt-auto grid w-full max-w-5xl items-stretch gap-4 pt-52 lg:grid-cols-12">
+      {/* Upper visual canvas stage (carved ShapeWaves hero or floating Vaani crest) */}
+      <div className="flex min-h-[184px] flex-col items-center justify-center py-4">
+        {settings.backgroundStyle !== "shape-waves" && (
+          <div className="pointer-events-none flex flex-col items-center gap-2 text-center select-none">
+            <div
+              className="vaani-glass inline-flex items-center gap-3 rounded-2xl border px-5 py-2.5 shadow-sm"
+              style={{ borderColor: "var(--border-subtle)" }}
+            >
+              <VaaniLogo size={34} animateDraw />
+              <div className="text-left">
+                <div className="font-display text-2xl font-normal tracking-wider">Vaani</div>
+                <div className="text-[11px]" style={{ color: "var(--muted)" }}>
+                  Multilingual voice studio
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Lower Frosted Studio Console floating cleanly over full-page backdrop */}
+      <div className="mx-auto mt-auto grid w-full max-w-5xl items-stretch gap-4 pt-4 lg:grid-cols-12">
         {/* Acoustic Orb + Core Dictation Controls */}
         <section
           className="vaani-glass flex flex-col justify-between space-y-4 rounded-2xl border p-5 lg:col-span-6"
@@ -312,7 +390,7 @@ export function HomeView({
                     className="vaani-btn-sheen cursor-pointer rounded-lg border px-2.5 py-1 font-medium [transition:transform_160ms_cubic-bezier(0.22,1,0.36,1),color_150ms_ease,background_160ms_ease,border-color_160ms_ease,box-shadow_200ms_ease] hover:-translate-y-[1.5px] hover:border-[var(--accent)]/80 hover:text-[var(--text)] hover:shadow-[0_8px_18px_-6px_var(--accent-soft)] active:scale-[0.97]"
                     style={{
                       background: active
-                        ? "linear-gradient(180deg, rgba(244, 63, 94, 0.24), rgba(244, 63, 94, 0.10))"
+                        ? "linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent) 9%, transparent))"
                         : "var(--surface-2)",
                       borderColor: active ? "var(--accent)" : "var(--border-subtle)",
                       boxShadow: active
@@ -340,7 +418,7 @@ export function HomeView({
                     className="vaani-btn-sheen cursor-pointer rounded-lg border px-2.5 py-1 font-medium [transition:transform_160ms_cubic-bezier(0.22,1,0.36,1),color_150ms_ease,background_160ms_ease,border-color_160ms_ease,box-shadow_200ms_ease] hover:-translate-y-[1.5px] hover:border-[var(--accent)]/80 hover:text-[var(--text)] hover:shadow-[0_8px_18px_-6px_var(--accent-soft)] active:scale-[0.97]"
                     style={{
                       background: active
-                        ? "linear-gradient(180deg, rgba(244, 63, 94, 0.20), rgba(244, 63, 94, 0.08))"
+                        ? "linear-gradient(180deg, color-mix(in srgb, var(--accent) 20%, transparent), color-mix(in srgb, var(--accent) 8%, transparent))"
                         : "var(--surface-2)",
                       borderColor: active ? "var(--accent)" : "var(--border-subtle)",
                       boxShadow: active

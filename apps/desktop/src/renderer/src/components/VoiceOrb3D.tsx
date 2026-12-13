@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import { Mic } from "lucide-react";
 import type { PillStatus } from "../../../shared/ipc.js";
 import { SPRING_SMOOTH, UNSLOP_EASE } from "../design/motion.js";
-import { useResolvedTheme } from "../design/theme.js";
+import { useResolvedAppearance } from "../design/theme.js";
 import Orb from "./react-bits/Orb.js";
 import { StatusMark } from "./react-bits/StatusMark.js";
 
@@ -18,19 +18,6 @@ interface VoiceOrb3DProps {
   size?: number;
   backdrop?: OrbBackdrop;
 }
-
-const BACKDROP_HEX: Record<"light" | "dark", Record<OrbBackdrop, string>> = {
-  light: {
-    bg: "#E2E4EA",
-    surface: "#F1F2F6",
-    "surface-2": "#D8DBE4",
-  },
-  dark: {
-    bg: "#050507",
-    surface: "#0D0D11",
-    "surface-2": "#16161C",
-  },
-};
 
 const ORB_PALETTE: Record<
   "light" | "dark",
@@ -294,7 +281,7 @@ export function VoiceOrb3D({
   size = 224,
   backdrop = "surface",
 }: VoiceOrb3DProps) {
-  const theme = useResolvedTheme();
+  const appearance = useResolvedAppearance();
   const [isVisible, setIsVisible] = useState(
     typeof document !== "undefined" ? !document.hidden : true
   );
@@ -337,8 +324,25 @@ export function VoiceOrb3D({
   }
 
   const pauseOrb = !isVisible || (!isFocused && state === "idle");
-  const palette = ORB_PALETTE[theme][state];
-  const backgroundHex = BACKDROP_HEX[theme][backdrop];
+  const isDark = appearance.base === "dark";
+  const basePalette = ORB_PALETTE[appearance.base][state];
+  const backgroundHex =
+    backdrop === "bg"
+      ? appearance.meta.bgHex
+      : backdrop === "surface-2"
+        ? appearance.meta.surface2Hex
+        : appearance.meta.surfaceHex;
+  const dynamicColors: [string, string, string] =
+    state === "listening"
+      ? [appearance.accent2, appearance.accentLight, isDark ? backgroundHex : appearance.meta.surfaceHex]
+      : state === "processing"
+        ? [appearance.accentLight, appearance.accentColor, backgroundHex]
+        : state === "error"
+          ? ["#f59e0b", "#fde68a", backgroundHex]
+          : state === "done"
+            ? [appearance.meta.textHex, appearance.accentColor, backgroundHex]
+            : [appearance.accentColor, isDark ? appearance.accentLight : appearance.meta.mutedHex, backgroundHex];
+  const palette = { ...basePalette, colors: dynamicColors };
   const levelBoost = state === "listening" ? Math.min(1, audioLevel) : 0;
 
   return (

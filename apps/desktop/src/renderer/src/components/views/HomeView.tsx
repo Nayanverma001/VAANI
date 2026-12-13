@@ -48,7 +48,7 @@ interface HomeViewProps {
   customStyles: CustomStyle[];
   session: DictationSession;
   history: DictationHistoryEntry[];
-  sidebarOpen?: boolean;
+  navOpen?: boolean;
   onUpdateSettings: (patch: Partial<AppSettings>, feedback?: string) => Promise<void>;
 }
 
@@ -71,7 +71,7 @@ export function HomeView({
   customStyles,
   session,
   history,
-  sidebarOpen = true,
+  navOpen = true,
   onUpdateSettings,
 }: HomeViewProps) {
   const appearance = useResolvedAppearance();
@@ -150,40 +150,14 @@ export function HomeView({
       };
 
   return (
-    <div className="flex min-h-screen w-full flex-col justify-between px-6 pt-5 pb-20 lg:px-10">
-      {/* Minimal top bar: live theme/backdrop cyclers & voice readiness pill */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex min-h-full w-full flex-col justify-between px-6 pt-4 pb-16 lg:px-10">
+      {/* Top row: only offline/error notices when full header is open, plus compact pills when header is hidden */}
+      <div className="flex min-h-[34px] flex-wrap items-center justify-between gap-2">
         <div
-          className={`flex flex-wrap items-center gap-2 [transition:padding_220ms_cubic-bezier(0.22,1,0.36,1)] ${
-            sidebarOpen ? "" : "pl-[184px]"
+          className={`flex flex-wrap items-center gap-2 ${
+            navOpen ? "" : "pl-[176px]"
           }`}
         >
-          <button
-            type="button"
-            onClick={handleCycleThemePreset}
-            title="Switch visual theme palette"
-            className="vaani-glass vaani-btn-sheen inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
-            style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
-          >
-            <Palette className="h-3 w-3" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
-            <span
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: "var(--accent)" }}
-            />
-            <span>{appearance.meta.label}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCycleBackgroundStyle}
-            title="Switch animated backdrop"
-            className="vaani-glass vaani-btn-sheen inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
-            style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
-          >
-            <Sparkles className="h-3 w-3" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
-            <span>{currentBgMeta.label}</span>
-          </button>
-
           {(!session.isOnline || session.queuedClips.length > 0 || hotkeyStatus.error) && (
             <div
               className="vaani-glass flex items-center gap-2 rounded-full border px-3 py-1 text-xs"
@@ -214,36 +188,62 @@ export function HomeView({
           )}
         </div>
 
-        <span
-          className="vaani-glass inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
-          style={{
-            borderColor: session.isRecording
-              ? "var(--accent-2)"
-              : "var(--border-subtle)",
-            color: "var(--text)",
-          }}
-        >
-          <StatusMark
-            status={
-              hotkeyStatus.error || session.errorNote
-                ? "failed"
-                : session.isRecording || session.isProcessing
-                  ? "running"
-                  : "done"
-            }
-            color={session.isRecording ? "var(--accent-2)" : "var(--accent)"}
-            doneColor="var(--accent)"
-            errorColor="var(--danger)"
-            size={12}
-          />
-          {session.isRecording
-            ? "Listening"
-            : session.isProcessing
-              ? "Formatting"
-              : hotkeyStatus.error
-                ? "Shortcut error"
-                : "Ready"}
-        </span>
+        {!navOpen && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCycleThemePreset}
+              title="Switch visual theme palette"
+              className="vaani-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
+              style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
+            >
+              <Palette className="h-3 w-3" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
+              <span>{appearance.meta.label}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCycleBackgroundStyle}
+              title="Switch animated backdrop"
+              className="vaani-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
+              style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
+            >
+              <Sparkles className="h-3 w-3" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
+              <span>{currentBgMeta.label}</span>
+            </button>
+
+            <span
+              className="vaani-glass inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
+              style={{
+                borderColor: session.isRecording
+                  ? "var(--accent-2)"
+                  : "var(--border-subtle)",
+                color: "var(--text)",
+              }}
+            >
+              <StatusMark
+                status={
+                  hotkeyStatus.error || session.errorNote
+                    ? "failed"
+                    : session.isRecording || session.isProcessing
+                      ? "running"
+                      : "done"
+                }
+                color={session.isRecording ? "var(--accent-2)" : "var(--accent)"}
+                doneColor="var(--accent)"
+                errorColor="var(--danger)"
+                size={12}
+              />
+              {session.isRecording
+                ? "Listening"
+                : session.isProcessing
+                  ? "Formatting"
+                  : hotkeyStatus.error
+                    ? "Shortcut error"
+                    : "Ready"}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Upper visual canvas stage (carved ShapeWaves hero or floating Vaani crest) */}

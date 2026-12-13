@@ -23,17 +23,17 @@ import {
 } from "./design/theme.js";
 import { useDictationSession } from "./hooks/useDictationSession.js";
 import {
-  CollapsedArcLauncher,
+  CollapsedNavChip,
   type ArcWorkspaceStats,
+  type NavTab,
 } from "./components/motion/ArcTabList.js";
-import { BlockRebuildVeil } from "./components/motion/BlockRebuildStage.js";
 import { SmoothScrollArea } from "./components/motion/SmoothScrollArea.js";
 import { BackgroundStage } from "./components/BackgroundStage.js";
 import { DictionaryPanel } from "./components/DictionaryPanel.js";
 import { HistoryPanel } from "./components/HistoryPanel.js";
-import { NavigationRail, type NavTab } from "./components/NavigationRail.js";
 import { OnboardingPanel } from "./components/OnboardingPanel.js";
 import { StylesPanel } from "./components/StylesPanel.js";
+import { WorkspaceNavBar } from "./components/WorkspaceNavBar.js";
 import { HomeView } from "./components/views/HomeView.js";
 import { SettingsView } from "./components/views/SettingsView.js";
 
@@ -41,16 +41,15 @@ const TAB_ORDER: NavTab[] = ["home", "history", "dictionary", "styles", "setting
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>("home");
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
+  const [navOpen, setNavOpen] = useState<boolean>(() => {
     try {
-      return window.localStorage.getItem("vaani.sidebarOpen") !== "false";
+      return window.localStorage.getItem("vaani.navOpen") !== "false";
     } catch {
       return true;
     }
   });
   const prevTabIndexRef = useRef(0);
   const [tabDirection, setTabDirection] = useState(1);
-  const [tabTransitionCount, setTabTransitionCount] = useState(0);
 
   function selectTab(next: NavTab) {
     const nextIdx = TAB_ORDER.indexOf(next);
@@ -58,7 +57,6 @@ export function App() {
     if (nextIdx !== prevIdx) {
       setTabDirection(nextIdx > prevIdx ? 1 : -1);
       prevTabIndexRef.current = nextIdx;
-      setTabTransitionCount((c) => c + 1);
     }
     setActiveTab(next);
   }
@@ -144,17 +142,17 @@ export function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem("vaani.sidebarOpen", sidebarOpen ? "true" : "false");
+      window.localStorage.setItem("vaani.navOpen", navOpen ? "true" : "false");
     } catch {
       // Ignore storage access restriction
     }
-  }, [sidebarOpen]);
+  }, [navOpen]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "b") {
         event.preventDefault();
-        setSidebarOpen((prev) => !prev);
+        setNavOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -182,7 +180,6 @@ export function App() {
     () => getThemePresetMeta(resolvedPreset),
     [resolvedPreset],
   );
-  const resolvedTheme = activePreset.base;
 
   useEffect(() => {
     applyDocumentAppearance(resolvedPreset, settings.accentColor);
@@ -209,6 +206,13 @@ export function App() {
         ? { accentColor: getThemePresetMeta(nextPreset).recommendedAccent }
         : {}),
     });
+  }
+
+  async function handleCycleBackground() {
+    const order = BACKGROUND_PRESETS.map((item) => item.id);
+    const currentIndex = order.indexOf(settings.backgroundStyle);
+    const nextBg = order[(currentIndex + 1) % order.length] ?? "shape-waves";
+    await patchSettings({ backgroundStyle: nextBg });
   }
 
   async function handleAddDictionary(entry: NewDictionaryEntry) {
@@ -320,6 +324,13 @@ export function App() {
 
   const bgMeta =
     BACKGROUND_PRESETS.find((item) => item.id === settings.backgroundStyle) ?? BACKGROUND_PRESETS[0]!;
+  const statusLabel = session.isRecording
+    ? "Listening"
+    : session.isProcessing
+      ? "Formatting"
+      : hotkeyStatus.error
+        ? "Shortcut error"
+        : "Ready";
   const arcStats: ArcWorkspaceStats = {
     historyCount: history.length,
     dictionaryCount: dictionary.length,
@@ -336,47 +347,50 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="vaani-grain flex h-screen w-screen overflow-hidden">
+      <div className="vaani-grain relative flex h-screen w-screen flex-col overflow-hidden">
+        {/* Full-bleed edge-to-edge animated canvas behind top bar & workspace */}
+        <div
+          className={`pointer-events-none absolute inset-0 z-0 [transition:opacity_350ms_ease] ${
+            activeTab === "home" ? "opacity-100" : "opacity-55"
+          }`}
+        >
+          <BackgroundStage
+            backgroundStyle={settings.backgroundStyle}
+            state={session.orbState}
+            audioLevel={session.audioLevel}
+            lowPower={settings.lowPowerVisuals}
+            isHome={activeTab === "home"}
+          />
+        </div>
+
         <AnimatePresence initial={false}>
-          {sidebarOpen && (
-            <NavigationRail
+          {navOpen && (
+            <WorkspaceNavBar
               activeTab={activeTab}
               onSelectTab={selectTab}
-              onClose={() => setSidebarOpen(false)}
-              resolvedTheme={resolvedTheme}
+              onClose={() => setNavOpen(false)}
               activePreset={activePreset}
-              onToggleTheme={() => void handleToggleTheme()}
+              onCycleTheme={() => void handleToggleTheme()}
+              bgLabel={bgMeta.label}
+              onCycleBackground={() => void handleCycleBackground()}
+              statusLabel={statusLabel}
               isListening={session.isRecording}
-              hotkey={settings.hotkey}
+              isProcessing={session.isProcessing}
+              hasError={Boolean(hotkeyStatus.error || session.errorNote)}
               stats={arcStats}
             />
           )}
         </AnimatePresence>
 
-        <main className="relative flex-1 overflow-hidden" style={{ perspective: "1200px" }}>
-          {!sidebarOpen && (
-            <CollapsedArcLauncher
+        <main className="relative z-10 flex-1 overflow-hidden">
+          {!navOpen && (
+            <CollapsedNavChip
               activeTab={activeTab}
               onSelectTab={selectTab}
-              onOpenSidebar={() => setSidebarOpen(true)}
+              onOpenNav={() => setNavOpen(true)}
               stats={arcStats}
             />
           )}
-
-          {/* Persistent interactive multi-shader canvas shared smoothly across all tabs */}
-          <div
-            className={`pointer-events-none absolute inset-0 z-0 [transition:opacity_350ms_ease] ${
-              activeTab === "home" ? "opacity-100" : "opacity-55"
-            }`}
-          >
-            <BackgroundStage
-              backgroundStyle={settings.backgroundStyle}
-              state={session.orbState}
-              audioLevel={session.audioLevel}
-              lowPower={settings.lowPowerVisuals}
-              isHome={activeTab === "home"}
-            />
-          </div>
 
           <SmoothScrollArea
             resetKey={activeTab}
@@ -384,14 +398,14 @@ export function App() {
               activeTab === "home"
                 ? "relative z-10 h-full w-full overflow-y-auto"
                 : `relative z-10 h-full w-full overflow-y-auto px-6 pb-24 lg:px-10 ${
-                    sidebarOpen ? "pt-7" : "pt-16"
+                    navOpen ? "pt-4" : "pt-16"
                   }`
             }
           >
             {bannerNote && (
               <div
                 className={`vaani-glass relative z-20 mx-auto mb-5 flex max-w-6xl items-center justify-between rounded-xl border px-4 py-2.5 text-xs ${
-                  activeTab === "home" ? "mx-6 mt-5 lg:mx-10" : ""
+                  activeTab === "home" ? "mx-6 mt-4 lg:mx-10" : ""
                 }`}
                 style={{
                   borderColor: "var(--accent)",
@@ -408,7 +422,7 @@ export function App() {
               </div>
             )}
 
-            <AnimatePresence mode="popLayout" initial={false} custom={tabDirection}>
+            <AnimatePresence mode="wait" initial={false} custom={tabDirection}>
               <motion.div
                 key={activeTab}
                 custom={tabDirection}
@@ -416,7 +430,6 @@ export function App() {
                 initial="enter"
                 animate="center"
                 exit="exit"
-                style={{ transformPerspective: 1200 }}
                 className={activeTab === "home" ? "min-h-full w-full" : "w-full"}
               >
                 {activeTab === "home" && (
@@ -426,7 +439,7 @@ export function App() {
                     customStyles={customStyles}
                     session={session}
                     history={history}
-                    sidebarOpen={sidebarOpen}
+                    navOpen={navOpen}
                     onUpdateSettings={patchSettings}
                   />
                 )}
@@ -481,12 +494,6 @@ export function App() {
               </motion.div>
             </AnimatePresence>
           </SmoothScrollArea>
-
-          <BlockRebuildVeil
-            transitionKey={tabTransitionCount}
-            direction={tabDirection}
-            resolvedTheme={resolvedTheme}
-          />
 
           {(!settings.onboardingCompleted || showSetupGuide) && activeTab === "home" && (
             <div

@@ -17,9 +17,9 @@ export const SPRING_SMOOTH: Transition = {
 
 export const SPRING_BOUNCY: Transition = {
   type: "spring",
-  stiffness: 340,
+  stiffness: 360,
   damping: 30,
-  mass: 0.8,
+  mass: 0.78,
 };
 
 export const PAGE_TRANSITION = {
@@ -29,29 +29,32 @@ export const PAGE_TRANSITION = {
   transition: { duration: 0.24, ease: UNSLOP_EASE },
 };
 
+/**
+ * Directional orbital slide matching horizontal Arc navigation without two-tab overlap.
+ */
 export const TAB_VARIANTS: Variants = {
   enter: (direction: number) => ({
     opacity: 0,
-    y: direction >= 0 ? 18 : -18,
-    scale: 0.975,
+    x: direction >= 0 ? 40 : -40,
+    scale: 0.98,
   }),
   center: {
     opacity: 1,
-    y: 0,
+    x: 0,
     scale: 1,
     transition: {
       type: "spring",
-      stiffness: 410,
-      damping: 30,
-      mass: 0.72,
+      stiffness: 420,
+      damping: 32,
+      mass: 0.68,
     },
   },
   exit: (direction: number) => ({
     opacity: 0,
-    y: direction >= 0 ? -12 : 12,
+    x: direction >= 0 ? -28 : 28,
     scale: 0.985,
     transition: {
-      duration: 0.14,
+      duration: 0.11,
       ease: UNSLOP_EASE,
     },
   }),

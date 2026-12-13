@@ -12,14 +12,20 @@ import {
   type NewDictionaryEntry,
 } from "@flow/core";
 import type { HotkeyStatus, OsReadinessStatus } from "../../shared/ipc.js";
+import { formatHotkeyLabel } from "./design/format.js";
 import { TAB_VARIANTS } from "./design/motion.js";
 import {
+  BACKGROUND_PRESETS,
   THEME_PRESETS,
   applyDocumentAppearance,
   getThemePresetMeta,
   resolveThemePreset,
 } from "./design/theme.js";
 import { useDictationSession } from "./hooks/useDictationSession.js";
+import {
+  CollapsedArcLauncher,
+  type ArcWorkspaceStats,
+} from "./components/motion/ArcTabList.js";
 import { BlockRebuildVeil } from "./components/motion/BlockRebuildStage.js";
 import { SmoothScrollArea } from "./components/motion/SmoothScrollArea.js";
 import { BackgroundStage } from "./components/BackgroundStage.js";
@@ -35,6 +41,13 @@ const TAB_ORDER: NavTab[] = ["home", "history", "dictionary", "styles", "setting
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>("home");
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("vaani.sidebarOpen") !== "false";
+    } catch {
+      return true;
+    }
+  });
   const prevTabIndexRef = useRef(0);
   const [tabDirection, setTabDirection] = useState(1);
   const [tabTransitionCount, setTabTransitionCount] = useState(0);
@@ -127,6 +140,25 @@ export function App() {
       unsubscribeHotkey();
       unsubscribeHistory();
     };
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("vaani.sidebarOpen", sidebarOpen ? "true" : "false");
+    } catch {
+      // Ignore storage access restriction
+    }
+  }, [sidebarOpen]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "b") {
+        event.preventDefault();
+        setSidebarOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   const [systemPrefersDark, setSystemPrefersDark] = useState(() =>
@@ -286,20 +318,51 @@ export function App() {
     );
   }
 
+  const bgMeta =
+    BACKGROUND_PRESETS.find((item) => item.id === settings.backgroundStyle) ?? BACKGROUND_PRESETS[0]!;
+  const arcStats: ArcWorkspaceStats = {
+    historyCount: history.length,
+    dictionaryCount: dictionary.length,
+    customStylesCount: customStyles.length,
+    appRulesCount: appRules.length,
+    presetLabel: activePreset.label,
+    bgLabel: bgMeta.label,
+    accentColor: settings.accentColor,
+    accent2: activePreset.base === "dark" ? "#38bdf8" : "#0284c7",
+    hotkeyLabel: formatHotkeyLabel(settings.hotkey),
+    languageLabel: settings.outputLanguage.toUpperCase(),
+    isListening: session.isRecording,
+  };
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="vaani-grain flex h-screen w-screen overflow-hidden">
-        <NavigationRail
-          activeTab={activeTab}
-          onSelectTab={selectTab}
-          resolvedTheme={resolvedTheme}
-          activePreset={activePreset}
-          onToggleTheme={() => void handleToggleTheme()}
-          isListening={session.isRecording}
-          hotkey={settings.hotkey}
-        />
+        <AnimatePresence initial={false}>
+          {sidebarOpen && (
+            <NavigationRail
+              activeTab={activeTab}
+              onSelectTab={selectTab}
+              onClose={() => setSidebarOpen(false)}
+              resolvedTheme={resolvedTheme}
+              activePreset={activePreset}
+              onToggleTheme={() => void handleToggleTheme()}
+              isListening={session.isRecording}
+              hotkey={settings.hotkey}
+              stats={arcStats}
+            />
+          )}
+        </AnimatePresence>
 
         <main className="relative flex-1 overflow-hidden" style={{ perspective: "1200px" }}>
+          {!sidebarOpen && (
+            <CollapsedArcLauncher
+              activeTab={activeTab}
+              onSelectTab={selectTab}
+              onOpenSidebar={() => setSidebarOpen(true)}
+              stats={arcStats}
+            />
+          )}
+
           {/* Persistent interactive multi-shader canvas shared smoothly across all tabs */}
           <div
             className={`pointer-events-none absolute inset-0 z-0 [transition:opacity_350ms_ease] ${
@@ -320,7 +383,9 @@ export function App() {
             className={
               activeTab === "home"
                 ? "relative z-10 h-full w-full overflow-y-auto"
-                : "relative z-10 h-full w-full overflow-y-auto px-6 pt-7 pb-24 lg:px-10"
+                : `relative z-10 h-full w-full overflow-y-auto px-6 pb-24 lg:px-10 ${
+                    sidebarOpen ? "pt-7" : "pt-16"
+                  }`
             }
           >
             {bannerNote && (
@@ -361,6 +426,7 @@ export function App() {
                     customStyles={customStyles}
                     session={session}
                     history={history}
+                    sidebarOpen={sidebarOpen}
                     onUpdateSettings={patchSettings}
                   />
                 )}

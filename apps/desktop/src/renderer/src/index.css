@@ -193,31 +193,33 @@ h3,
   box-shadow: var(--card-highlight);
 }
 
-/* Sculptural button sheen & specular rim */
-.vaani-btn-sheen {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-}
+/* Sculptural button sheen & specular rim (layered so Tailwind positioning wins) */
+@layer components {
+  .vaani-btn-sheen {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
 
-.vaani-btn-sheen::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    112deg,
-    transparent 18%,
-    rgba(255, 255, 255, 0.24) 48%,
-    transparent 78%
-  );
-  transform: translateX(-135%);
-  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
-  z-index: 1;
-}
+  .vaani-btn-sheen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      112deg,
+      transparent 18%,
+      rgba(255, 255, 255, 0.24) 48%,
+      transparent 78%
+    );
+    transform: translateX(-135%);
+    transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 1;
+  }
 
-.vaani-btn-sheen:hover:not(:disabled)::after {
-  transform: translateX(135%);
+  .vaani-btn-sheen:hover:not(:disabled)::after {
+    transform: translateX(135%);
+  }
 }
 
 .vaani-grain::before {

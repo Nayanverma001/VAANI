@@ -48,6 +48,7 @@ interface HomeViewProps {
   customStyles: CustomStyle[];
   session: DictationSession;
   history: DictationHistoryEntry[];
+  sidebarOpen?: boolean;
   onUpdateSettings: (patch: Partial<AppSettings>, feedback?: string) => Promise<void>;
 }
 
@@ -70,6 +71,7 @@ export function HomeView({
   customStyles,
   session,
   history,
+  sidebarOpen = true,
   onUpdateSettings,
 }: HomeViewProps) {
   const appearance = useResolvedAppearance();
@@ -151,7 +153,11 @@ export function HomeView({
     <div className="flex min-h-screen w-full flex-col justify-between px-6 pt-5 pb-20 lg:px-10">
       {/* Minimal top bar: live theme/backdrop cyclers & voice readiness pill */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          className={`flex flex-wrap items-center gap-2 [transition:padding_220ms_cubic-bezier(0.22,1,0.36,1)] ${
+            sidebarOpen ? "" : "pl-[184px]"
+          }`}
+        >
           <button
             type="button"
             onClick={handleCycleThemePreset}

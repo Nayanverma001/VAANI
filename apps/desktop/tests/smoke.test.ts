@@ -5,7 +5,7 @@ import { IPC_CHANNELS } from "../src/shared/ipc.js";
 describe("@flow/desktop workspace integration", () => {
   it("reads app metadata and language info from @flow/core", () => {
     expect(APP_NAME).toBe("Flow");
-    expect(APP_VERSION).toBe("0.1.0");
+    expect(APP_VERSION).toBe("0.2.0");
     expect(findLanguageByCode("en")?.name).toBe("English");
   });
 

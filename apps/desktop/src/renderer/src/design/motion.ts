@@ -30,29 +30,29 @@ export const PAGE_TRANSITION = {
 };
 
 /**
- * Directional orbital slide matching horizontal Arc navigation without two-tab overlap.
+ * Vertical orbital slide synced cleanly to the middle-left vertical Arc Scroll rail.
  */
 export const TAB_VARIANTS: Variants = {
   enter: (direction: number) => ({
     opacity: 0,
-    x: direction >= 0 ? 40 : -40,
-    scale: 0.98,
+    y: direction >= 0 ? 36 : -36,
+    scale: 0.985,
   }),
   center: {
     opacity: 1,
-    x: 0,
+    y: 0,
     scale: 1,
     transition: {
       type: "spring",
-      stiffness: 420,
+      stiffness: 430,
       damping: 32,
       mass: 0.68,
     },
   },
   exit: (direction: number) => ({
     opacity: 0,
-    x: direction >= 0 ? -28 : 28,
-    scale: 0.985,
+    y: direction >= 0 ? -24 : 24,
+    scale: 0.988,
     transition: {
       duration: 0.11,
       ease: UNSLOP_EASE,

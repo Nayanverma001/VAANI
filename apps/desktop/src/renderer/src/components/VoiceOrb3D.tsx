@@ -1,9 +1,12 @@
 import { Component, useEffect, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { Mic } from "lucide-react";
+import type { OrbStyle } from "@flow/core";
 import type { PillStatus } from "../../../shared/ipc.js";
 import { SPRING_SMOOTH, UNSLOP_EASE } from "../design/motion.js";
 import { useResolvedAppearance } from "../design/theme.js";
+import { FogSphereOrb } from "./orbs/FogSphereOrb.js";
+import { WireframeBallOrb } from "./orbs/WireframeBallOrb.js";
 import Orb from "./react-bits/Orb.js";
 import { StatusMark } from "./react-bits/StatusMark.js";
 
@@ -13,6 +16,7 @@ export type OrbBackdrop = "bg" | "surface" | "surface-2";
 interface VoiceOrb3DProps {
   state: OrbVisualState;
   audioLevel: number;
+  orbStyle?: OrbStyle;
   lowPower?: boolean;
   onClick?: () => void;
   size?: number;
@@ -276,6 +280,7 @@ class OrbErrorBoundary extends Component<
 export function VoiceOrb3D({
   state,
   audioLevel,
+  orbStyle = "aura",
   lowPower = false,
   onClick,
   size = 224,
@@ -344,6 +349,79 @@ export function VoiceOrb3D({
             : [appearance.accentColor, isDark ? appearance.accentLight : appearance.meta.mutedHex, backgroundHex];
   const palette = { ...basePalette, colors: dynamicColors };
   const levelBoost = state === "listening" ? Math.min(1, audioLevel) : 0;
+
+  if (orbStyle === "wireframe") {
+    return (
+      <OrbErrorBoundary fallback={fallback2D}>
+        <motion.div
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onClick?.();
+            }
+          }}
+          aria-label="Wireframe geodesic voice orb — drag to spin or click to dictate"
+          animate={state === "error" ? { x: [0, -4, 4, -2, 0] } : { x: 0 }}
+          transition={{ duration: 0.32, ease: UNSLOP_EASE }}
+          className="group relative flex select-none items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          style={{ width: size, height: size }}
+        >
+          <div className="absolute inset-0 overflow-hidden rounded-full">
+            <WireframeBallOrb
+              size={size}
+              accentColor={appearance.accentColor}
+              accent2={appearance.accent2}
+              mutedColor={appearance.meta.mutedHex}
+              state={state}
+              audioLevel={audioLevel}
+              paused={pauseOrb}
+              onActivate={onClick}
+            />
+          </div>
+          <OrbCenterCore state={state} audioLevel={audioLevel} size={size} />
+        </motion.div>
+      </OrbErrorBoundary>
+    );
+  }
+
+  if (orbStyle === "fog") {
+    return (
+      <OrbErrorBoundary fallback={fallback2D}>
+        <motion.div
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onClick?.();
+            }
+          }}
+          aria-label="Volumetric fog sphere voice orb — click to dictate"
+          animate={state === "error" ? { x: [0, -4, 4, -2, 0] } : { x: 0 }}
+          transition={{ duration: 0.32, ease: UNSLOP_EASE }}
+          className="group relative flex cursor-pointer select-none items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          style={{ width: size, height: size }}
+        >
+          <div className="absolute inset-0 overflow-hidden rounded-full">
+            <FogSphereOrb
+              size={size}
+              accentColor={appearance.accentColor}
+              accentLight={appearance.accentLight}
+              accent2={appearance.accent2}
+              backgroundColor={backgroundHex}
+              state={state}
+              audioLevel={audioLevel}
+              paused={pauseOrb}
+              onActivate={onClick}
+            />
+          </div>
+          <OrbCenterCore state={state} audioLevel={audioLevel} size={size} />
+        </motion.div>
+      </OrbErrorBoundary>
+    );
+  }
 
   return (
     <OrbErrorBoundary fallback={fallback2D}>

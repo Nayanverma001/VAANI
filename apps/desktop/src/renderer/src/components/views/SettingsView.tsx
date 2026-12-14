@@ -5,16 +5,20 @@ import {
   ChevronDown,
   ChevronUp,
   KeyRound,
+  Orbit,
   Palette,
   RefreshCw,
   RotateCcw,
   Sparkles,
+  Type,
 } from "lucide-react";
 import {
   normalizeHexColor,
   type AppSettings,
   type BackgroundStyle,
+  type FontStyle,
   type HotkeyMode,
+  type OrbStyle,
   type ProviderPreference,
   type ThemeMode,
 } from "@flow/core";
@@ -26,6 +30,8 @@ import { LATENCY_TARGET_MS } from "../../audio/retry-queue.js";
 import {
   ACCENT_PRESETS,
   BACKGROUND_PRESETS,
+  FONT_PRESETS,
+  ORB_PRESETS,
   THEME_PRESETS,
   resolveThemePreset,
 } from "../../design/theme.js";
@@ -393,6 +399,97 @@ export function SettingsView({
                   </div>
                   <div className="mt-1 text-[11px] leading-snug" style={{ color: "var(--muted)" }}>
                     {bg.desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Typography preset selector */}
+        <div className="space-y-2">
+          <span className="block text-xs" style={{ color: "var(--muted)" }}>
+            Typography
+          </span>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {FONT_PRESETS.map((font) => {
+              const active = settings.fontStyle === font.id;
+              return (
+                <button
+                  key={font.id}
+                  type="button"
+                  onClick={() => void onUpdateSettings({ fontStyle: font.id as FontStyle })}
+                  className="vaani-btn-sheen cursor-pointer rounded-xl border p-3 text-left [transition:transform_170ms_cubic-bezier(0.22,1,0.36,1),border-color_160ms_ease,box-shadow_200ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]/80 hover:shadow-[0_10px_22px_-8px_var(--accent-soft)] active:scale-[0.985]"
+                  style={{
+                    backgroundColor: active ? "var(--accent-soft)" : "var(--surface-2)",
+                    borderColor: active ? "var(--accent)" : "var(--border-subtle)",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                      <Type
+                        className="h-3.5 w-3.5 shrink-0"
+                        strokeWidth={1.6}
+                        style={{ color: active ? "var(--accent)" : "var(--muted)" }}
+                      />
+                      {font.label}
+                    </span>
+                    {active && (
+                      <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} style={{ color: "var(--accent)" }} />
+                    )}
+                  </div>
+                  <div
+                    className="mt-1.5 text-lg leading-tight"
+                    style={{ fontFamily: font.displaySampleFont, color: "var(--text)" }}
+                  >
+                    Vaani
+                  </div>
+                  <div
+                    className="mt-1 text-[11px] leading-snug"
+                    style={{ fontFamily: font.bodySampleFont, color: "var(--muted)" }}
+                  >
+                    {font.desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Interactive Voice Orb selector */}
+        <div className="space-y-2">
+          <span className="block text-xs" style={{ color: "var(--muted)" }}>
+            Voice Orb Style
+          </span>
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            {ORB_PRESETS.map((orb) => {
+              const active = settings.orbStyle === orb.id;
+              return (
+                <button
+                  key={orb.id}
+                  type="button"
+                  onClick={() => void onUpdateSettings({ orbStyle: orb.id as OrbStyle })}
+                  className="vaani-btn-sheen cursor-pointer rounded-xl border p-3 text-left [transition:transform_170ms_cubic-bezier(0.22,1,0.36,1),border-color_160ms_ease,box-shadow_200ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]/80 hover:shadow-[0_10px_22px_-8px_var(--accent-soft)] active:scale-[0.985]"
+                  style={{
+                    backgroundColor: active ? "var(--accent-soft)" : "var(--surface-2)",
+                    borderColor: active ? "var(--accent)" : "var(--border-subtle)",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                      <Orbit
+                        className="h-3.5 w-3.5 shrink-0"
+                        strokeWidth={1.6}
+                        style={{ color: active ? "var(--accent)" : "var(--muted)" }}
+                      />
+                      {orb.label}
+                    </span>
+                    {active && (
+                      <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} style={{ color: "var(--accent)" }} />
+                    )}
+                  </div>
+                  <div className="mt-1 text-[11px] leading-snug" style={{ color: "var(--muted)" }}>
+                    {orb.desc}
                   </div>
                 </button>
               );

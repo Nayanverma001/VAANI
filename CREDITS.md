@@ -25,8 +25,11 @@ This file tracks every UI, animation, 3D, font, and desktop runtime library used
 ## Typography (Self-Hosted Offline via Fontsource & Bundled Fonts)
 - **Eleven Twenty (`11.20.ttf`)** — Fenotypefaces (2002) *(Custom user-supplied display font for headings, Vaani wordmark, and hero wave cutout)*
 - **@fontsource/lobster** (`5.3.1`) — SIL Open Font License 1.1 *(Secondary/small UI copy, labels, dropdowns & subtitles)*
-- **@fontsource/bricolage-grotesque** (`5.3.1`) — SIL Open Font License 1.1 *(Display fallback headings)*
+- **@fontsource/bricolage-grotesque** (`5.3.1`) — SIL Open Font License 1.1 *(Display fallback & Studio Sans headings)*
 - **@fontsource/instrument-sans** (`5.3.1`) — SIL Open Font License 1.1 *(UI & body typography)*
+- **@fontsource/playfair-display** (`5.3.1`) — SIL Open Font License 1.1 *(Editorial serif theme font preset)*
+- **@fontsource/space-grotesk** (`5.3.1`) — SIL Open Font License 1.1 *(Technical futuristic UI & headings font preset)*
+- **@fontsource/syne** (`5.3.1`) — SIL Open Font License 1.1 *(Architectural expressive display font preset)*
 - **@fontsource/noto-sans-devanagari** (`5.3.2`) — SIL Open Font License 1.1 *(Hindi & Marathi script rendering)*
 - **@fontsource/noto-sans-tamil** (`5.3.1`) — SIL Open Font License 1.1 *(Tamil script rendering)*
 - **@fontsource/jetbrains-mono** (`5.3.1`) — SIL Open Font License 1.1 *(Hotkeys & timing figures)*

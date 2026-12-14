@@ -19,7 +19,9 @@ export type {
   ApiKeyProvider,
   AppSettings,
   BackgroundStyle,
+  FontStyle,
   HotkeyMode,
+  OrbStyle,
   ProviderPreference,
   ThemeMode,
 } from "./types/settings.js";

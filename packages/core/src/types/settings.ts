@@ -37,6 +37,21 @@ export type BackgroundStyle =
   | "minimal";
 
 /**
+ * Bundled typography personality presets across display headings and UI text.
+ */
+export type FontStyle =
+  | "signature"
+  | "modern"
+  | "editorial"
+  | "tech"
+  | "expressive";
+
+/**
+ * Interactive 3D/shader voice visualizer styles on the Studio console.
+ */
+export type OrbStyle = "aura" | "wireframe" | "fog";
+
+/**
  * Routing preference across speech/text providers.
  * - "auto": India-first (Sarvam) for supported Indic languages, global fallback otherwise.
  * - "sarvam": Prefer Sarvam AI first.
@@ -81,6 +96,10 @@ export interface AppSettings {
   accentColor: string;
   /** Interactive background visual preset rendered across tabs. */
   backgroundStyle: BackgroundStyle;
+  /** Bundled typography preset applied live across the workspace. */
+  fontStyle: FontStyle;
+  /** Interactive Studio orb style ("aura" | "wireframe" | "fog"). */
+  orbStyle: OrbStyle;
   /** Whether completed dictations are automatically pasted at the active cursor. */
   autoPaste: boolean;
   /** Whether completed dictations are saved to local history. */
@@ -110,6 +129,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   theme: "daylight",
   accentColor: "#2563eb",
   backgroundStyle: "shape-waves",
+  fontStyle: "signature",
+  orbStyle: "aura",
   autoPaste: true,
   saveHistory: true,
   launchAtLogin: false,
@@ -139,6 +160,14 @@ const VALID_BACKGROUNDS = new Set<BackgroundStyle>([
   "gradient-ascii",
   "minimal",
 ]);
+const VALID_FONTS = new Set<FontStyle>([
+  "signature",
+  "modern",
+  "editorial",
+  "tech",
+  "expressive",
+]);
+const VALID_ORBS = new Set<OrbStyle>(["aura", "wireframe", "fog"]);
 
 export function normalizeHexColor(
   raw: unknown,
@@ -220,6 +249,12 @@ export function normalizeSettings(input: Partial<AppSettings>): AppSettings {
     backgroundStyle: VALID_BACKGROUNDS.has(merged.backgroundStyle)
       ? merged.backgroundStyle
       : DEFAULT_APP_SETTINGS.backgroundStyle,
+    fontStyle: VALID_FONTS.has(merged.fontStyle)
+      ? merged.fontStyle
+      : DEFAULT_APP_SETTINGS.fontStyle,
+    orbStyle: VALID_ORBS.has(merged.orbStyle)
+      ? merged.orbStyle
+      : DEFAULT_APP_SETTINGS.orbStyle,
     autoPaste: Boolean(merged.autoPaste),
     saveHistory: Boolean(merged.saveHistory),
     launchAtLogin: Boolean(merged.launchAtLogin),

@@ -16,14 +16,13 @@ import { formatHotkeyLabel } from "./design/format.js";
 import { TAB_VARIANTS } from "./design/motion.js";
 import {
   BACKGROUND_PRESETS,
-  THEME_PRESETS,
   applyDocumentAppearance,
   getThemePresetMeta,
   resolveThemePreset,
 } from "./design/theme.js";
 import { useDictationSession } from "./hooks/useDictationSession.js";
 import {
-  CollapsedNavChip,
+  VerticalArcSidebar,
   type ArcWorkspaceStats,
   type NavTab,
 } from "./components/motion/ArcTabList.js";
@@ -33,7 +32,6 @@ import { DictionaryPanel } from "./components/DictionaryPanel.js";
 import { HistoryPanel } from "./components/HistoryPanel.js";
 import { OnboardingPanel } from "./components/OnboardingPanel.js";
 import { StylesPanel } from "./components/StylesPanel.js";
-import { WorkspaceNavBar } from "./components/WorkspaceNavBar.js";
 import { HomeView } from "./components/views/HomeView.js";
 import { SettingsView } from "./components/views/SettingsView.js";
 
@@ -41,9 +39,9 @@ const TAB_ORDER: NavTab[] = ["home", "history", "dictionary", "styles", "setting
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>("home");
-  const [navOpen, setNavOpen] = useState<boolean>(() => {
+  const [arcOpen, setArcOpen] = useState<boolean>(() => {
     try {
-      return window.localStorage.getItem("vaani.navOpen") !== "false";
+      return window.localStorage.getItem("vaani.arcOpen") !== "false";
     } catch {
       return true;
     }
@@ -142,17 +140,17 @@ export function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem("vaani.navOpen", navOpen ? "true" : "false");
+      window.localStorage.setItem("vaani.arcOpen", arcOpen ? "true" : "false");
     } catch {
       // Ignore storage access restriction
     }
-  }, [navOpen]);
+  }, [arcOpen]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "b") {
         event.preventDefault();
-        setNavOpen((prev) => !prev);
+        setArcOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -182,8 +180,8 @@ export function App() {
   );
 
   useEffect(() => {
-    applyDocumentAppearance(resolvedPreset, settings.accentColor);
-  }, [resolvedPreset, settings.accentColor]);
+    applyDocumentAppearance(resolvedPreset, settings.accentColor, settings.fontStyle);
+  }, [resolvedPreset, settings.accentColor, settings.fontStyle]);
 
   async function patchSettings(patch: Partial<AppSettings>, feedback?: string) {
     const next = await window.flowApi.updateSettings(patch);
@@ -191,28 +189,6 @@ export function App() {
     if (feedback) {
       setBannerNote(feedback);
     }
-  }
-
-  async function handleToggleTheme() {
-    const order = THEME_PRESETS.map((preset) => preset.id);
-    const currentIndex = order.indexOf(resolvedPreset);
-    const nextPreset = order[(currentIndex + 1) % order.length] ?? "daylight";
-    const usesPresetDefaultAccent = THEME_PRESETS.some(
-      (preset) => preset.recommendedAccent.toLowerCase() === settings.accentColor.toLowerCase(),
-    );
-    await patchSettings({
-      theme: nextPreset,
-      ...(usesPresetDefaultAccent
-        ? { accentColor: getThemePresetMeta(nextPreset).recommendedAccent }
-        : {}),
-    });
-  }
-
-  async function handleCycleBackground() {
-    const order = BACKGROUND_PRESETS.map((item) => item.id);
-    const currentIndex = order.indexOf(settings.backgroundStyle);
-    const nextBg = order[(currentIndex + 1) % order.length] ?? "shape-waves";
-    await patchSettings({ backgroundStyle: nextBg });
   }
 
   async function handleAddDictionary(entry: NewDictionaryEntry) {
@@ -324,13 +300,6 @@ export function App() {
 
   const bgMeta =
     BACKGROUND_PRESETS.find((item) => item.id === settings.backgroundStyle) ?? BACKGROUND_PRESETS[0]!;
-  const statusLabel = session.isRecording
-    ? "Listening"
-    : session.isProcessing
-      ? "Formatting"
-      : hotkeyStatus.error
-        ? "Shortcut error"
-        : "Ready";
   const arcStats: ArcWorkspaceStats = {
     historyCount: history.length,
     dictionaryCount: dictionary.length,
@@ -363,49 +332,25 @@ export function App() {
           />
         </div>
 
-        <AnimatePresence initial={false}>
-          {navOpen && (
-            <WorkspaceNavBar
-              activeTab={activeTab}
-              onSelectTab={selectTab}
-              onClose={() => setNavOpen(false)}
-              activePreset={activePreset}
-              onCycleTheme={() => void handleToggleTheme()}
-              bgLabel={bgMeta.label}
-              onCycleBackground={() => void handleCycleBackground()}
-              statusLabel={statusLabel}
-              isListening={session.isRecording}
-              isProcessing={session.isProcessing}
-              hasError={Boolean(hotkeyStatus.error || session.errorNote)}
-              stats={arcStats}
-            />
-          )}
-        </AnimatePresence>
-
         <main className="relative z-10 flex-1 overflow-hidden">
-          {!navOpen && (
-            <CollapsedNavChip
-              activeTab={activeTab}
-              onSelectTab={selectTab}
-              onOpenNav={() => setNavOpen(true)}
-              stats={arcStats}
-            />
-          )}
+          <VerticalArcSidebar
+            open={arcOpen}
+            onToggleOpen={() => setArcOpen((prev) => !prev)}
+            activeTab={activeTab}
+            onSelectTab={selectTab}
+            stats={arcStats}
+          />
 
           <SmoothScrollArea
             resetKey={activeTab}
-            className={
-              activeTab === "home"
-                ? "relative z-10 h-full w-full overflow-y-auto"
-                : `relative z-10 h-full w-full overflow-y-auto px-6 pb-24 lg:px-10 ${
-                    navOpen ? "pt-4" : "pt-16"
-                  }`
-            }
+            className={`relative z-10 h-full w-full overflow-y-auto transition-[padding] duration-300 ${
+              arcOpen ? "pl-[224px] pr-6 lg:pr-10" : "pl-[72px] pr-6 lg:pr-10"
+            } ${activeTab === "home" ? "" : "pt-8 pb-24"}`}
           >
             {bannerNote && (
               <div
                 className={`vaani-glass relative z-20 mx-auto mb-5 flex max-w-6xl items-center justify-between rounded-xl border px-4 py-2.5 text-xs ${
-                  activeTab === "home" ? "mx-6 mt-4 lg:mx-10" : ""
+                  activeTab === "home" ? "mt-4" : ""
                 }`}
                 style={{
                   borderColor: "var(--accent)",
@@ -439,7 +384,6 @@ export function App() {
                     customStyles={customStyles}
                     session={session}
                     history={history}
-                    navOpen={navOpen}
                     onUpdateSettings={patchSettings}
                   />
                 )}

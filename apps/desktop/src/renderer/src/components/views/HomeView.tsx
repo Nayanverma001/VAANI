@@ -5,11 +5,13 @@ import {
   Check,
   Copy,
   Mic,
+  Orbit,
   Palette,
   Play,
   RotateCw,
   Sparkles,
   Square,
+  Type,
   Undo2,
   WifiOff,
 } from "lucide-react";
@@ -29,6 +31,8 @@ import { formatHotkeyLabel } from "../../design/format.js";
 import { SPRING_SNAPPY } from "../../design/motion.js";
 import {
   BACKGROUND_PRESETS,
+  FONT_PRESETS,
+  ORB_PRESETS,
   THEME_PRESETS,
   getThemePresetMeta,
   useResolvedAppearance,
@@ -48,7 +52,6 @@ interface HomeViewProps {
   customStyles: CustomStyle[];
   session: DictationSession;
   history: DictationHistoryEntry[];
-  navOpen?: boolean;
   onUpdateSettings: (patch: Partial<AppSettings>, feedback?: string) => Promise<void>;
 }
 
@@ -71,7 +74,6 @@ export function HomeView({
   customStyles,
   session,
   history,
-  navOpen = true,
   onUpdateSettings,
 }: HomeViewProps) {
   const appearance = useResolvedAppearance();
@@ -112,6 +114,10 @@ export function HomeView({
   const isDark = appearance.base === "dark";
   const currentBgMeta =
     BACKGROUND_PRESETS.find((item) => item.id === settings.backgroundStyle) ?? BACKGROUND_PRESETS[0]!;
+  const currentOrbMeta =
+    ORB_PRESETS.find((item) => item.id === settings.orbStyle) ?? ORB_PRESETS[0]!;
+  const currentFontMeta =
+    FONT_PRESETS.find((item) => item.id === settings.fontStyle) ?? FONT_PRESETS[0]!;
 
   function handleCycleThemePreset() {
     const order = THEME_PRESETS.map((preset) => preset.id);
@@ -135,6 +141,20 @@ export function HomeView({
     void onUpdateSettings({ backgroundStyle: nextBg });
   }
 
+  function handleCycleOrbStyle() {
+    const order = ORB_PRESETS.map((item) => item.id);
+    const idx = order.indexOf(currentOrbMeta.id);
+    const nextOrb = order[(idx + 1) % order.length] ?? "aura";
+    void onUpdateSettings({ orbStyle: nextOrb });
+  }
+
+  function handleCycleFontStyle() {
+    const order = FONT_PRESETS.map((item) => item.id);
+    const idx = order.indexOf(currentFontMeta.id);
+    const nextFont = order[(idx + 1) % order.length] ?? "signature";
+    void onUpdateSettings({ fontStyle: nextFont });
+  }
+
   const specularPalette = isDark
     ? {
         tint: session.isRecording ? appearance.accent2 : appearance.meta.surfaceHex,
@@ -150,14 +170,20 @@ export function HomeView({
       };
 
   return (
-    <div className="flex min-h-full w-full flex-col justify-between px-6 pt-4 pb-16 lg:px-10">
-      {/* Top row: only offline/error notices when full header is open, plus compact pills when header is hidden */}
+    <div className="flex min-h-full w-full flex-col justify-between pt-4 pb-16">
+      {/* Top bar: Vaani badge + conditional connectivity notices on left, quick aesthetic switchers on right */}
       <div className="flex min-h-[34px] flex-wrap items-center justify-between gap-2">
-        <div
-          className={`flex flex-wrap items-center gap-2 ${
-            navOpen ? "" : "pl-[176px]"
-          }`}
-        >
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="vaani-glass inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs"
+            style={{ borderColor: "var(--border-subtle)" }}
+          >
+            <VaaniLogo size={18} animateDraw />
+            <span className="font-display text-sm tracking-wider" style={{ color: "var(--text)" }}>
+              Vaani
+            </span>
+          </div>
+
           {(!session.isOnline || session.queuedClips.length > 0 || hotkeyStatus.error) && (
             <div
               className="vaani-glass flex items-center gap-2 rounded-full border px-3 py-1 text-xs"
@@ -188,81 +214,149 @@ export function HomeView({
           )}
         </div>
 
-        {!navOpen && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleCycleThemePreset}
-              title="Switch visual theme palette"
-              className="vaani-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
-              style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
-            >
-              <Palette className="h-3 w-3" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
-              <span>{appearance.meta.label}</span>
-            </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleCycleThemePreset}
+            title="Switch visual theme palette"
+            className="vaani-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
+            style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
+          >
+            <Palette className="h-3 w-3" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
+            <span>{appearance.meta.label}</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={handleCycleBackgroundStyle}
-              title="Switch animated backdrop"
-              className="vaani-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
-              style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
-            >
-              <Sparkles className="h-3 w-3" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
-              <span>{currentBgMeta.label}</span>
-            </button>
+          <button
+            type="button"
+            onClick={handleCycleBackgroundStyle}
+            title="Switch animated backdrop"
+            className="vaani-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
+            style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
+          >
+            <Sparkles className="h-3 w-3" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
+            <span>{currentBgMeta.label}</span>
+          </button>
 
-            <span
-              className="vaani-glass inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
-              style={{
-                borderColor: session.isRecording
-                  ? "var(--accent-2)"
-                  : "var(--border-subtle)",
-                color: "var(--text)",
-              }}
-            >
-              <StatusMark
-                status={
-                  hotkeyStatus.error || session.errorNote
-                    ? "failed"
-                    : session.isRecording || session.isProcessing
-                      ? "running"
-                      : "done"
-                }
-                color={session.isRecording ? "var(--accent-2)" : "var(--accent)"}
-                doneColor="var(--accent)"
-                errorColor="var(--danger)"
-                size={12}
-              />
-              {session.isRecording
-                ? "Listening"
-                : session.isProcessing
-                  ? "Formatting"
-                  : hotkeyStatus.error
-                    ? "Shortcut error"
-                    : "Ready"}
-            </span>
-          </div>
-        )}
+          <button
+            type="button"
+            onClick={handleCycleOrbStyle}
+            title="Switch Voice Orb geometry (Aura / Wireframe / Fog)"
+            className="vaani-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
+            style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
+          >
+            <Orbit className="h-3 w-3" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
+            <span>{currentOrbMeta.label}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCycleFontStyle}
+            title="Switch typography preset"
+            className="vaani-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
+            style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
+          >
+            <Type className="h-3 w-3" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
+            <span>{currentFontMeta.label}</span>
+          </button>
+
+          <span
+            className="vaani-glass inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
+            style={{
+              borderColor: session.isRecording
+                ? "var(--accent-2)"
+                : "var(--border-subtle)",
+              color: "var(--text)",
+            }}
+          >
+            <StatusMark
+              status={
+                hotkeyStatus.error || session.errorNote
+                  ? "failed"
+                  : session.isRecording || session.isProcessing
+                    ? "running"
+                    : "done"
+              }
+              color={session.isRecording ? "var(--accent-2)" : "var(--accent)"}
+              doneColor="var(--accent)"
+              errorColor="var(--danger)"
+              size={12}
+            />
+            {session.isRecording
+              ? "Listening"
+              : session.isProcessing
+                ? "Formatting"
+                : hotkeyStatus.error
+                  ? "Shortcut error"
+                  : "Ready"}
+          </span>
+        </div>
       </div>
 
-      {/* Upper visual canvas stage (carved ShapeWaves hero or floating Vaani crest) */}
-      <div className="flex min-h-[184px] flex-col items-center justify-center py-4">
+      {/* Upper visual canvas stage (carved ShapeWaves hero or elevated floating Vaani wordmark) */}
+      <div className="flex min-h-[208px] flex-col items-center justify-center py-6">
         {settings.backgroundStyle !== "shape-waves" && (
-          <div className="pointer-events-none flex flex-col items-center gap-2 text-center select-none">
+          <motion.div
+            key={settings.fontStyle}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={SPRING_SNAPPY}
+            className="pointer-events-none relative flex flex-col items-center text-center select-none"
+          >
             <div
-              className="vaani-glass inline-flex items-center gap-3 rounded-2xl border px-5 py-2.5 shadow-sm"
-              style={{ borderColor: "var(--border-subtle)" }}
-            >
-              <VaaniLogo size={34} animateDraw />
-              <div className="text-left">
-                <div className="font-display text-2xl font-normal tracking-wider">Vaani</div>
-                <div className="text-[11px]" style={{ color: "var(--muted)" }}>
-                  Multilingual voice studio
-                </div>
-              </div>
+              className="absolute top-1/2 left-1/2 -z-20 h-44 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-95 blur-2xl"
+              style={{
+                background:
+                  "radial-gradient(ellipse at center, var(--bg) 48%, transparent 82%)",
+              }}
+            />
+            <div
+              className="absolute top-1/2 left-1/2 -z-10 h-36 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-35 blur-3xl"
+              style={{
+                background:
+                  "radial-gradient(circle, var(--accent) 0%, var(--accent-2) 48%, transparent 75%)",
+              }}
+            />
+            <div className="mb-2 opacity-95">
+              <VaaniLogo size={42} animateDraw />
             </div>
-          </div>
+            <h1
+              className="font-display bg-clip-text text-5xl font-normal tracking-wider text-transparent sm:text-6xl lg:text-[68px] lg:leading-[1.05]"
+              style={{
+                backgroundImage: isDark
+                  ? "linear-gradient(135deg, var(--text) 14%, color-mix(in srgb, var(--accent) 52%, var(--text)) 58%, var(--accent-2) 100%)"
+                  : "linear-gradient(135deg, var(--text) 16%, var(--accent) 64%, var(--accent-2) 100%)",
+                filter: "drop-shadow(0 8px 26px color-mix(in srgb, var(--accent) 26%, transparent))",
+              }}
+            >
+              Vaani
+            </h1>
+            <div className="mt-2.5 flex items-center gap-3">
+              <span
+                className="h-px w-10 sm:w-16"
+                style={{
+                  background: "linear-gradient(to right, transparent, var(--accent))",
+                  opacity: 0.65,
+                }}
+              />
+              <span
+                className="text-[11px] font-medium tracking-[0.28em] uppercase"
+                style={{
+                  color: isDark ? "var(--text)" : "var(--muted)",
+                  opacity: isDark ? 0.85 : 1,
+                  textShadow: isDark ? "0 1px 10px var(--bg)" : undefined,
+                }}
+              >
+                Voice Studio · 20 Languages
+              </span>
+              <span
+                className="h-px w-10 sm:w-16"
+                style={{
+                  background: "linear-gradient(to left, transparent, var(--accent))",
+                  opacity: 0.65,
+                }}
+              />
+            </div>
+          </motion.div>
         )}
       </div>
 
@@ -277,6 +371,7 @@ export function HomeView({
             <VoiceOrb3D
               state={session.orbState}
               audioLevel={session.audioLevel}
+              orbStyle={settings.orbStyle}
               lowPower={settings.lowPowerVisuals}
               onClick={() => void session.toggleRecording()}
               size={128}

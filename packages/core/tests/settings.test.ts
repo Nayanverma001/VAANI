@@ -44,21 +44,29 @@ describe("settings normalization", () => {
       writingStyle: "invalid" as never,
       accentColor: "not-a-color",
       backgroundStyle: "broken" as never,
+      fontStyle: "badfont" as never,
+      orbStyle: "cube" as never,
     });
     expect(result.hotkey).toBe(DEFAULT_APP_SETTINGS.hotkey);
     expect(result.writingStyle).toBe(DEFAULT_APP_SETTINGS.writingStyle);
     expect(result.accentColor).toBe(DEFAULT_APP_SETTINGS.accentColor);
     expect(result.backgroundStyle).toBe(DEFAULT_APP_SETTINGS.backgroundStyle);
+    expect(result.fontStyle).toBe(DEFAULT_APP_SETTINGS.fontStyle);
+    expect(result.orbStyle).toBe(DEFAULT_APP_SETTINGS.orbStyle);
   });
 
-  it("normalizes short 3-digit hex accents and accepts new theme & background presets", () => {
+  it("normalizes short 3-digit hex accents and accepts new theme, font, orb & background presets", () => {
     const result = normalizeSettings({
       theme: "ocean",
       accentColor: " #0EA ",
       backgroundStyle: "galaxy",
+      fontStyle: "editorial",
+      orbStyle: "wireframe",
     });
     expect(result.theme).toBe("ocean");
     expect(result.accentColor).toBe("#00eeaa");
     expect(result.backgroundStyle).toBe("galaxy");
+    expect(result.fontStyle).toBe("editorial");
+    expect(result.orbStyle).toBe("wireframe");
   });
 });

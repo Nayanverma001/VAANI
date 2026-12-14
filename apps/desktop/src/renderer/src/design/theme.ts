@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { BackgroundStyle, ThemeMode } from "@flow/core";
+import type { BackgroundStyle, FontStyle, OrbStyle, ThemeMode } from "@flow/core";
 import { DEFAULT_APP_SETTINGS, normalizeHexColor } from "@flow/core";
 
 export type ResolvedTheme = "light" | "dark";
@@ -116,6 +116,72 @@ export const BACKGROUND_PRESETS: ReadonlyArray<{
   },
 ];
 
+export const FONT_PRESETS: ReadonlyArray<{
+  id: FontStyle;
+  label: string;
+  desc: string;
+  displaySampleFont: string;
+  bodySampleFont: string;
+}> = [
+  {
+    id: "signature",
+    label: "Eleven & Lobster",
+    desc: "Retro sculpted headings + script body",
+    displaySampleFont: '"Eleven Twenty", "Bricolage Grotesque", sans-serif',
+    bodySampleFont: '"Lobster", "Instrument Sans", sans-serif',
+  },
+  {
+    id: "modern",
+    label: "Instrument Studio",
+    desc: "Clean high-legibility neo-grotesque",
+    displaySampleFont: '"Bricolage Grotesque", "Instrument Sans", sans-serif',
+    bodySampleFont: '"Instrument Sans", sans-serif',
+  },
+  {
+    id: "editorial",
+    label: "Playfair Serif",
+    desc: "Bookish literary serif headings",
+    displaySampleFont: '"Playfair Display", Georgia, serif',
+    bodySampleFont: '"Instrument Sans", sans-serif',
+  },
+  {
+    id: "tech",
+    label: "Space Grotesk",
+    desc: "Crisp Swiss technical monospace feel",
+    displaySampleFont: '"Space Grotesk", sans-serif',
+    bodySampleFont: '"Space Grotesk", sans-serif',
+  },
+  {
+    id: "expressive",
+    label: "Syne Kinetic",
+    desc: "Wide architectural gallery display",
+    displaySampleFont: '"Syne", sans-serif',
+    bodySampleFont: '"Instrument Sans", sans-serif',
+  },
+];
+
+export const ORB_PRESETS: ReadonlyArray<{
+  id: OrbStyle;
+  label: string;
+  desc: string;
+}> = [
+  {
+    id: "aura",
+    label: "Aura Ring",
+    desc: "Harmonic liquid ring pulsing to speech",
+  },
+  {
+    id: "wireframe",
+    label: "Wireframe Ball",
+    desc: "Interactive 3D geodesic sphere — drag to spin",
+  },
+  {
+    id: "fog",
+    label: "Fog Sphere",
+    desc: "Swirling volumetric mist orb in accent hues",
+  },
+];
+
 export function getThemePresetMeta(presetId: ThemePresetId): ThemePresetMeta {
   return THEME_PRESETS.find((item) => item.id === presetId) ?? THEME_PRESETS[0]!;
 }
@@ -181,7 +247,8 @@ export interface ResolvedAppearance {
 
 export function applyDocumentAppearance(
   presetId: ThemePresetId,
-  rawAccentColor: string
+  rawAccentColor: string,
+  fontStyle: FontStyle = DEFAULT_APP_SETTINGS.fontStyle
 ): ResolvedAppearance {
   const meta = getThemePresetMeta(presetId);
   const isDark = meta.base === "dark";
@@ -197,6 +264,7 @@ export function applyDocumentAppearance(
     root.dataset.theme = meta.base;
     root.dataset.themePreset = presetId;
     root.dataset.accent = accentColor;
+    root.dataset.font = fontStyle;
     root.style.setProperty("--accent", accentColor);
     root.style.setProperty("--accent-light", accentLight);
     root.style.setProperty("--accent-dark", accentDark);

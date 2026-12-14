@@ -12,10 +12,8 @@ import {
   type NewDictionaryEntry,
 } from "@flow/core";
 import type { HotkeyStatus, OsReadinessStatus } from "../../shared/ipc.js";
-import { formatHotkeyLabel } from "./design/format.js";
 import { TAB_VARIANTS } from "./design/motion.js";
 import {
-  BACKGROUND_PRESETS,
   applyDocumentAppearance,
   getThemePresetMeta,
   resolveThemePreset,
@@ -23,7 +21,6 @@ import {
 import { useDictationSession } from "./hooks/useDictationSession.js";
 import {
   VerticalArcSidebar,
-  type ArcWorkspaceStats,
   type NavTab,
 } from "./components/motion/ArcTabList.js";
 import { SmoothScrollArea } from "./components/motion/SmoothScrollArea.js";
@@ -298,22 +295,6 @@ export function App() {
     );
   }
 
-  const bgMeta =
-    BACKGROUND_PRESETS.find((item) => item.id === settings.backgroundStyle) ?? BACKGROUND_PRESETS[0]!;
-  const arcStats: ArcWorkspaceStats = {
-    historyCount: history.length,
-    dictionaryCount: dictionary.length,
-    customStylesCount: customStyles.length,
-    appRulesCount: appRules.length,
-    presetLabel: activePreset.label,
-    bgLabel: bgMeta.label,
-    accentColor: settings.accentColor,
-    accent2: activePreset.base === "dark" ? "#38bdf8" : "#0284c7",
-    hotkeyLabel: formatHotkeyLabel(settings.hotkey),
-    languageLabel: settings.outputLanguage.toUpperCase(),
-    isListening: session.isRecording,
-  };
-
   return (
     <MotionConfig reducedMotion="user">
       <div className="vaani-grain relative flex h-screen w-screen flex-col overflow-hidden">
@@ -338,7 +319,6 @@ export function App() {
             onToggleOpen={() => setArcOpen((prev) => !prev)}
             activeTab={activeTab}
             onSelectTab={selectTab}
-            stats={arcStats}
           />
 
           <SmoothScrollArea

@@ -411,7 +411,7 @@ export function SettingsView({
           <span className="block text-xs" style={{ color: "var(--muted)" }}>
             Typography
           </span>
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {FONT_PRESETS.map((font) => {
               const active = settings.fontStyle === font.id;
               return (

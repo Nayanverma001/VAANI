@@ -28,11 +28,11 @@
 
 ## What's New in `v0.2.0`
 
-- **Minimal Middle-Left Vertical Arc Scroll Sidebar (`Ctrl+B`):** Floats cleanly on the left viewport center with orbital curve animation, mouse-wheel tab switching, and a single-click collapse handle into a 5-dot vertical pill.
+- **Hover-to-Open Middle-Left Vertical Arc Scroll Sidebar (`Ctrl+B`):** Rests unobtrusively as a sleek 5-dot capsule on the left viewport center, expands smoothly on hover into orbital navigation (`Studio`, `History`, `Dictionary`, `Styles`, `Settings`), and supports optional pinning.
 - **4 Hand-Crafted Themes + Accent Color Studio:** `Arctic Daylight`, `Warm Cream`, `Ocean Mist`, `Obsidian Night`, `Follow OS`, 7 curated accent swatches, and a custom hex color picker.
 - **6 Real-Time Animated Backdrops:** WebGPU **Shape Waves** (`Vaani` carved typography with cursor splashes + automatic 2D fallback), **Soft Aurora**, **Lightfall Warp**, **Star Burst**, **Glyph Orb**, and matte **Clean Canvas**.
 - **3 Interactive Voice Orb Styles:** Switch between the harmonic **Aura Ring**, drag-to-spin 3D **Wireframe Ball**, and WebGL2 volumetric **Fog Sphere** directly from Studio or Settings.
-- **5 Bundled Offline Typography Presets:** `Eleven & Lobster`, `Instrument Studio`, `Playfair Serif`, `Space Grotesk`, and `Syne Kinetic` (plus offline Devanagari, Tamil, and monospace fonts).
+- **8 Bundled Offline Typography Presets:** `Eleven & Lobster`, `Instrument Studio`, `Playfair Serif`, `Space Grotesk`, `Syne Kinetic`, `Jim Nightshade`, `Edu Hand`, and `Story Script` (plus offline Devanagari, Tamil, and monospace fonts).
 - **Elevated Studio Centerpiece:** Borderless gradient `Vaani` wordmark over a soft ambient radial aura with instant quick-switch pills along the top Studio bar.
 
 ---
@@ -59,7 +59,7 @@
 | :---: | :---: |
 | ![Studio Language Selector](docs/media/studio-language-dropdown.png) | ![Settings Frosted Dropdown](docs/media/dropdown-glass.png) |
 
-| **Themes, Accents & Shader Picker** | **Typography (`5` Fonts) & Orb (`3` Styles) Picker** |
+| **Themes, Accents & Shader Picker** | **Typography (`8` Fonts) & Orb (`3` Styles) Picker** |
 | :---: | :---: |
 | ![Appearance Settings](docs/media/settings-appearance.png) | ![Fonts and Orbs Settings](docs/media/settings-fonts-orbs.png) |
 

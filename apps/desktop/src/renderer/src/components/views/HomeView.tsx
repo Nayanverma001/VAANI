@@ -293,14 +293,14 @@ export function HomeView({
       </div>
 
       {/* Upper visual canvas stage (carved ShapeWaves hero or elevated floating Vaani wordmark) */}
-      <div className="flex min-h-[208px] flex-col items-center justify-center py-6">
+      <div className="flex min-h-[268px] flex-col items-center justify-center pt-2 pb-10 lg:min-h-[296px]">
         {settings.backgroundStyle !== "shape-waves" && (
           <motion.div
             key={settings.fontStyle}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={SPRING_SNAPPY}
-            className="pointer-events-none relative flex flex-col items-center text-center select-none"
+            className="pointer-events-none relative -mt-4 flex flex-col items-center text-center select-none"
           >
             <div
               className="absolute top-1/2 left-1/2 -z-20 h-44 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-95 blur-2xl"
@@ -361,7 +361,7 @@ export function HomeView({
       </div>
 
       {/* Lower Frosted Studio Console floating cleanly over full-page backdrop */}
-      <div className="mx-auto mt-auto grid w-full max-w-5xl items-stretch gap-4 pt-4 lg:grid-cols-12">
+      <div className="mx-auto mt-auto grid w-full max-w-5xl items-stretch gap-4 pt-6 lg:grid-cols-12">
         {/* Acoustic Orb + Core Dictation Controls */}
         <section
           className="vaani-glass flex flex-col justify-between space-y-4 rounded-2xl border p-5 lg:col-span-6"

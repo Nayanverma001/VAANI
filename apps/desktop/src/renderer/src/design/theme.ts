@@ -158,7 +158,35 @@ export const FONT_PRESETS: ReadonlyArray<{
     displaySampleFont: '"Syne", sans-serif',
     bodySampleFont: '"Instrument Sans", sans-serif',
   },
+  {
+    id: "nightshade",
+    label: "Jim Nightshade",
+    desc: "Dramatic inked calligraphy + crisp UI",
+    displaySampleFont: '"Jim Nightshade", Georgia, serif',
+    bodySampleFont: '"Instrument Sans", sans-serif',
+  },
+  {
+    id: "handwritten",
+    label: "Edu Hand",
+    desc: "Warm flowing classroom penmanship",
+    displaySampleFont: '"Edu VIC WA NT Hand", cursive, sans-serif',
+    bodySampleFont: '"Edu VIC WA NT Hand", sans-serif',
+  },
+  {
+    id: "story",
+    label: "Story Script",
+    desc: "Friendly rounded brush script lettering",
+    displaySampleFont: '"Story Script", cursive, serif',
+    bodySampleFont: '"Story Script", sans-serif',
+  },
 ];
+
+export function getFontDisplayFamily(fontStyle: FontStyle): string {
+  return (
+    FONT_PRESETS.find((item) => item.id === fontStyle)?.displaySampleFont ??
+    FONT_PRESETS[0]!.displaySampleFont
+  );
+}
 
 export const ORB_PRESETS: ReadonlyArray<{
   id: OrbStyle;

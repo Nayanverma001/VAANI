@@ -68,5 +68,10 @@ describe("settings normalization", () => {
     expect(result.backgroundStyle).toBe("galaxy");
     expect(result.fontStyle).toBe("editorial");
     expect(result.orbStyle).toBe("wireframe");
+
+    const customFont = normalizeSettings({ fontStyle: "nightshade" });
+    expect(customFont.fontStyle).toBe("nightshade");
+    expect(normalizeSettings({ fontStyle: "story" }).fontStyle).toBe("story");
+    expect(normalizeSettings({ fontStyle: "handwritten" }).fontStyle).toBe("handwritten");
   });
 });

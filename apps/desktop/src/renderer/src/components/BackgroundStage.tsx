@@ -1,5 +1,5 @@
-import type { BackgroundStyle } from "@flow/core";
-import { useResolvedAppearance } from "../design/theme.js";
+import { DEFAULT_APP_SETTINGS, type BackgroundStyle, type FontStyle } from "@flow/core";
+import { getFontDisplayFamily, useResolvedAppearance } from "../design/theme.js";
 import type { OrbVisualState } from "./VoiceOrb3D.js";
 import { ShapeWavesBanner } from "./ShapeWavesBanner.js";
 import Galaxy from "./react-bits/Galaxy.js";
@@ -9,6 +9,7 @@ import SoftAurora from "./react-bits/SoftAurora.js";
 
 interface BackgroundStageProps {
   backgroundStyle: BackgroundStyle;
+  fontStyle?: FontStyle;
   state: OrbVisualState;
   audioLevel: number;
   lowPower?: boolean;
@@ -21,6 +22,7 @@ interface BackgroundStageProps {
  */
 export function BackgroundStage({
   backgroundStyle,
+  fontStyle = DEFAULT_APP_SETTINGS.fontStyle,
   state,
   audioLevel,
   lowPower = false,
@@ -30,6 +32,7 @@ export function BackgroundStage({
   const isDark = appearance.base === "dark";
   const { meta, accentColor, accentLight, accent2 } = appearance;
   const speedScale = state === "listening" ? 1.6 + audioLevel * 1.1 : isHome ? 1 : 0.65;
+  const heroFontFamily = getFontDisplayFamily(fontStyle);
 
   if (backgroundStyle === "shape-waves") {
     return (
@@ -43,8 +46,9 @@ export function BackgroundStage({
         audioLevel={audioLevel}
         lowPower={lowPower}
         text={isHome ? "Vaani" : ""}
-        textY={0.26}
-        textSize={0.28}
+        fontFamily={heroFontFamily}
+        textY={0.205}
+        textSize={0.21}
         ambient={!isHome}
       />
     );

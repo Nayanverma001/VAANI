@@ -1,11 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   BookText,
   History,
   Home,
-  PanelLeftClose,
-  PanelLeftOpen,
+  Pin,
+  PinOff,
   Settings,
   SlidersHorizontal,
 } from "lucide-react";
@@ -28,25 +28,38 @@ export const ARC_ITEMS: readonly ArcTabMeta[] = [
 ];
 
 interface VerticalArcSidebarProps {
-  open: boolean;
-  onToggleOpen: () => void;
+  pinned: boolean;
+  onTogglePin: () => void;
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
 }
 
 /**
  * Minimal middle-left vertical orbital Arc Scroll navigation dock:
- * centers cleanly on the left viewport edge without any overlay preview cards.
+ * rests as a sleek glowing 5-dot capsule, expands smoothly on hover,
+ * and offers an optional aesthetic pin control to lock it open.
  */
 export function VerticalArcSidebar({
-  open,
-  onToggleOpen,
+  pinned,
+  onTogglePin,
   activeTab,
   onSelectTab,
 }: VerticalArcSidebarProps) {
   const reducedMotion = useReducedMotion();
+  const [hoveredOpen, setHoveredOpen] = useState(false);
   const [hoveredTab, setHoveredTab] = useState<NavTab | null>(null);
   const wheelCooldownRef = useRef(0);
+  const closeTimerRef = useRef<number | null>(null);
+
+  const expanded = pinned || hoveredOpen;
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
 
   const activeIndex = Math.max(
     0,
@@ -57,6 +70,25 @@ export function VerticalArcSidebar({
     0,
     ARC_ITEMS.findIndex((item) => item.id === focalId),
   );
+
+  function handlePointerEnter() {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setHoveredOpen(true);
+  }
+
+  function handlePointerLeave() {
+    setHoveredTab(null);
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      setHoveredOpen(false);
+      closeTimerRef.current = null;
+    }, 110);
+  }
 
   function handleWheel(event: React.WheelEvent<HTMLDivElement>) {
     if (Math.abs(event.deltaY) < 6) return;
@@ -72,66 +104,54 @@ export function VerticalArcSidebar({
 
   return (
     <aside
+      onMouseEnter={handlePointerEnter}
+      onMouseLeave={handlePointerLeave}
       onWheel={handleWheel}
-      onMouseLeave={() => setHoveredTab(null)}
       aria-label="Workspace navigation"
       className="fixed top-1/2 left-4 z-30 -translate-y-1/2 select-none"
     >
       <AnimatePresence mode="wait" initial={false}>
-        {!open ? (
+        {!expanded ? (
           <motion.div
             key="arc-collapsed"
-            initial={{ opacity: 0, x: -12 }}
+            initial={{ opacity: 0, x: -10 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -12 }}
+            exit={{ opacity: 0, x: -10 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="vaani-glass flex flex-col items-center gap-2 rounded-full border px-1.5 py-2.5 shadow-sm"
+            className="vaani-glass flex flex-col items-center gap-2 rounded-full border px-2 py-3 shadow-sm [transition:border-color_160ms_ease]"
             style={{ borderColor: "var(--border-subtle)" }}
           >
-            <button
-              type="button"
-              onClick={onToggleOpen}
-              aria-label="Open sidebar"
-              title="Open sidebar (Ctrl+B)"
-              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full [transition:background-color_140ms_ease,color_140ms_ease] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
-              style={{ color: "var(--muted)" }}
-            >
-              <PanelLeftOpen className="h-3.5 w-3.5" strokeWidth={1.7} />
-            </button>
-
-            <div className="flex flex-col items-center gap-1.5 py-1">
-              {ARC_ITEMS.map((item) => {
-                const active = item.id === activeTab;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-label={item.label}
-                    title={item.label}
-                    onClick={() => onSelectTab(item.id)}
-                    className="flex h-4 w-4 cursor-pointer items-center justify-center rounded-full"
-                  >
-                    <span
-                      className="rounded-full [transition:all_180ms_ease]"
-                      style={{
-                        width: active ? 7 : 4,
-                        height: active ? 7 : 4,
-                        backgroundColor: active ? "var(--accent)" : "var(--muted)",
-                        opacity: active ? 1 : 0.45,
-                        boxShadow: active ? "0 0 8px var(--accent)" : undefined,
-                      }}
-                    />
-                  </button>
-                );
-              })}
-            </div>
+            {ARC_ITEMS.map((item) => {
+              const active = item.id === activeTab;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-label={item.label}
+                  title={item.label}
+                  onClick={() => onSelectTab(item.id)}
+                  className="flex h-4 w-4 cursor-pointer items-center justify-center rounded-full focus:outline-none"
+                >
+                  <span
+                    className="rounded-full [transition:all_180ms_ease]"
+                    style={{
+                      width: active ? 7 : 4,
+                      height: active ? 7 : 4,
+                      backgroundColor: active ? "var(--accent)" : "var(--muted)",
+                      opacity: active ? 1 : 0.45,
+                      boxShadow: active ? "0 0 8px var(--accent)" : undefined,
+                    }}
+                  />
+                </button>
+              );
+            })}
           </motion.div>
         ) : (
           <motion.div
             key="arc-expanded"
-            initial={{ opacity: 0, x: -16 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -16 }}
+            initial={{ opacity: 0, x: -14, scale: 0.97 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: -12, scale: 0.97 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             className="vaani-glass relative w-[192px] rounded-2xl border px-3 py-3"
             style={{
@@ -139,17 +159,24 @@ export function VerticalArcSidebar({
               boxShadow: "var(--card-highlight), 0 18px 40px -16px rgba(0, 0, 0, 0.25)",
             }}
           >
-            {/* Compact header strip: close toggle */}
-            <div className="mb-1.5 flex items-center justify-end">
+            {/* Subtle aesthetic pin toggle */}
+            <div className="mb-1 flex items-center justify-end pr-0.5">
               <button
                 type="button"
-                onClick={onToggleOpen}
-                aria-label="Close sidebar"
-                title="Collapse sidebar (Ctrl+B)"
-                className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border [transition:background-color_140ms_ease,border-color_140ms_ease] hover:border-[var(--accent)] hover:bg-[var(--surface-2)]"
-                style={{ borderColor: "var(--border-subtle)", color: "var(--muted)" }}
+                onClick={onTogglePin}
+                aria-label={pinned ? "Unpin sidebar" : "Pin sidebar"}
+                title={pinned ? "Switch to hover-only (Ctrl+B)" : "Pin sidebar open (Ctrl+B)"}
+                className="flex h-5.5 w-5.5 cursor-pointer items-center justify-center rounded-full opacity-55 [transition:opacity_150ms_ease,background-color_150ms_ease,color_150ms_ease] hover:bg-[var(--surface-2)] hover:opacity-100 focus:outline-none"
+                style={{
+                  color: pinned ? "var(--accent)" : "var(--muted)",
+                  opacity: pinned ? 1 : undefined,
+                }}
               >
-                <PanelLeftClose className="h-3.5 w-3.5" strokeWidth={1.7} />
+                {pinned ? (
+                  <PinOff className="h-3 w-3" strokeWidth={1.7} />
+                ) : (
+                  <Pin className="h-3 w-3" strokeWidth={1.7} />
+                )}
               </button>
             </div>
 

@@ -44,7 +44,10 @@ export type FontStyle =
   | "modern"
   | "editorial"
   | "tech"
-  | "expressive";
+  | "expressive"
+  | "nightshade"
+  | "handwritten"
+  | "story";
 
 /**
  * Interactive 3D/shader voice visualizer styles on the Studio console.
@@ -166,6 +169,9 @@ const VALID_FONTS = new Set<FontStyle>([
   "editorial",
   "tech",
   "expressive",
+  "nightshade",
+  "handwritten",
+  "story",
 ]);
 const VALID_ORBS = new Set<OrbStyle>(["aura", "wireframe", "fog"]);
 

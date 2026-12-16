@@ -13,6 +13,54 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Jim Nightshade";
+  src: url("./assets/fonts/JimNightshade-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Story Script";
+  src: url("./assets/fonts/StoryScript-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Edu VIC WA NT Hand";
+  src: url("./assets/fonts/EduVICWANTHand-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Edu VIC WA NT Hand";
+  src: url("./assets/fonts/EduVICWANTHand-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Edu VIC WA NT Hand";
+  src: url("./assets/fonts/EduVICWANTHand-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Edu VIC WA NT Hand";
+  src: url("./assets/fonts/EduVICWANTHand-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
   --bg: #eef3fa;
@@ -169,6 +217,21 @@
   --font-sans: "Instrument Sans", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif;
 }
 
+:root[data-font="nightshade"] {
+  --font-display: "Jim Nightshade", "Playfair Display", Georgia, serif;
+  --font-sans: "Instrument Sans", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif;
+}
+
+:root[data-font="handwritten"] {
+  --font-display: "Edu VIC WA NT Hand", cursive, sans-serif;
+  --font-sans: "Edu VIC WA NT Hand", "Instrument Sans", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif;
+}
+
+:root[data-font="story"] {
+  --font-display: "Story Script", "Playfair Display", cursive, serif;
+  --font-sans: "Story Script", "Instrument Sans", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif;
+}
+
 html {
   font-synthesis-weight: none;
 }
@@ -187,8 +250,14 @@ body {
 :root[data-font="modern"] body,
 :root[data-font="editorial"] body,
 :root[data-font="tech"] body,
-:root[data-font="expressive"] body {
+:root[data-font="expressive"] body,
+:root[data-font="nightshade"] body {
   letter-spacing: normal;
+}
+
+:root[data-font="handwritten"] body,
+:root[data-font="story"] body {
+  letter-spacing: 0.012em;
 }
 
 /* Keep user-typed inputs and exact dictation text cleanly scannable */

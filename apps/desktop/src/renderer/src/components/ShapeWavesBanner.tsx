@@ -14,6 +14,7 @@ interface ShapeWavesBannerProps {
   lowPower?: boolean;
   introKey?: number;
   text?: string;
+  fontFamily?: string;
   textSize?: number;
   textY?: number;
   ambient?: boolean;
@@ -54,6 +55,7 @@ function blendHex(hexA: string, hexB: string, t: number): string {
  */
 function ShapeWavesCanvasFallback({
   text,
+  fontFamily,
   textSize,
   textY,
   color,
@@ -64,6 +66,7 @@ function ShapeWavesCanvasFallback({
   ambient,
 }: {
   text: string;
+  fontFamily: string;
   textSize: number;
   textY: number;
   color: string;
@@ -111,7 +114,7 @@ function ShapeWavesCanvasFallback({
       maskCtx.fillRect(0, 0, maskCols, maskRows);
       if (text.trim().length > 0) {
         const fontPx = Math.max(6, Math.round(maskRows * textSize));
-        maskCtx.font = `400 ${fontPx}px "Eleven Twenty", "Bricolage Grotesque", system-ui, sans-serif`;
+        maskCtx.font = `400 ${fontPx}px ${fontFamily}`;
         maskCtx.textAlign = "center";
         maskCtx.textBaseline = "middle";
         maskCtx.fillStyle = "#fff";
@@ -245,7 +248,7 @@ function ShapeWavesCanvasFallback({
       ro.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
     };
-  }, [text, textSize, textY, color, hoverColor, backgroundColor, speed, lowPower, ambient]);
+  }, [text, fontFamily, textSize, textY, color, hoverColor, backgroundColor, speed, lowPower, ambient]);
 
   return (
     <div ref={containerRef} className="relative h-full w-full" style={{ backgroundColor }}>
@@ -269,8 +272,9 @@ export function ShapeWavesBanner({
   lowPower = false,
   introKey = 0,
   text = "Vaani",
-  textSize = 0.28,
-  textY = 0.25,
+  fontFamily = '"Eleven Twenty", "Bricolage Grotesque", system-ui, sans-serif',
+  textSize = 0.21,
+  textY = 0.205,
   ambient = false,
 }: ShapeWavesBannerProps) {
   const [webGpuFailed, setWebGpuFailed] = useState(
@@ -307,6 +311,7 @@ export function ShapeWavesBanner({
     return (
       <ShapeWavesCanvasFallback
         text={text}
+        fontFamily={fontFamily}
         textSize={textSize}
         textY={textY}
         color={glyphColor}
@@ -323,7 +328,7 @@ export function ShapeWavesBanner({
     <ShapeWaves
       text={text}
       textY={textY}
-      fontFamily='"Eleven Twenty", "Bricolage Grotesque", system-ui, sans-serif'
+      fontFamily={fontFamily}
       fontWeight={400}
       textSize={textSize}
       shapes="mixed"

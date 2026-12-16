@@ -24,6 +24,9 @@ This file tracks every UI, animation, 3D, font, and desktop runtime library used
 
 ## Typography (Self-Hosted Offline via Fontsource & Bundled Fonts)
 - **Eleven Twenty (`11.20.ttf`)** — Fenotypefaces (2002) *(Custom user-supplied display font for headings, Vaani wordmark, and hero wave cutout)*
+- **Jim Nightshade (`JimNightshade-Regular.ttf`)** — SIL Open Font License 1.1 *(Brian J. Bonislawsky / Astigmatic — user-supplied calligraphic display preset)*
+- **Edu VIC WA NT Hand (`EduVICWANTHand-*.ttf`)** — SIL Open Font License 1.1 *(The VIC WA NT School Hand Australia Project Authors — user-supplied cursive handwriting preset)*
+- **Story Script (`StoryScript-Regular.ttf`)** — SIL Open Font License 1.1 *(The Story Script Project Authors — user-supplied expressive script preset)*
 - **@fontsource/lobster** (`5.3.1`) — SIL Open Font License 1.1 *(Secondary/small UI copy, labels, dropdowns & subtitles)*
 - **@fontsource/bricolage-grotesque** (`5.3.1`) — SIL Open Font License 1.1 *(Display fallback & Studio Sans headings)*
 - **@fontsource/instrument-sans** (`5.3.1`) — SIL Open Font License 1.1 *(UI & body typography)*

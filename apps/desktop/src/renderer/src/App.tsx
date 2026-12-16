@@ -36,11 +36,11 @@ const TAB_ORDER: NavTab[] = ["home", "history", "dictionary", "styles", "setting
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>("home");
-  const [arcOpen, setArcOpen] = useState<boolean>(() => {
+  const [arcPinned, setArcPinned] = useState<boolean>(() => {
     try {
-      return window.localStorage.getItem("vaani.arcOpen") !== "false";
+      return window.localStorage.getItem("vaani.arcPinned") === "true";
     } catch {
-      return true;
+      return false;
     }
   });
   const prevTabIndexRef = useRef(0);
@@ -137,17 +137,17 @@ export function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem("vaani.arcOpen", arcOpen ? "true" : "false");
+      window.localStorage.setItem("vaani.arcPinned", arcPinned ? "true" : "false");
     } catch {
       // Ignore storage access restriction
     }
-  }, [arcOpen]);
+  }, [arcPinned]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "b") {
         event.preventDefault();
-        setArcOpen((prev) => !prev);
+        setArcPinned((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -306,6 +306,7 @@ export function App() {
         >
           <BackgroundStage
             backgroundStyle={settings.backgroundStyle}
+            fontStyle={settings.fontStyle}
             state={session.orbState}
             audioLevel={session.audioLevel}
             lowPower={settings.lowPowerVisuals}
@@ -315,8 +316,8 @@ export function App() {
 
         <main className="relative z-10 flex-1 overflow-hidden">
           <VerticalArcSidebar
-            open={arcOpen}
-            onToggleOpen={() => setArcOpen((prev) => !prev)}
+            pinned={arcPinned}
+            onTogglePin={() => setArcPinned((prev) => !prev)}
             activeTab={activeTab}
             onSelectTab={selectTab}
           />
@@ -324,7 +325,7 @@ export function App() {
           <SmoothScrollArea
             resetKey={activeTab}
             className={`relative z-10 h-full w-full overflow-y-auto transition-[padding] duration-300 ${
-              arcOpen ? "pl-[224px] pr-6 lg:pr-10" : "pl-[72px] pr-6 lg:pr-10"
+              arcPinned ? "pl-[224px] pr-6 lg:pr-10" : "px-[72px] lg:px-[84px]"
             } ${activeTab === "home" ? "" : "pt-8 pb-24"}`}
           >
             {bannerNote && (

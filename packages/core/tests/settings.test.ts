@@ -74,4 +74,26 @@ describe("settings normalization", () => {
     expect(normalizeSettings({ fontStyle: "story" }).fontStyle).toBe("story");
     expect(normalizeSettings({ fontStyle: "handwritten" }).fontStyle).toBe("handwritten");
   });
+
+  it("validates Samjhao settings, hotkeys, and defaults cleanly", () => {
+    const valid = normalizeSettings({
+      samjhaoEnabled: false,
+      samjhaoHotkey: "Ctrl+Shift+E",
+      samjhaoLevel: "eli5",
+      samjhaoOutputLanguage: "HI",
+    });
+    expect(valid.samjhaoEnabled).toBe(false);
+    expect(valid.samjhaoHotkey).toBe("Ctrl+Shift+E");
+    expect(valid.samjhaoLevel).toBe("eli5");
+    expect(valid.samjhaoOutputLanguage).toBe("hi");
+
+    const invalid = normalizeSettings({
+      samjhaoHotkey: "UnknownKey",
+      samjhaoLevel: "phd" as never,
+      samjhaoOutputLanguage: "zz-invalid",
+    });
+    expect(invalid.samjhaoHotkey).toBe("Alt+Q");
+    expect(invalid.samjhaoLevel).toBe("hinglish");
+    expect(invalid.samjhaoOutputLanguage).toBe("follow");
+  });
 });

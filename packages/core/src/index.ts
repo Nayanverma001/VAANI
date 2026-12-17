@@ -29,9 +29,41 @@ export type {
 export {
   API_KEY_PROVIDERS,
   DEFAULT_APP_SETTINGS,
+  SUPPORTED_SAMJHAO_HOTKEYS,
   normalizeHexColor,
   normalizeSettings,
 } from "./types/settings.js";
+
+export type {
+  ExplainChunk,
+  ExplainLevel,
+  ExplainProvider,
+  ExplainProviderResult,
+  ExplainRequest,
+  ExplainResult,
+  ExplainTurn,
+} from "./types/explain.js";
+export {
+  MAX_SAMJHAO_FOLLOWUP_TURNS,
+  MAX_SAMJHAO_TEXT_CHARS,
+  VALID_EXPLAIN_LEVELS,
+} from "./types/explain.js";
+
+export type { BuiltExplainPrompt, BuildExplainPromptInput } from "./prompts/explain-prompt.js";
+export { buildExplainPrompt } from "./prompts/explain-prompt.js";
+
+export type {
+  GeminiExplainProviderOptions,
+  GroqExplainProviderOptions,
+} from "./explain/explain-service.js";
+export {
+  ExplainService,
+  GeminiExplainProvider,
+  GroqExplainProvider,
+  InMemoryExplainCache,
+  ThinkTagStripper,
+  stripThinkTags,
+} from "./explain/explain-service.js";
 
 export type {
   ApiKeyStatus,

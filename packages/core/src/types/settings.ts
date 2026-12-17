@@ -1,5 +1,6 @@
 import { findLanguageByCode, SAME_AS_SPOKEN_CODE } from "../languages/supported.js";
 import type { CorrectionLevel, OutputScript, WritingStyle } from "./dictation.js";
+import { VALID_EXPLAIN_LEVELS, type ExplainLevel } from "./explain.js";
 
 /**
  * How the global dictation hotkey behaves.
@@ -119,7 +120,23 @@ export interface AppSettings {
   showFloatingDock: boolean;
   /** Optional custom writing style preset ID currently selected by the user. */
   activeCustomStyleId?: string;
+  /** Enables system-wide Samjhao explain-selection hotkey & floating card. */
+  samjhaoEnabled: boolean;
+  /** Global hotkey combo for triggering Samjhao explanation (for example "Alt+Q"). */
+  samjhaoHotkey: string;
+  /** Default explanation depth & style for Samjhao cards. */
+  samjhaoLevel: ExplainLevel;
+  /** Explanation output language ("follow" tracks dictation output language, or explicit code). */
+  samjhaoOutputLanguage: string;
 }
+
+export const SUPPORTED_SAMJHAO_HOTKEYS = [
+  "Alt+Q",
+  "Alt+Shift+E",
+  "Ctrl+Shift+E",
+  "Ctrl+Shift+S",
+  "F7",
+] as const;
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   outputLanguage: "en",
@@ -141,6 +158,10 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   onboardingCompleted: false,
   lowPowerVisuals: false,
   showFloatingDock: true,
+  samjhaoEnabled: true,
+  samjhaoHotkey: "Alt+Q",
+  samjhaoLevel: "hinglish",
+  samjhaoOutputLanguage: "follow",
 };
 
 const VALID_SCRIPTS = new Set<OutputScript>(["native", "roman"]);
@@ -174,6 +195,8 @@ const VALID_FONTS = new Set<FontStyle>([
   "story",
 ]);
 const VALID_ORBS = new Set<OrbStyle>(["aura", "wireframe", "fog"]);
+const VALID_SAMJHAO_HOTKEYS = new Set<string>(SUPPORTED_SAMJHAO_HOTKEYS);
+const VALID_SAMJHAO_LEVELS = new Set<ExplainLevel>(VALID_EXPLAIN_LEVELS);
 
 export function normalizeHexColor(
   raw: unknown,
@@ -236,6 +259,28 @@ export function normalizeSettings(input: Partial<AppSettings>): AppSettings {
       ? merged.activeCustomStyleId.trim()
       : undefined;
 
+  const rawSamjhaoLang =
+    typeof merged.samjhaoOutputLanguage === "string"
+      ? merged.samjhaoOutputLanguage.trim().toLowerCase()
+      : DEFAULT_APP_SETTINGS.samjhaoOutputLanguage;
+  const samjhaoLangMatch =
+    rawSamjhaoLang === "follow" || rawSamjhaoLang === SAME_AS_SPOKEN_CODE
+      ? rawSamjhaoLang
+      : findLanguageByCode(rawSamjhaoLang)?.code;
+  const samjhaoOutputLanguage = samjhaoLangMatch ?? DEFAULT_APP_SETTINGS.samjhaoOutputLanguage;
+
+  let samjhaoHotkey =
+    typeof merged.samjhaoHotkey === "string" &&
+    VALID_SAMJHAO_HOTKEYS.has(merged.samjhaoHotkey.trim())
+      ? merged.samjhaoHotkey.trim()
+      : DEFAULT_APP_SETTINGS.samjhaoHotkey;
+
+  if (samjhaoHotkey === hotkey) {
+    samjhaoHotkey =
+      SUPPORTED_SAMJHAO_HOTKEYS.find((candidate) => candidate !== hotkey) ??
+      DEFAULT_APP_SETTINGS.samjhaoHotkey;
+  }
+
   return {
     outputLanguage,
     outputScript,
@@ -273,6 +318,15 @@ export function normalizeSettings(input: Partial<AppSettings>): AppSettings {
       typeof merged.showFloatingDock === "boolean"
         ? merged.showFloatingDock
         : DEFAULT_APP_SETTINGS.showFloatingDock,
+    samjhaoEnabled:
+      typeof merged.samjhaoEnabled === "boolean"
+        ? merged.samjhaoEnabled
+        : DEFAULT_APP_SETTINGS.samjhaoEnabled,
+    samjhaoHotkey,
+    samjhaoLevel: VALID_SAMJHAO_LEVELS.has(merged.samjhaoLevel)
+      ? merged.samjhaoLevel
+      : DEFAULT_APP_SETTINGS.samjhaoLevel,
+    samjhaoOutputLanguage,
     ...(activeCustomStyleId ? { activeCustomStyleId } : {}),
   };
 }

@@ -6,6 +6,7 @@ import {
   Home,
   Pin,
   PinOff,
+  Radio,
   Settings,
   SlidersHorizontal,
   Sparkles,
@@ -15,6 +16,7 @@ import { SPRING_BOUNCY } from "../../design/motion.js";
 export type NavTab =
   | "home"
   | "samjhao"
+  | "meeting"
   | "history"
   | "dictionary"
   | "styles"
@@ -29,6 +31,7 @@ export interface ArcTabMeta {
 export const ARC_ITEMS: readonly ArcTabMeta[] = [
   { id: "home", label: "Studio", icon: Home },
   { id: "samjhao", label: "Samjhao", icon: Sparkles },
+  { id: "meeting", label: "Meeting", icon: Radio },
   { id: "history", label: "History", icon: History },
   { id: "dictionary", label: "Dictionary", icon: BookText },
   { id: "styles", label: "Styles", icon: SlidersHorizontal },

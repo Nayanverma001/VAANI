@@ -59,15 +59,17 @@ export class GeminiTextProvider implements TextTransformProvider {
       });
     }
 
-    const prompt = buildTransformPrompt(request.rawText, {
-      outputLanguage: request.outputLanguage,
-      outputScript: request.outputScript,
-      writingStyle: request.writingStyle,
-      correctionLevel: request.correctionLevel,
-      customStyleInstructions: request.customStyleInstructions,
-      dictionary: request.dictionary,
-      detectedInputLanguage: request.detectedLanguage,
-    });
+    const prompt =
+      request.promptOverride ??
+      buildTransformPrompt(request.rawText, {
+        outputLanguage: request.outputLanguage,
+        outputScript: request.outputScript,
+        writingStyle: request.writingStyle,
+        correctionLevel: request.correctionLevel,
+        customStyleInstructions: request.customStyleInstructions,
+        dictionary: request.dictionary,
+        detectedInputLanguage: request.detectedLanguage,
+      });
 
     const controller = new AbortController();
     const timeoutMs = request.timeoutMs ?? 12_000;

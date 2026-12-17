@@ -29,10 +29,47 @@ export type {
 export {
   API_KEY_PROVIDERS,
   DEFAULT_APP_SETTINGS,
+  SUPPORTED_MEETING_MARK_HOTKEYS,
   SUPPORTED_SAMJHAO_HOTKEYS,
   normalizeHexColor,
   normalizeSettings,
 } from "./types/settings.js";
+
+export type {
+  MeetingActionItem,
+  MeetingMode,
+  MeetingSegment,
+  MeetingSpeakerProfile,
+  MeetingStatus,
+  MeetingSummary,
+  MeetingTrackRole,
+  SavedMeetingRecord,
+} from "./types/meeting.js";
+export {
+  SPEAKER_COLOR_PALETTE,
+  VALID_MEETING_MODES,
+} from "./types/meeting.js";
+
+export type {
+  MeetingSegmenterOptions,
+  SegmentedPhrase,
+} from "./meeting/segmenter.js";
+export { MeetingAudioSegmenter } from "./meeting/segmenter.js";
+
+export type { MeetingSessionSnapshot } from "./meeting/session.js";
+export {
+  MeetingSessionModel,
+  resolveEffectiveMeetingOutput,
+} from "./meeting/session.js";
+
+export type { MeetingSummaryPromptInput } from "./prompts/summary-prompt.js";
+export { buildMeetingSummaryPrompt } from "./prompts/summary-prompt.js";
+
+export type { SummarizeMeetingResult } from "./meeting/summary-service.js";
+export {
+  parseAndValidateSummaryJson,
+  summarizeMeetingWithFallback,
+} from "./meeting/summary-service.js";
 
 export type {
   ExplainChunk,

@@ -4,15 +4,18 @@ import electron, { type BrowserWindow as BrowserWindowType } from "electron";
 import { BRAND_NAME } from "@flow/core";
 import {
   IPC_CHANNELS,
+  type MeetingViewState,
   type PillViewState,
   type SamjhaoStreamChunkEvent,
   type SamjhaoViewState,
 } from "../shared/ipc.js";
+import type { MeetingOverlayHost } from "./meeting/meeting-controller.js";
 import type { PillWindowHost } from "./pill-controller.js";
 import {
   computeSamjhaoBounds,
   type SamjhaoWindowHost,
   type ScreenPoint,
+  type ScreenRect,
 } from "./samjhao-controller.js";
 
 const { BrowserWindow, globalShortcut, screen, shell } = electron;
@@ -25,6 +28,31 @@ const SAMJHAO_CARD_WIDTH = 384;
 const SAMJHAO_INITIAL_HEIGHT = 240;
 const SAMJHAO_MIN_HEIGHT = 72;
 const SAMJHAO_MAX_HEIGHT = 364;
+
+const MEETING_OVERLAY_WIDTH = 420;
+const MEETING_OVERLAY_INITIAL_HEIGHT = 210;
+const MEETING_OVERLAY_MIN_HEIGHT = 48;
+const MEETING_OVERLAY_MAX_HEIGHT = 420;
+
+function clampMoveRect(
+  prev: ScreenRect,
+  workArea: ScreenRect,
+  dx: number,
+  dy: number,
+  edgePad = 8
+): ScreenRect {
+  const minX = workArea.x + edgePad;
+  const maxX = Math.max(minX, workArea.x + workArea.width - prev.width - edgePad);
+  const minY = workArea.y + edgePad;
+  const maxY = Math.max(minY, workArea.y + workArea.height - prev.height - edgePad);
+
+  return {
+    x: Math.round(Math.min(maxX, Math.max(minX, prev.x + dx))),
+    y: Math.round(Math.min(maxY, Math.max(minY, prev.y + dy))),
+    width: prev.width,
+    height: prev.height,
+  };
+}
 
 export interface MainWindowController {
   getWindow(): BrowserWindowType;
@@ -40,6 +68,11 @@ export interface PillWindowController extends PillWindowHost {
 export interface SamjhaoWindowController extends SamjhaoWindowHost {
   getWindow(): BrowserWindowType;
   containsScreenPoint(point: ScreenPoint): boolean;
+  markQuitting(): void;
+}
+
+export interface MeetingOverlayWindowController extends MeetingOverlayHost {
+  getWindow(): BrowserWindowType;
   markQuitting(): void;
 }
 
@@ -378,23 +411,7 @@ export function createSamjhaoWindow(): SamjhaoWindowController {
       userMovedManually = true;
       const prev = win.getBounds();
       const display = screen.getDisplayNearestPoint({ x: prev.x, y: prev.y });
-      const workArea = display.workArea;
-      const edgePad = 8;
-
-      const minX = workArea.x + edgePad;
-      const maxX = Math.max(minX, workArea.x + workArea.width - prev.width - edgePad);
-      const minY = workArea.y + edgePad;
-      const maxY = Math.max(minY, workArea.y + workArea.height - prev.height - edgePad);
-
-      const nextX = Math.round(Math.min(maxX, Math.max(minX, prev.x + dx)));
-      const nextY = Math.round(Math.min(maxY, Math.max(minY, prev.y + dy)));
-
-      win.setBounds({
-        x: nextX,
-        y: nextY,
-        width: prev.width,
-        height: prev.height,
-      });
+      win.setBounds(clampMoveRect(prev, display.workArea, dx, dy));
     },
     sendState: (state: SamjhaoViewState) => {
       if (!win.isDestroyed()) {
@@ -418,6 +435,124 @@ export function createSamjhaoWindow(): SamjhaoWindowController {
     markQuitting: () => {
       isQuitting = true;
       unregisterEsc();
+      if (!win.isDestroyed()) {
+        win.setClosable(true);
+      }
+    },
+  };
+}
+
+/**
+ * Creates the movable, collapsible, non-focusing live Meeting captions overlay window.
+ */
+export function createMeetingOverlayWindow(): MeetingOverlayWindowController {
+  let isQuitting = false;
+  let currentHeight = MEETING_OVERLAY_INITIAL_HEIGHT;
+  let userMovedManually = false;
+
+  const win = new BrowserWindow({
+    width: MEETING_OVERLAY_WIDTH,
+    height: MEETING_OVERLAY_INITIAL_HEIGHT,
+    show: false,
+    frame: false,
+    transparent: true,
+    backgroundColor: "#00000000",
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    closable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    focusable: false,
+    hasShadow: false,
+    ...(process.platform === "darwin" ? { type: "panel" } : {}),
+    webPreferences: {
+      preload: path.join(__dirname, "../preload/index.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      backgroundThrottling: false,
+    },
+  });
+
+  if (process.platform === "darwin") {
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  }
+
+  win.on("close", (event) => {
+    if (!isQuitting) {
+      event.preventDefault();
+      win.hide();
+    }
+  });
+
+  const devUrl = process.env["ELECTRON_RENDERER_URL"]?.replace(/\/$/, "");
+  if (devUrl) {
+    void win.loadURL(`${devUrl}/meeting-overlay.html`);
+  } else {
+    void win.loadFile(path.join(__dirname, "../renderer/meeting-overlay.html"));
+  }
+
+  return {
+    getWindow: () => win,
+    showOverlay: () => {
+      if (win.isDestroyed()) return;
+      if (!userMovedManually) {
+        const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+        const { x, y, width } = display.workArea;
+        win.setBounds({
+          x: Math.round(x + width - MEETING_OVERLAY_WIDTH - 20),
+          y: Math.round(y + 20),
+          width: MEETING_OVERLAY_WIDTH,
+          height: currentHeight,
+        });
+      }
+      win.setAlwaysOnTop(true, "screen-saver");
+      if (!win.isVisible()) {
+        win.showInactive();
+      }
+    },
+    hide: () => {
+      if (!win.isDestroyed() && win.isVisible()) {
+        win.hide();
+      }
+    },
+    isVisible: () => !win.isDestroyed() && win.isVisible(),
+    setContentHeight: (heightPx: number) => {
+      if (win.isDestroyed() || !Number.isFinite(heightPx)) return;
+      const nextHeight = Math.max(
+        MEETING_OVERLAY_MIN_HEIGHT,
+        Math.min(MEETING_OVERLAY_MAX_HEIGHT, Math.round(heightPx))
+      );
+      if (Math.abs(nextHeight - currentHeight) < 2) return;
+      currentHeight = nextHeight;
+
+      const prev = win.getBounds();
+      const display = screen.getDisplayNearestPoint({ x: prev.x, y: prev.y });
+      const workArea = display.workArea;
+      const maxY = Math.max(workArea.y + 8, workArea.y + workArea.height - nextHeight - 8);
+      win.setBounds({
+        x: prev.x,
+        y: Math.round(Math.min(maxY, Math.max(workArea.y + 8, prev.y))),
+        width: MEETING_OVERLAY_WIDTH,
+        height: nextHeight,
+      });
+    },
+    moveBy: (dx: number, dy: number) => {
+      if (win.isDestroyed() || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
+      userMovedManually = true;
+      const prev = win.getBounds();
+      const display = screen.getDisplayNearestPoint({ x: prev.x, y: prev.y });
+      win.setBounds(clampMoveRect(prev, display.workArea, dx, dy));
+    },
+    sendState: (state: MeetingViewState) => {
+      if (!win.isDestroyed()) {
+        win.webContents.send(IPC_CHANNELS.MEETING_STATE_CHANGED, state);
+      }
+    },
+    markQuitting: () => {
+      isQuitting = true;
       if (!win.isDestroyed()) {
         win.setClosable(true);
       }

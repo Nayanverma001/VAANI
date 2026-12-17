@@ -12,7 +12,7 @@ import {
 } from "@flow/core";
 
 export interface TrayController {
-  refresh(settings: AppSettings): void;
+  refresh(settings: AppSettings, meetingActive?: boolean): void;
   destroy(): void;
 }
 
@@ -20,6 +20,7 @@ interface TrayCallbacks {
   getSettings(): AppSettings;
   onUpdateSettings(patch: Partial<AppSettings>): void;
   onUndoLast(): void;
+  onToggleMeeting?(): void;
   onOpenWindow(): void;
   onQuit(): void;
 }
@@ -148,7 +149,7 @@ export function createTrayController(callbacks: TrayCallbacks): TrayController {
 
   const tray = new Tray(icon);
 
-  const buildMenu = (settings: AppSettings): MenuType => {
+  const buildMenu = (settings: AppSettings, meetingActive: boolean): MenuType => {
     const quickLanguages: Array<{
       label: string;
       outputLanguage: string;
@@ -193,13 +194,26 @@ export function createTrayController(callbacks: TrayCallbacks): TrayController {
     }));
 
     return Menu.buildFromTemplate([
-      { label: `${BRAND_NAME} v${APP_VERSION} — Ready`, enabled: false },
+      {
+        label: meetingActive
+          ? `${BRAND_NAME} v${APP_VERSION} — Recording / Interpreting`
+          : `${BRAND_NAME} v${APP_VERSION} — Ready`,
+        enabled: false,
+      },
       { label: `Output: ${formatLanguageLabel(settings)}`, enabled: false },
       { type: "separator" },
       {
         label: `Open ${BRAND_NAME}`,
         click: () => callbacks.onOpenWindow(),
       },
+      ...(callbacks.onToggleMeeting
+        ? [
+            {
+              label: meetingActive ? "Stop Meeting Mode" : "Start Meeting Mode",
+              click: () => callbacks.onToggleMeeting?.(),
+            },
+          ]
+        : []),
       {
         label: "Output Language",
         submenu: languageSubmenu,
@@ -232,9 +246,13 @@ export function createTrayController(callbacks: TrayCallbacks): TrayController {
     ]);
   };
 
-  const refresh = (settings: AppSettings): void => {
-    tray.setToolTip(`${BRAND_NAME} — ${formatLanguageLabel(settings)} • ${settings.writingStyle}`);
-    tray.setContextMenu(buildMenu(settings));
+  const refresh = (settings: AppSettings, meetingActive = false): void => {
+    tray.setToolTip(
+      meetingActive
+        ? `${BRAND_NAME} — Recording / Interpreting Meeting`
+        : `${BRAND_NAME} — ${formatLanguageLabel(settings)} • ${settings.writingStyle}`
+    );
+    tray.setContextMenu(buildMenu(settings, meetingActive));
   };
 
   tray.on("click", () => {

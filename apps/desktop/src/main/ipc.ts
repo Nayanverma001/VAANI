@@ -1,9 +1,10 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import electron, { type BrowserWindow } from "electron";
 import {
   BRAND_NAME,
   APP_VERSION,
   VALID_EXPLAIN_LEVELS,
+  VALID_MEETING_MODES,
   type ActiveWindowInfo,
   type ApiKeyProvider,
   type AppSettings,
@@ -12,9 +13,12 @@ import {
   type DictationHistoryEntry,
   type DictionaryEntry,
   type ExplainLevel,
+  type MeetingMode,
+  type MeetingTrackRole,
   type NewAppStyleRule,
   type NewCustomStyle,
   type NewDictionaryEntry,
+  type SavedMeetingRecord,
 } from "@flow/core";
 import {
   IPC_CHANNELS,
@@ -24,6 +28,9 @@ import {
   type DictateIpcResult,
   type HotkeyStatus,
   type ImportEnvKeysResult,
+  type MeetingCommand,
+  type MeetingExportResult,
+  type MeetingViewState,
   type MicPermissionStatus,
   type OsReadinessStatus,
   type PillStatus,
@@ -48,16 +55,27 @@ import {
   computeOsReadinessStatus,
   resolvePrivacySettingsUrl,
 } from "./readiness.js";
+import type { MeetingController } from "./meeting/meeting-controller.js";
 import type { SamjhaoController } from "./samjhao-controller.js";
 import type { EncryptedSecretStore } from "./secret-store.js";
 import { runDesktopDictation } from "./transcriber.js";
-import type { SamjhaoWindowController } from "./windows.js";
+import type {
+  MeetingOverlayWindowController,
+  SamjhaoWindowController,
+} from "./windows.js";
 
-const { app, dialog, ipcMain, shell, systemPreferences } = electron;
+const { app, BrowserWindow: ElectronBrowserWindow, dialog, ipcMain, shell, systemPreferences } = electron;
 
 const isExplainLevel = (value: unknown): value is ExplainLevel =>
   typeof value === "string" &&
   (VALID_EXPLAIN_LEVELS as readonly string[]).includes(value);
+
+const isMeetingMode = (value: unknown): value is MeetingMode =>
+  typeof value === "string" &&
+  (VALID_MEETING_MODES as readonly string[]).includes(value);
+
+const isTrackRole = (value: unknown): value is MeetingTrackRole =>
+  value === "me" || value === "others";
 
 interface IpcDependencies {
   db: FlowDatabase;
@@ -67,6 +85,8 @@ interface IpcDependencies {
   pillController: PillStateController;
   samjhaoController: SamjhaoController;
   samjhaoWindow: SamjhaoWindowController;
+  meetingController: MeetingController;
+  meetingOverlayWindow: MeetingOverlayWindowController;
   handleSamjhaoVoiceFollowUp?: (
     wavBytes: Uint8Array,
     durationMs: number
@@ -554,6 +574,284 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
       deps.samjhaoWindow.moveBy?.(dx, dy);
     }
   );
+
+  ipcMain.handle(IPC_CHANNELS.MEETING_GET_STATE, (): MeetingViewState => {
+    return deps.meetingController.getState();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.MEETING_START,
+    (_event, mode?: unknown): MeetingViewState => {
+      if (mode !== undefined && !isMeetingMode(mode)) {
+        throw new Error("Invalid Meeting mode.");
+      }
+      const next = deps.meetingController.start(mode);
+      sendMeetingCommand(deps.getMainWindow(), {
+        action: "start",
+        mode: next.mode,
+      });
+      return next;
+    }
+  );
+
+  ipcMain.handle(IPC_CHANNELS.MEETING_PAUSE, (): MeetingViewState => {
+    sendMeetingCommand(deps.getMainWindow(), { action: "pause" });
+    return deps.meetingController.pause();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.MEETING_RESUME, (): MeetingViewState => {
+    sendMeetingCommand(deps.getMainWindow(), { action: "resume" });
+    return deps.meetingController.resume();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.MEETING_STOP, async (): Promise<MeetingViewState> => {
+    sendMeetingCommand(deps.getMainWindow(), { action: "stop" });
+    return deps.meetingController.stopAndSummarize();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.MEETING_DISCARD, (): MeetingViewState => {
+    sendMeetingCommand(deps.getMainWindow(), { action: "stop" });
+    return deps.meetingController.discard();
+  });
+
+  ipcMain.on(
+    IPC_CHANNELS.MEETING_PUSH_AUDIO,
+    (_event, track: unknown, rawBytes: unknown) => {
+      if (!isTrackRole(track)) return;
+      if (
+        !(rawBytes instanceof Uint8Array || ArrayBuffer.isView(rawBytes)) ||
+        rawBytes.byteLength === 0 ||
+        rawBytes.byteLength > 2 * 1024 * 1024
+      ) {
+        return;
+      }
+      const bytes =
+        rawBytes instanceof Uint8Array
+          ? rawBytes
+          : new Uint8Array(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
+      deps.meetingController.pushInt16Audio(track, bytes);
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.MEETING_TOGGLE_IMPORTANT,
+    (_event, segmentId?: unknown): MeetingViewState => {
+      if (segmentId !== undefined && typeof segmentId !== "string") {
+        throw new Error("Invalid segment identifier.");
+      }
+      return deps.meetingController.toggleImportant(segmentId);
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.MEETING_RENAME_SPEAKER,
+    (_event, speakerId: unknown, name: unknown): MeetingViewState => {
+      if (typeof speakerId !== "string" || typeof name !== "string") {
+        throw new Error("Invalid speaker rename arguments.");
+      }
+      const trimmed = name.trim();
+      if (!speakerId.trim() || !trimmed || trimmed.length > 60) {
+        throw new Error("Speaker name must be between 1 and 60 characters.");
+      }
+      return deps.meetingController.renameSpeaker(speakerId, trimmed);
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.MEETING_SAVE_RECORD,
+    (): SavedMeetingRecord | undefined => {
+      const record = deps.meetingController.buildRecordForSave();
+      if (!record) return undefined;
+      const saved = deps.db.saveMeetingRecord(record);
+      deps.meetingController.markSavedRecordId(saved.id);
+      return saved;
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.MEETING_LIST_SAVED,
+    (_event, limit?: unknown): SavedMeetingRecord[] => {
+      if (
+        limit !== undefined &&
+        (typeof limit !== "number" || !Number.isFinite(limit) || limit <= 0)
+      ) {
+        throw new Error("Invalid saved meetings limit.");
+      }
+      return deps.db.listSavedMeetings(limit);
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.MEETING_DELETE_SAVED,
+    (_event, id: unknown): void => {
+      if (typeof id !== "string" || !id.trim()) {
+        throw new Error("Invalid saved meeting id.");
+      }
+      deps.db.deleteSavedMeeting(id);
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.MEETING_EXPORT_MARKDOWN,
+    async (): Promise<MeetingExportResult> => {
+      try {
+        const md = deps.meetingController.exportMarkdown();
+        const picker = await dialog.showSaveDialog(deps.getMainWindow(), {
+          title: "Export Meeting Notes (Markdown)",
+          defaultPath: "vaani-meeting-notes.md",
+          filters: [{ name: "Markdown", extensions: ["md"] }],
+        });
+        if (picker.canceled || !picker.filePath) return { canceled: true };
+        await writeFile(picker.filePath, md, "utf8");
+        return { canceled: false, filePath: picker.filePath };
+      } catch (error) {
+        return {
+          canceled: false,
+          error:
+            error instanceof Error ? error.message : "Could not export Markdown file.",
+        };
+      }
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.MEETING_EXPORT_PDF,
+    async (): Promise<MeetingExportResult> => {
+      let pdfWin: BrowserWindow | null = null;
+      try {
+        const state = deps.meetingController.getState();
+        const picker = await dialog.showSaveDialog(deps.getMainWindow(), {
+          title: "Export Meeting Notes (PDF)",
+          defaultPath: "vaani-meeting-notes.pdf",
+          filters: [{ name: "PDF Document", extensions: ["pdf"] }],
+        });
+        if (picker.canceled || !picker.filePath) return { canceled: true };
+
+        const html = buildPrintableMeetingHtml(state);
+        pdfWin = new ElectronBrowserWindow({
+          width: 820,
+          height: 1120,
+          show: false,
+          webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+          },
+        });
+        await pdfWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+        const pdfBytes = await pdfWin.webContents.printToPDF({
+          printBackground: true,
+          pageSize: "A4",
+        });
+        await writeFile(picker.filePath, pdfBytes);
+        return { canceled: false, filePath: picker.filePath };
+      } catch (error) {
+        return {
+          canceled: false,
+          error: error instanceof Error ? error.message : "Could not export PDF file.",
+        };
+      } finally {
+        if (pdfWin && !pdfWin.isDestroyed()) {
+          pdfWin.close();
+        }
+      }
+    }
+  );
+
+  ipcMain.on(
+    IPC_CHANNELS.MEETING_SET_OVERLAY_COLLAPSED,
+    (_event, collapsed: unknown) => {
+      if (typeof collapsed !== "boolean") return;
+      deps.meetingController.setCollapsed(collapsed);
+    }
+  );
+
+  ipcMain.on(
+    IPC_CHANNELS.MEETING_DRAG_OVERLAY_BY,
+    (_event, dx: unknown, dy: unknown) => {
+      if (
+        typeof dx !== "number" ||
+        typeof dy !== "number" ||
+        !Number.isFinite(dx) ||
+        !Number.isFinite(dy) ||
+        Math.abs(dx) > 1000 ||
+        Math.abs(dy) > 1000
+      ) {
+        return;
+      }
+      deps.meetingOverlayWindow.moveBy?.(dx, dy);
+    }
+  );
+
+  ipcMain.on(
+    IPC_CHANNELS.MEETING_SET_OVERLAY_HEIGHT,
+    (_event, heightPx: unknown) => {
+      if (
+        typeof heightPx !== "number" ||
+        !Number.isFinite(heightPx) ||
+        heightPx < 36 ||
+        heightPx > 600
+      ) {
+        return;
+      }
+      deps.meetingOverlayWindow.setContentHeight?.(heightPx);
+    }
+  );
+}
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function buildPrintableMeetingHtml(state: MeetingViewState): string {
+  const summary = state.summary;
+  const rows = state.segments
+    .map((seg) => {
+      const star = seg.markedImportant ? " ★" : "";
+      const translated =
+        seg.translatedText && seg.translatedText !== seg.originalText
+          ? `<div style="margin-top:4px;color:#1e293b;font-size:13px;">${escapeHtml(seg.translatedText)}</div>`
+          : "";
+      return `<div style="padding:10px 0;border-bottom:1px solid #e2e8f0;">
+        <div style="font-size:12px;color:#475569;"><strong>${escapeHtml(seg.speakerLabel)}</strong> · ${escapeHtml(seg.detectedLanguage)}${star}</div>
+        <div style="margin-top:4px;font-size:13px;color:#0f172a;">${escapeHtml(seg.originalText)}</div>
+        ${translated}
+      </div>`;
+    })
+    .join("");
+
+  const listBlock = (heading: string, items: string[]): string =>
+    items.length === 0
+      ? ""
+      : `<h3 style="margin:14px 0 6px;font-size:14px;">${escapeHtml(heading)}</h3><ul style="margin:0;padding-left:18px;font-size:13px;">${items
+          .map((item) => `<li style="margin:3px 0;">${escapeHtml(item)}</li>`)
+          .join("")}</ul>`;
+
+  const actionHtml =
+    summary && summary.actionItems.length > 0
+      ? listBlock(
+          "Action Items",
+          summary.actionItems.map(
+            (a) =>
+              `${a.task}${a.owner ? ` (Owner: ${a.owner})` : ""}${a.due ? ` [Due: ${a.due}]` : ""}`
+          )
+        )
+      : "";
+
+  return `<!doctype html><html><body style="font-family:system-ui,Segoe UI,sans-serif;padding:32px;color:#0f172a;line-height:1.5;">
+    <h1 style="margin:0 0 8px;font-size:22px;">${escapeHtml(state.title)}</h1>
+    ${summary?.shortSummary ? `<p style="font-size:13px;color:#334155;">${escapeHtml(summary.shortSummary)}</p>` : ""}
+    ${summary ? listBlock("Highlights", summary.highlights) : ""}
+    ${summary ? listBlock("Decisions", summary.decisions) : ""}
+    ${actionHtml}
+    ${summary ? listBlock("Open Questions", summary.openQuestions) : ""}
+    <h2 style="margin:20px 0 8px;font-size:16px;">Transcript</h2>
+    ${rows}
+  </body></html>`;
 }
 
 function readMicPermissionStatus(): MicPermissionStatus {
@@ -614,5 +912,23 @@ export function broadcastSamjhaoChunk(
 ): void {
   if (!win.isDestroyed()) {
     win.webContents.send(IPC_CHANNELS.SAMJHAO_CHUNK, chunk);
+  }
+}
+
+export function broadcastMeetingState(
+  win: BrowserWindow,
+  state: MeetingViewState
+): void {
+  if (!win.isDestroyed()) {
+    win.webContents.send(IPC_CHANNELS.MEETING_STATE_CHANGED, state);
+  }
+}
+
+export function sendMeetingCommand(
+  win: BrowserWindow,
+  command: MeetingCommand
+): void {
+  if (!win.isDestroyed()) {
+    win.webContents.send(IPC_CHANNELS.MEETING_COMMAND, command);
   }
 }

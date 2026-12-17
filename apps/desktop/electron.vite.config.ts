@@ -46,6 +46,7 @@ export default defineConfig({
           index: resolve("src/renderer/index.html"),
           pill: resolve("src/renderer/pill.html"),
           samjhao: resolve("src/renderer/samjhao.html"),
+          meetingOverlay: resolve("src/renderer/meeting-overlay.html"),
         },
       },
     },

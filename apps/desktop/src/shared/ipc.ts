@@ -13,11 +13,18 @@ import type {
   FontStyle,
   HotkeyMode,
   InsertionMethod,
+  MeetingMode,
+  MeetingSegment,
+  MeetingSpeakerProfile,
+  MeetingStatus,
+  MeetingSummary,
+  MeetingTrackRole,
   NewAppStyleRule,
   NewCustomStyle,
   NewDictionaryEntry,
   OutputScript,
   ProviderFailureCode,
+  SavedMeetingRecord,
   SpeechMode,
   ThemeMode,
   WritingStyle,
@@ -85,6 +92,25 @@ export const IPC_CHANNELS = {
   SAMJHAO_SET_INTERACTION_PAUSE: "flow:samjhao:interaction-pause",
   SAMJHAO_SET_CARD_HEIGHT: "flow:samjhao:set-card-height",
   SAMJHAO_DRAG_BY: "flow:samjhao:drag-by",
+  MEETING_GET_STATE: "flow:meeting:get-state",
+  MEETING_STATE_CHANGED: "flow:meeting:state-changed",
+  MEETING_COMMAND: "flow:meeting:command",
+  MEETING_START: "flow:meeting:start",
+  MEETING_PAUSE: "flow:meeting:pause",
+  MEETING_RESUME: "flow:meeting:resume",
+  MEETING_STOP: "flow:meeting:stop",
+  MEETING_DISCARD: "flow:meeting:discard",
+  MEETING_PUSH_AUDIO: "flow:meeting:push-audio",
+  MEETING_TOGGLE_IMPORTANT: "flow:meeting:toggle-important",
+  MEETING_RENAME_SPEAKER: "flow:meeting:rename-speaker",
+  MEETING_SAVE_RECORD: "flow:meeting:save-record",
+  MEETING_LIST_SAVED: "flow:meeting:list-saved",
+  MEETING_DELETE_SAVED: "flow:meeting:delete-saved",
+  MEETING_EXPORT_MARKDOWN: "flow:meeting:export-markdown",
+  MEETING_EXPORT_PDF: "flow:meeting:export-pdf",
+  MEETING_SET_OVERLAY_COLLAPSED: "flow:meeting:set-overlay-collapsed",
+  MEETING_DRAG_OVERLAY_BY: "flow:meeting:drag-overlay-by",
+  MEETING_SET_OVERLAY_HEIGHT: "flow:meeting:set-overlay-height",
 } as const;
 
 export type PillStatus = "idle" | "listening" | "processing" | "done" | "error";
@@ -139,6 +165,61 @@ export interface SamjhaoStreamChunkEvent {
   accumulated: string;
   done: boolean;
 }
+
+export interface MeetingCommand {
+  action: "start" | "pause" | "resume" | "stop";
+  mode?: MeetingMode;
+}
+
+export interface MeetingViewState {
+  sessionId: string;
+  title: string;
+  status: MeetingStatus;
+  mode: MeetingMode;
+  outputLanguage: string;
+  outputScript: OutputScript;
+  startedAtMs?: number;
+  endedAtMs?: number;
+  speakers: MeetingSpeakerProfile[];
+  segments: MeetingSegment[];
+  summary?: MeetingSummary;
+  avgDelayMs: number;
+  errorMessage?: string;
+  collapsed: boolean;
+  savedRecordId?: string;
+  theme: ThemeMode;
+  fontStyle: FontStyle;
+  accentColor: string;
+  lowPowerVisuals: boolean;
+}
+
+export interface MeetingExportResult {
+  canceled: boolean;
+  filePath?: string;
+  error?: string;
+}
+
+export const MEETING_MODE_OPTIONS: ReadonlyArray<{
+  id: MeetingMode;
+  label: string;
+  desc: string;
+}> = [
+  {
+    id: "transcribe",
+    label: "Transcribe only",
+    desc: "Dual-track captions (Me vs Others) with structured post-meeting notes",
+  },
+  {
+    id: "interpret-captions",
+    label: "Interpret (captions)",
+    desc: "Live translated captions into your chosen language & script",
+  },
+  {
+    id: "interpret-voice",
+    label: "Interpret + voice",
+    desc: "Captions plus local interpreted audio playback to your headphones",
+  },
+];
 
 export interface DesktopAppInfo {
   name: string;
@@ -359,4 +440,23 @@ export interface FlowDesktopApi {
   onPillStateChanged(listener: (state: PillViewState) => void): () => void;
   onSamjhaoStateChanged(listener: (state: SamjhaoViewState) => void): () => void;
   onSamjhaoChunk(listener: (chunk: SamjhaoStreamChunkEvent) => void): () => void;
+  getMeetingState(): Promise<MeetingViewState>;
+  startMeeting(mode?: MeetingMode): Promise<MeetingViewState>;
+  pauseMeeting(): Promise<MeetingViewState>;
+  resumeMeeting(): Promise<MeetingViewState>;
+  stopMeeting(): Promise<MeetingViewState>;
+  discardMeeting(): Promise<MeetingViewState>;
+  pushMeetingAudio(track: MeetingTrackRole, int16Bytes: Uint8Array): void;
+  toggleMeetingImportant(segmentId?: string): Promise<MeetingViewState>;
+  renameMeetingSpeaker(speakerId: string, name: string): Promise<MeetingViewState>;
+  saveMeetingRecord(): Promise<SavedMeetingRecord | undefined>;
+  listSavedMeetings(limit?: number): Promise<SavedMeetingRecord[]>;
+  deleteSavedMeeting(id: string): Promise<void>;
+  exportMeetingMarkdown(): Promise<MeetingExportResult>;
+  exportMeetingPdf(): Promise<MeetingExportResult>;
+  setMeetingOverlayCollapsed(collapsed: boolean): void;
+  dragMeetingOverlayBy(dx: number, dy: number): void;
+  setMeetingOverlayHeight(heightPx: number): void;
+  onMeetingStateChanged(listener: (state: MeetingViewState) => void): () => void;
+  onMeetingCommand(listener: (command: MeetingCommand) => void): () => void;
 }

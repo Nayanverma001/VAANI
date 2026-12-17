@@ -8,6 +8,7 @@ import {
   Orbit,
   Palette,
   Play,
+  Radio,
   RotateCw,
   Sparkles,
   Square,
@@ -23,6 +24,7 @@ import {
   type CorrectionLevel,
   type CustomStyle,
   type DictationHistoryEntry,
+  type MeetingStatus,
   type OutputScript,
   type WritingStyle,
 } from "@flow/core";
@@ -52,6 +54,8 @@ interface HomeViewProps {
   customStyles: CustomStyle[];
   session: DictationSession;
   history: DictationHistoryEntry[];
+  meetingStatus?: MeetingStatus;
+  onOpenMeeting?: () => void;
   onUpdateSettings: (patch: Partial<AppSettings>, feedback?: string) => Promise<void>;
 }
 
@@ -74,6 +78,8 @@ export function HomeView({
   customStyles,
   session,
   history,
+  meetingStatus,
+  onOpenMeeting,
   onUpdateSettings,
 }: HomeViewProps) {
   const appearance = useResolvedAppearance();
@@ -247,6 +253,37 @@ export function HomeView({
             <Orbit className="h-3 w-3" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
             <span>{currentOrbMeta.label}</span>
           </button>
+
+          {onOpenMeeting && (
+            <button
+              type="button"
+              onClick={onOpenMeeting}
+              title="Open Vaani Meeting Interpreter"
+              className="vaani-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
+              style={{
+                borderColor:
+                  meetingStatus && meetingStatus !== "idle"
+                    ? "var(--accent)"
+                    : "var(--border-subtle)",
+                color: "var(--text)",
+              }}
+            >
+              {meetingStatus === "live" ? (
+                <span className="h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
+              ) : (
+                <Radio className="h-3 w-3" strokeWidth={1.6} />
+              )}
+              <span>
+                {meetingStatus === "live"
+                  ? "Meeting live"
+                  : meetingStatus === "paused"
+                    ? "Meeting paused"
+                    : meetingStatus === "summary" || meetingStatus === "summarizing"
+                      ? "Summary ready"
+                      : "Meeting"}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"

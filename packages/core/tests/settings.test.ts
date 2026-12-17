@@ -96,4 +96,31 @@ describe("settings normalization", () => {
     expect(invalid.samjhaoLevel).toBe("hinglish");
     expect(invalid.samjhaoOutputLanguage).toBe("follow");
   });
+
+  it("normalizes Meeting Interpreter settings and prevents mark-hotkey collisions", () => {
+    const valid = normalizeSettings({
+      meetingMode: "interpret-captions",
+      meetingOutputLanguage: "HI",
+      meetingOutputScript: "roman",
+      meetingVoiceEnabled: true,
+      meetingOutputDeviceId: "headset-1",
+      meetingMarkHotkey: "Ctrl+Shift+M",
+    });
+    expect(valid.meetingMode).toBe("interpret-captions");
+    expect(valid.meetingOutputLanguage).toBe("hi");
+    expect(valid.meetingOutputScript).toBe("roman");
+    expect(valid.meetingVoiceEnabled).toBe(true);
+    expect(valid.meetingOutputDeviceId).toBe("headset-1");
+    expect(valid.meetingMarkHotkey).toBe("Ctrl+Shift+M");
+
+    const english = normalizeSettings({
+      meetingOutputLanguage: "EN",
+      meetingOutputScript: "roman",
+      meetingMarkHotkey: "Alt+M",
+      hotkey: "Alt+M",
+    });
+    expect(english.meetingOutputLanguage).toBe("en");
+    expect(english.meetingOutputScript).toBe("native");
+    expect(english.meetingMarkHotkey).toBe("Ctrl+Shift+M");
+  });
 });

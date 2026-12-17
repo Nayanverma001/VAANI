@@ -24,33 +24,42 @@ import {
   createElectronTextInserter,
 } from "./inserter.js";
 import type { TextInserterService } from "./inserter-service.js";
+import { MeetingController } from "./meeting/meeting-controller.js";
 import { SamjhaoController } from "./samjhao-controller.js";
 import { SamjhaoHotkeyService } from "./samjhao-hotkey-service.js";
 import { SelectionReader } from "./selection-reader.js";
 import {
   broadcastHotkeyStatus,
+  broadcastMeetingState,
   broadcastSamjhaoChunk,
   broadcastSamjhaoState,
   broadcastSettings,
   broadcastUndoNotice,
   registerIpcHandlers,
+  sendMeetingCommand,
   sendRecordingCommand,
 } from "./ipc.js";
 import { createElectronSecretStore } from "./keychain.js";
 import { PillStateController } from "./pill-controller.js";
 import { buildLoginItemOptions, shouldStartHidden } from "./readiness.js";
 import { createTrayController, type TrayController } from "./tray.js";
-import { transcribeFollowUpQuestion } from "./transcriber.js";
+import {
+  buildSpeechProviders,
+  buildTextTransformProviders,
+  transcribeFollowUpQuestion,
+} from "./transcriber.js";
 import {
   createMainWindow,
+  createMeetingOverlayWindow,
   createPillWindow,
   createSamjhaoWindow,
   type MainWindowController,
+  type MeetingOverlayWindowController,
   type PillWindowController,
   type SamjhaoWindowController,
 } from "./windows.js";
 
-const { app, globalShortcut, session } = electron;
+const { app, desktopCapturer, globalShortcut, session } = electron;
 
 // Ensure userData lives in a clean "Flow" folder rather than "@flow/desktop"
 app.setName(APP_NAME);
@@ -62,11 +71,13 @@ let tray: TrayController | null = null;
 let mainWindow: MainWindowController | null = null;
 let pillWindow: PillWindowController | null = null;
 let samjhaoWindow: SamjhaoWindowController | null = null;
+let meetingOverlayWindow: MeetingOverlayWindowController | null = null;
 let hotkeyService: HotkeyService | null = null;
 let samjhaoHotkeyService: SamjhaoHotkeyService | null = null;
 let inserter: TextInserterService | null = null;
 let pillController: PillStateController | null = null;
 let samjhaoController: SamjhaoController | null = null;
+let meetingController: MeetingController | null = null;
 let samjhaoOutsideClickUnsub: (() => void) | null = null;
 
 // Prevent multiple instances so only one tray icon and hotkey manager runs
@@ -84,12 +95,25 @@ if (!hasSingleInstanceLock) {
       loadLocalEnv([process.cwd(), app.getAppPath()]);
     }
 
-    // Allow microphone capture inside Flow's own renderer windows
+    // Allow microphone + system audio loopback capture strictly inside Vaani's own renderer windows
     session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-      callback(permission === "media");
+      callback(permission === "media" || permission === "display-capture");
     });
     session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
-      return permission === "media";
+      return permission === "media" || permission === "display-capture";
+    });
+    session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {
+      try {
+        const sources = await desktopCapturer.getSources({ types: ["screen"] });
+        const primary = sources[0];
+        if (!primary) {
+          callback({});
+          return;
+        }
+        callback({ video: primary, audio: "loopback" });
+      } catch {
+        callback({});
+      }
     });
 
     const dbPath = path.join(app.getPath("userData"), "flow.sqlite");
@@ -109,6 +133,7 @@ if (!hasSingleInstanceLock) {
     mainWindow = createMainWindow({ startHidden });
     pillWindow = createPillWindow();
     samjhaoWindow = createSamjhaoWindow();
+    meetingOverlayWindow = createMeetingOverlayWindow();
 
     const applyLoginItemSetting = (openAtLogin: boolean): void => {
       if (!app.isPackaged) return;
@@ -251,12 +276,37 @@ if (!hasSingleInstanceLock) {
       // Ignore if OS shortcut slot is already claimed by another app
     }
 
+    const isMeetingActive = (): boolean => {
+      const s = meetingController?.getState().status;
+      return s === "live" || s === "paused" || s === "starting";
+    };
+
+    meetingController = new MeetingController({
+      initialSettings,
+      host: meetingOverlayWindow,
+      getSpeechProviders: () => buildSpeechProviders(secrets),
+      getTextProviders: () => buildTextTransformProviders(secrets),
+      onStateBroadcast: (state) => {
+        if (mainWindow) {
+          broadcastMeetingState(mainWindow.getWindow(), state);
+        }
+        if (db) {
+          const live =
+            state.status === "live" ||
+            state.status === "paused" ||
+            state.status === "starting";
+          tray?.refresh(db.getSettings(), live);
+        }
+      },
+    });
+
     const syncAfterSettingsChange = (nextSettings: AppSettings): void => {
-      tray?.refresh(nextSettings);
+      tray?.refresh(nextSettings, isMeetingActive());
       hotkeyService?.applySettings(nextSettings);
       samjhaoHotkeyService?.applySettings(nextSettings);
       pillController?.syncSettings(nextSettings);
       samjhaoController?.syncSettings(nextSettings);
+      meetingController?.syncSettings(nextSettings);
       applyLoginItemSetting(nextSettings.launchAtLogin);
     };
 
@@ -269,11 +319,26 @@ if (!hasSingleInstanceLock) {
         broadcastSettings(mainWindow.getWindow(), updated);
       },
       onUndoLast: triggerUndo,
+      onToggleMeeting: () => {
+        if (!mainWindow || !meetingController || !db) return;
+        if (isMeetingActive()) {
+          sendMeetingCommand(mainWindow.getWindow(), { action: "stop" });
+          void meetingController.stopAndSummarize();
+        } else {
+          const settings = db.getSettings();
+          meetingController.start(settings.meetingMode);
+          sendMeetingCommand(mainWindow.getWindow(), {
+            action: "start",
+            mode: settings.meetingMode,
+          });
+        }
+      },
       onOpenWindow: () => mainWindow?.showAndFocus(),
       onQuit: () => {
         mainWindow?.markQuitting();
         pillWindow?.markQuitting();
         samjhaoWindow?.markQuitting();
+        meetingOverlayWindow?.markQuitting();
         app.quit();
       },
     });
@@ -286,6 +351,8 @@ if (!hasSingleInstanceLock) {
       pillController,
       samjhaoController,
       samjhaoWindow,
+      meetingController,
+      meetingOverlayWindow,
       handleSamjhaoVoiceFollowUp: async (wavBytes, durationMs) => {
         if (!db || !samjhaoController) return;
         samjhaoController.setVoiceRecording(true);
@@ -328,12 +395,14 @@ if (!hasSingleInstanceLock) {
     mainWindow?.markQuitting();
     pillWindow?.markQuitting();
     samjhaoWindow?.markQuitting();
+    meetingOverlayWindow?.markQuitting();
   });
 
   app.on("will-quit", () => {
     globalShortcut.unregisterAll();
     samjhaoOutsideClickUnsub?.();
     samjhaoOutsideClickUnsub = null;
+    meetingController?.dispose();
     samjhaoController?.dispose();
     pillController?.dispose();
     inserter?.dispose();

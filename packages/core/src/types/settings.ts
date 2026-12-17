@@ -1,6 +1,7 @@
 import { findLanguageByCode, SAME_AS_SPOKEN_CODE } from "../languages/supported.js";
 import type { CorrectionLevel, OutputScript, WritingStyle } from "./dictation.js";
 import { VALID_EXPLAIN_LEVELS, type ExplainLevel } from "./explain.js";
+import { VALID_MEETING_MODES, type MeetingMode } from "./meeting.js";
 
 /**
  * How the global dictation hotkey behaves.
@@ -128,6 +129,18 @@ export interface AppSettings {
   samjhaoLevel: ExplainLevel;
   /** Explanation output language ("follow" tracks dictation output language, or explicit code). */
   samjhaoOutputLanguage: string;
+  /** Default operating mode when starting Meeting Interpreter. */
+  meetingMode: MeetingMode;
+  /** Target output language for Meeting Interpreter ("follow" tracks dictation, or language code). */
+  meetingOutputLanguage: string;
+  /** Target writing script for Meeting Interpreter captions & notes. */
+  meetingOutputScript: OutputScript;
+  /** Whether interpreted voice playback is enabled by default in voice mode. */
+  meetingVoiceEnabled: boolean;
+  /** Audio output device ID for local interpreted playback ("default" uses OS default). */
+  meetingOutputDeviceId: string;
+  /** Global hotkey combo to mark a live meeting phrase as important. */
+  meetingMarkHotkey: string;
 }
 
 export const SUPPORTED_SAMJHAO_HOTKEYS = [
@@ -136,6 +149,12 @@ export const SUPPORTED_SAMJHAO_HOTKEYS = [
   "Ctrl+Shift+E",
   "Ctrl+Shift+S",
   "F7",
+] as const;
+
+export const SUPPORTED_MEETING_MARK_HOTKEYS = [
+  "Alt+M",
+  "Ctrl+Shift+M",
+  "F6",
 ] as const;
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -162,6 +181,12 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   samjhaoHotkey: "Alt+Q",
   samjhaoLevel: "hinglish",
   samjhaoOutputLanguage: "follow",
+  meetingMode: "transcribe",
+  meetingOutputLanguage: "follow",
+  meetingOutputScript: "native",
+  meetingVoiceEnabled: false,
+  meetingOutputDeviceId: "default",
+  meetingMarkHotkey: "Alt+M",
 };
 
 const VALID_SCRIPTS = new Set<OutputScript>(["native", "roman"]);
@@ -197,6 +222,8 @@ const VALID_FONTS = new Set<FontStyle>([
 const VALID_ORBS = new Set<OrbStyle>(["aura", "wireframe", "fog"]);
 const VALID_SAMJHAO_HOTKEYS = new Set<string>(SUPPORTED_SAMJHAO_HOTKEYS);
 const VALID_SAMJHAO_LEVELS = new Set<ExplainLevel>(VALID_EXPLAIN_LEVELS);
+const VALID_MEETING_MODE_SET = new Set<MeetingMode>(VALID_MEETING_MODES);
+const VALID_MEETING_MARK_HOTKEYS = new Set<string>(SUPPORTED_MEETING_MARK_HOTKEYS);
 
 export function normalizeHexColor(
   raw: unknown,
@@ -281,6 +308,49 @@ export function normalizeSettings(input: Partial<AppSettings>): AppSettings {
       DEFAULT_APP_SETTINGS.samjhaoHotkey;
   }
 
+  const rawMeetingLang =
+    typeof merged.meetingOutputLanguage === "string"
+      ? merged.meetingOutputLanguage.trim().toLowerCase()
+      : DEFAULT_APP_SETTINGS.meetingOutputLanguage;
+  const meetingLangMatch =
+    rawMeetingLang === "follow" || rawMeetingLang === SAME_AS_SPOKEN_CODE
+      ? rawMeetingLang
+      : findLanguageByCode(rawMeetingLang)?.code;
+  const meetingOutputLanguage =
+    meetingLangMatch ?? DEFAULT_APP_SETTINGS.meetingOutputLanguage;
+
+  let meetingOutputScript: OutputScript = VALID_SCRIPTS.has(
+    merged.meetingOutputScript
+  )
+    ? merged.meetingOutputScript
+    : DEFAULT_APP_SETTINGS.meetingOutputScript;
+  if (meetingOutputLanguage === "en") {
+    meetingOutputScript = "native";
+  }
+
+  const meetingMode: MeetingMode = VALID_MEETING_MODE_SET.has(merged.meetingMode)
+    ? merged.meetingMode
+    : DEFAULT_APP_SETTINGS.meetingMode;
+
+  const meetingOutputDeviceId =
+    typeof merged.meetingOutputDeviceId === "string" &&
+    merged.meetingOutputDeviceId.trim().length > 0
+      ? merged.meetingOutputDeviceId.trim()
+      : DEFAULT_APP_SETTINGS.meetingOutputDeviceId;
+
+  let meetingMarkHotkey =
+    typeof merged.meetingMarkHotkey === "string" &&
+    VALID_MEETING_MARK_HOTKEYS.has(merged.meetingMarkHotkey.trim())
+      ? merged.meetingMarkHotkey.trim()
+      : DEFAULT_APP_SETTINGS.meetingMarkHotkey;
+
+  if (meetingMarkHotkey === hotkey || meetingMarkHotkey === samjhaoHotkey) {
+    meetingMarkHotkey =
+      SUPPORTED_MEETING_MARK_HOTKEYS.find(
+        (candidate) => candidate !== hotkey && candidate !== samjhaoHotkey
+      ) ?? DEFAULT_APP_SETTINGS.meetingMarkHotkey;
+  }
+
   return {
     outputLanguage,
     outputScript,
@@ -327,6 +397,12 @@ export function normalizeSettings(input: Partial<AppSettings>): AppSettings {
       ? merged.samjhaoLevel
       : DEFAULT_APP_SETTINGS.samjhaoLevel,
     samjhaoOutputLanguage,
+    meetingMode,
+    meetingOutputLanguage,
+    meetingOutputScript,
+    meetingVoiceEnabled: Boolean(merged.meetingVoiceEnabled),
+    meetingOutputDeviceId,
+    meetingMarkHotkey,
     ...(activeCustomStyleId ? { activeCustomStyleId } : {}),
   };
 }

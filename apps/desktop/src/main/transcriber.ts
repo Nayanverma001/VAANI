@@ -22,7 +22,9 @@ import type { FlowDatabase } from "./db.js";
 import type { TextInserterService } from "./inserter-service.js";
 import type { EncryptedSecretStore } from "./secret-store.js";
 
-function buildSpeechProviders(secrets: EncryptedSecretStore): SpeechProvider[] {
+export function buildSpeechProviders(
+  secrets: EncryptedSecretStore
+): SpeechProvider[] {
   const providers: SpeechProvider[] = [];
   const sarvamKey = secrets.getDecryptedKey("sarvam");
   if (sarvamKey) {
@@ -31,6 +33,21 @@ function buildSpeechProviders(secrets: EncryptedSecretStore): SpeechProvider[] {
   const groqKey = secrets.getDecryptedKey("groq");
   if (groqKey) {
     providers.push(new GroqSpeechProvider({ apiKey: groqKey }));
+  }
+  return providers;
+}
+
+export function buildTextTransformProviders(
+  secrets: EncryptedSecretStore
+): TextTransformProvider[] {
+  const providers: TextTransformProvider[] = [];
+  const geminiKey = secrets.getDecryptedKey("gemini");
+  if (geminiKey) {
+    providers.push(new GeminiTextProvider({ apiKey: geminiKey }));
+  }
+  const groqKey = secrets.getDecryptedKey("groq");
+  if (groqKey) {
+    providers.push(new GroqTextProvider({ apiKey: groqKey }));
   }
   return providers;
 }

@@ -28,14 +28,17 @@ import { BackgroundStage } from "./components/BackgroundStage.js";
 import { DictionaryPanel } from "./components/DictionaryPanel.js";
 import { HistoryPanel } from "./components/HistoryPanel.js";
 import { OnboardingPanel } from "./components/OnboardingPanel.js";
+import { useMeetingSession } from "./hooks/useMeetingSession.js";
 import { StylesPanel } from "./components/StylesPanel.js";
 import { HomeView } from "./components/views/HomeView.js";
+import { MeetingView } from "./components/views/MeetingView.js";
 import { SamjhaoView } from "./components/views/SamjhaoView.js";
 import { SettingsView } from "./components/views/SettingsView.js";
 
 const TAB_ORDER: NavTab[] = [
   "home",
   "samjhao",
+  "meeting",
   "history",
   "dictionary",
   "styles",
@@ -81,6 +84,17 @@ export function App() {
   const [loading, setLoading] = useState(true);
 
   const session = useDictationSession(settings, hotkeyStatus, history);
+  const meetingSession = useMeetingSession(settings);
+  const prevMeetingStatusRef = useRef(meetingSession.state.status);
+
+  useEffect(() => {
+    const prev = prevMeetingStatusRef.current;
+    const next = meetingSession.state.status;
+    prevMeetingStatusRef.current = next;
+    if (prev !== next && (next === "summary" || (prev === "idle" && next === "live"))) {
+      selectTab("meeting");
+    }
+  }, [meetingSession.state.status]);
 
   async function refreshOsReadiness() {
     const next = await window.flowApi.getOsReadiness();
@@ -373,6 +387,8 @@ export function App() {
                     customStyles={customStyles}
                     session={session}
                     history={history}
+                    meetingStatus={meetingSession.state.status}
+                    onOpenMeeting={() => selectTab("meeting")}
                     onUpdateSettings={patchSettings}
                   />
                 )}
@@ -380,6 +396,14 @@ export function App() {
                 {activeTab === "samjhao" && (
                   <SamjhaoView
                     settings={settings}
+                    onUpdateSettings={patchSettings}
+                  />
+                )}
+
+                {activeTab === "meeting" && (
+                  <MeetingView
+                    settings={settings}
+                    meeting={meetingSession}
                     onUpdateSettings={patchSettings}
                   />
                 )}

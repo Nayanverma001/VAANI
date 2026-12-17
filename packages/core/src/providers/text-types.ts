@@ -10,6 +10,11 @@ export interface TextTransformRequest {
   correctionLevel: CorrectionLevel;
   customStyleInstructions?: string;
   dictionary?: readonly DictionaryEntry[];
+  /** Optional explicit prompt pair for non-dictation callers reusing text providers cleanly. */
+  promptOverride?: {
+    systemInstruction: string;
+    userPrompt: string;
+  };
   timeoutMs?: number;
 }
 

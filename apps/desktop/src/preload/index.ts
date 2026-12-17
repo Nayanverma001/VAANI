@@ -3,6 +3,8 @@ import type {
   ApiKeyProvider,
   AppSettings,
   ExplainLevel,
+  MeetingMode,
+  MeetingTrackRole,
   NewAppStyleRule,
   NewCustomStyle,
   NewDictionaryEntry,
@@ -12,6 +14,8 @@ import {
   type DictateAudioPayload,
   type FlowDesktopApi,
   type HotkeyStatus,
+  type MeetingCommand,
+  type MeetingViewState,
   type PillStatus,
   type PillViewState,
   type PrivacySettingsTarget,
@@ -179,6 +183,54 @@ const flowApi: FlowDesktopApi = {
     ipcRenderer.on(IPC_CHANNELS.SAMJHAO_CHUNK, wrapped);
     return () => {
       ipcRenderer.removeListener(IPC_CHANNELS.SAMJHAO_CHUNK, wrapped);
+    };
+  },
+  getMeetingState: () => ipcRenderer.invoke(IPC_CHANNELS.MEETING_GET_STATE),
+  startMeeting: (mode?: MeetingMode) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MEETING_START, mode),
+  pauseMeeting: () => ipcRenderer.invoke(IPC_CHANNELS.MEETING_PAUSE),
+  resumeMeeting: () => ipcRenderer.invoke(IPC_CHANNELS.MEETING_RESUME),
+  stopMeeting: () => ipcRenderer.invoke(IPC_CHANNELS.MEETING_STOP),
+  discardMeeting: () => ipcRenderer.invoke(IPC_CHANNELS.MEETING_DISCARD),
+  pushMeetingAudio: (track: MeetingTrackRole, int16Bytes: Uint8Array) => {
+    ipcRenderer.send(IPC_CHANNELS.MEETING_PUSH_AUDIO, track, int16Bytes);
+  },
+  toggleMeetingImportant: (segmentId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MEETING_TOGGLE_IMPORTANT, segmentId),
+  renameMeetingSpeaker: (speakerId: string, name: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MEETING_RENAME_SPEAKER, speakerId, name),
+  saveMeetingRecord: () => ipcRenderer.invoke(IPC_CHANNELS.MEETING_SAVE_RECORD),
+  listSavedMeetings: (limit?: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MEETING_LIST_SAVED, limit),
+  deleteSavedMeeting: (id: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MEETING_DELETE_SAVED, id),
+  exportMeetingMarkdown: () => ipcRenderer.invoke(IPC_CHANNELS.MEETING_EXPORT_MARKDOWN),
+  exportMeetingPdf: () => ipcRenderer.invoke(IPC_CHANNELS.MEETING_EXPORT_PDF),
+  setMeetingOverlayCollapsed: (collapsed: boolean) => {
+    ipcRenderer.send(IPC_CHANNELS.MEETING_SET_OVERLAY_COLLAPSED, collapsed);
+  },
+  dragMeetingOverlayBy: (dx: number, dy: number) => {
+    ipcRenderer.send(IPC_CHANNELS.MEETING_DRAG_OVERLAY_BY, dx, dy);
+  },
+  setMeetingOverlayHeight: (heightPx: number) => {
+    ipcRenderer.send(IPC_CHANNELS.MEETING_SET_OVERLAY_HEIGHT, heightPx);
+  },
+  onMeetingStateChanged: (listener) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, state: MeetingViewState) => {
+      listener(state);
+    };
+    ipcRenderer.on(IPC_CHANNELS.MEETING_STATE_CHANGED, wrapped);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.MEETING_STATE_CHANGED, wrapped);
+    };
+  },
+  onMeetingCommand: (listener) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, command: MeetingCommand) => {
+      listener(command);
+    };
+    ipcRenderer.on(IPC_CHANNELS.MEETING_COMMAND, wrapped);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.MEETING_COMMAND, wrapped);
     };
   },
 };

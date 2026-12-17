@@ -12,10 +12,13 @@ import {
   type DictationHistoryEntry,
   type DictionaryEntry,
   type InsertionMethod,
+  type MeetingSegment,
+  type MeetingSummary,
   type NewAppStyleRule,
   type NewCustomStyle,
   type NewDictationHistoryEntry,
   type NewDictionaryEntry,
+  type SavedMeetingRecord,
   type SettingsStore,
 } from "@flow/core";
 
@@ -99,6 +102,20 @@ export class FlowDatabase implements SettingsStore {
         output_script TEXT,
         correction_level TEXT,
         enabled INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS saved_meetings (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        mode TEXT NOT NULL,
+        output_language TEXT NOT NULL,
+        output_script TEXT NOT NULL,
+        started_at TEXT NOT NULL,
+        ended_at TEXT NOT NULL,
+        duration_ms INTEGER NOT NULL,
+        segments_json TEXT NOT NULL,
+        summary_json TEXT,
         created_at TEXT NOT NULL
       );
     `);
@@ -528,6 +545,59 @@ export class FlowDatabase implements SettingsStore {
     this.db.prepare("DELETE FROM app_rules WHERE id = ?").run(id);
   }
 
+  /**
+   * Lists explicitly saved meeting notes. Nothing is inserted automatically during a meeting.
+   */
+  listSavedMeetings(limit = 50): SavedMeetingRecord[] {
+    const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
+    const rows = this.db
+      .prepare(
+        `SELECT id, title, mode, output_language, output_script,
+                started_at, ended_at, duration_ms, segments_json, summary_json, created_at
+         FROM saved_meetings
+         ORDER BY created_at DESC
+         LIMIT ?`
+      )
+      .all(safeLimit) as unknown as SavedMeetingRow[];
+
+    return rows.map(mapSavedMeetingRow);
+  }
+
+  saveMeetingRecord(record: SavedMeetingRecord): SavedMeetingRecord {
+    const id = record.id.trim() || randomUUID();
+    const createdAt = record.createdAt || new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO saved_meetings (
+          id, title, mode, output_language, output_script,
+          started_at, ended_at, duration_ms, segments_json, summary_json, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          title = excluded.title,
+          segments_json = excluded.segments_json,
+          summary_json = excluded.summary_json`
+      )
+      .run(
+        id,
+        record.title,
+        record.mode,
+        record.outputLanguage,
+        record.outputScript,
+        record.startedAt,
+        record.endedAt,
+        Math.max(0, Math.round(record.durationMs)),
+        JSON.stringify(record.segments),
+        record.summary ? JSON.stringify(record.summary) : null,
+        createdAt
+      );
+
+    return { ...record, id, createdAt };
+  }
+
+  deleteSavedMeeting(id: string): void {
+    this.db.prepare("DELETE FROM saved_meetings WHERE id = ?").run(id);
+  }
+
   close(): void {
     this.db.close();
   }
@@ -628,4 +698,51 @@ function parseVariants(rawJson: string): string[] {
   } catch {
     return [];
   }
+}
+
+interface SavedMeetingRow {
+  id: string;
+  title: string;
+  mode: SavedMeetingRecord["mode"];
+  output_language: string;
+  output_script: SavedMeetingRecord["outputScript"];
+  started_at: string;
+  ended_at: string;
+  duration_ms: number;
+  segments_json: string;
+  summary_json: string | null;
+  created_at: string;
+}
+
+function mapSavedMeetingRow(row: SavedMeetingRow): SavedMeetingRecord {
+  let segments: MeetingSegment[] = [];
+  try {
+    const parsed = JSON.parse(row.segments_json);
+    if (Array.isArray(parsed)) segments = parsed as MeetingSegment[];
+  } catch {
+    segments = [];
+  }
+
+  let summary: MeetingSummary | undefined;
+  if (row.summary_json) {
+    try {
+      summary = JSON.parse(row.summary_json) as MeetingSummary;
+    } catch {
+      summary = undefined;
+    }
+  }
+
+  return {
+    id: row.id,
+    title: row.title,
+    mode: row.mode,
+    outputLanguage: row.output_language,
+    outputScript: row.output_script,
+    startedAt: row.started_at,
+    endedAt: row.ended_at,
+    durationMs: row.duration_ms,
+    segments,
+    ...(summary ? { summary } : {}),
+    createdAt: row.created_at,
+  };
 }

@@ -1,0 +1,334 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { MotionConfig, motion, useReducedMotion } from "motion/react";
+import {
+  ChevronDown,
+  ChevronUp,
+  GripHorizontal,
+  Pause,
+  Play,
+  Square,
+  Star,
+} from "lucide-react";
+import { DEFAULT_APP_SETTINGS } from "@flow/core";
+import type { MeetingViewState } from "../../../shared/ipc.js";
+import { applyDocumentAppearance, resolveThemePreset } from "../design/theme.js";
+
+const INITIAL_OVERLAY_STATE: MeetingViewState = {
+  sessionId: "meeting-0",
+  title: "Meeting",
+  status: "idle",
+  mode: DEFAULT_APP_SETTINGS.meetingMode,
+  outputLanguage: "en",
+  outputScript: "native",
+  speakers: [],
+  segments: [],
+  avgDelayMs: 0,
+  collapsed: false,
+  theme: DEFAULT_APP_SETTINGS.theme,
+  fontStyle: DEFAULT_APP_SETTINGS.fontStyle,
+  accentColor: DEFAULT_APP_SETTINGS.accentColor,
+  lowPowerVisuals: DEFAULT_APP_SETTINGS.lowPowerVisuals,
+};
+
+/**
+ * Always-on-top, non-focusing live Meeting Captions overlay (`420px` wide).
+ * Supports drag repositioning, collapsing to a compact live bar, Pause/Stop, and Mark Important.
+ */
+export function MeetingOverlay() {
+  const reducedMotion = useReducedMotion();
+  const [state, setState] = useState<MeetingViewState>(INITIAL_OVERLAY_STATE);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const feedRef = useRef<HTMLDivElement>(null);
+  const dragOriginRef = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void window.flowApi.getMeetingState().then((initial) => {
+      if (active) setState(initial);
+    });
+    const unsub = window.flowApi.onMeetingStateChanged((next) => {
+      setState(next);
+    });
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
+
+  const appearance = useMemo(
+    () =>
+      applyDocumentAppearance(
+        resolveThemePreset(state.theme),
+        state.accentColor || DEFAULT_APP_SETTINGS.accentColor,
+        state.fontStyle
+      ),
+    [state.theme, state.accentColor, state.fontStyle]
+  );
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const sendHeight = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      if (h > 0) {
+        window.flowApi.setMeetingOverlayHeight(h + 2);
+      }
+    };
+    sendHeight();
+    const ro = new ResizeObserver(sendHeight);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [state.collapsed, state.segments.length, state.status]);
+
+  useEffect(() => {
+    const feed = feedRef.current;
+    if (feed && !state.collapsed) {
+      feed.scrollTop = feed.scrollHeight;
+    }
+  }, [state.segments.length, state.collapsed]);
+
+  function handleDragStart(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    if ((event.target as HTMLElement | null)?.closest("button")) return;
+
+    dragOriginRef.current = { x: event.screenX, y: event.screenY };
+    const onMove = (e: PointerEvent) => {
+      const origin = dragOriginRef.current;
+      if (!origin) return;
+      const dx = e.screenX - origin.x;
+      const dy = e.screenY - origin.y;
+      if (dx === 0 && dy === 0) return;
+      dragOriginRef.current = { x: e.screenX, y: e.screenY };
+      window.flowApi.dragMeetingOverlayBy(dx, dy);
+    };
+    const onEnd = () => {
+      dragOriginRef.current = null;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
+  }
+
+  const isDark = appearance.base === "dark";
+  const skipMotion = Boolean(reducedMotion || state.lowPowerVisuals);
+  const speakerColors = new Map(state.speakers.map((s) => [s.id, s.color]));
+  const recentSegments = state.segments.slice(-5);
+  const isLive = state.status === "live";
+  const isPaused = state.status === "paused";
+  const delaySec = state.avgDelayMs > 0 ? (state.avgDelayMs / 1000).toFixed(1) : null;
+
+  return (
+    <MotionConfig reducedMotion={skipMotion ? "always" : "user"}>
+      <div className="w-full">
+        <motion.div
+          ref={rootRef}
+          initial={skipMotion ? false : { opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={skipMotion ? { duration: 0 } : { duration: 0.14 }}
+          className="overflow-hidden rounded-2xl border backdrop-blur-2xl"
+          style={{
+            backgroundColor: isDark
+              ? "rgba(11, 14, 22, 0.94)"
+              : "rgba(255, 255, 255, 0.96)",
+            borderColor: "var(--border-subtle)",
+            boxShadow: isDark
+              ? "0 18px 40px -12px rgba(0,0,0,0.72)"
+              : "0 16px 36px -12px rgba(15,23,42,0.22)",
+            color: "var(--text)",
+          }}
+        >
+          {/* Header & Drag Strip */}
+          <div
+            onPointerDown={handleDragStart}
+            className="flex h-10 cursor-grab items-center justify-between gap-2 px-3 select-none active:cursor-grabbing"
+            style={{
+              borderBottom: state.collapsed
+                ? "none"
+                : "1px solid var(--border-subtle)",
+            }}
+          >
+            <div className="flex min-w-0 items-center gap-2 text-[11px] font-medium">
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  isLive && !skipMotion ? "animate-pulse" : ""
+                }`}
+                style={{
+                  backgroundColor: isLive
+                    ? "#ef4444"
+                    : isPaused
+                      ? "var(--danger)"
+                      : "var(--muted)",
+                }}
+              />
+              <span className="truncate">
+                {isPaused ? "Paused" : "Recording"}
+              </span>
+              {delaySec && (
+                <span
+                  className="font-mono-key rounded px-1.5 py-0.5 text-[10px]"
+                  style={{
+                    backgroundColor: "var(--surface-2)",
+                    color: "var(--muted)",
+                  }}
+                >
+                  delay: {delaySec} s
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="Mark latest important"
+                title="Mark important"
+                onClick={() => void window.flowApi.toggleMeetingImportant()}
+                className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md hover:bg-[var(--surface-2)]"
+                style={{ color: "var(--muted)" }}
+              >
+                <Star className="h-3.5 w-3.5" />
+              </button>
+
+              {isLive ? (
+                <button
+                  type="button"
+                  aria-label="Pause meeting"
+                  title="Pause"
+                  onClick={() => void window.flowApi.pauseMeeting()}
+                  className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md hover:bg-[var(--surface-2)]"
+                  style={{ color: "var(--text)" }}
+                >
+                  <Pause className="h-3.5 w-3.5" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  aria-label="Resume meeting"
+                  title="Resume"
+                  onClick={() => void window.flowApi.resumeMeeting()}
+                  className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md hover:bg-[var(--surface-2)]"
+                  style={{ color: "var(--accent)" }}
+                >
+                  <Play className="h-3.5 w-3.5" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                aria-label="Stop meeting"
+                title="Stop & summarize"
+                onClick={() => void window.flowApi.stopMeeting()}
+                className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[11px] font-medium hover:brightness-110"
+                style={{
+                  borderColor: "rgba(239,68,68,0.45)",
+                  backgroundColor: "rgba(239,68,68,0.14)",
+                  color: "#ef4444",
+                }}
+              >
+                <Square className="h-2.5 w-2.5 fill-current" />
+                Stop
+              </button>
+
+              <GripHorizontal className="mx-0.5 h-3.5 w-3.5 opacity-35" />
+
+              <button
+                type="button"
+                aria-label={state.collapsed ? "Expand captions" : "Collapse captions"}
+                onClick={() =>
+                  window.flowApi.setMeetingOverlayCollapsed(!state.collapsed)
+                }
+                className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md hover:bg-[var(--surface-2)]"
+                style={{ color: "var(--muted)" }}
+              >
+                {state.collapsed ? (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Expanded Live Captions */}
+          {!state.collapsed && (
+            <div
+              ref={feedRef}
+              className="max-h-[290px] space-y-2.5 overflow-y-auto px-3.5 py-2.5 select-text"
+              style={{
+                fontFamily:
+                  '"Instrument Sans", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif',
+              }}
+            >
+              {recentSegments.length === 0 ? (
+                <div className="py-3 text-xs" style={{ color: "var(--muted)" }}>
+                  Listening to your mic &amp; meeting audio — captions appear as soon as someone finishes a phrase...
+                </div>
+              ) : (
+                recentSegments.map((seg) => {
+                  const color = speakerColors.get(seg.speakerId) ?? "var(--accent)";
+                  return (
+                    <div
+                      key={seg.id}
+                      className="space-y-0.5 border-b pb-2 last:border-b-0 last:pb-0"
+                      style={{ borderColor: "var(--border-subtle)" }}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: color }}
+                          />
+                          <span className="font-medium">{seg.speakerLabel}</span>
+                          <span
+                            className="font-mono-key rounded px-1 py-0.2 text-[10px] uppercase"
+                            style={{
+                              backgroundColor: "var(--surface-2)",
+                              color: "var(--muted)",
+                            }}
+                          >
+                            {seg.detectedLanguage}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void window.flowApi.toggleMeetingImportant(seg.id)}
+                          className="cursor-pointer opacity-75 hover:opacity-100"
+                          title="Toggle important mark"
+                        >
+                          <Star
+                            className="h-3 w-3"
+                            style={{
+                              color: seg.markedImportant ? "#f59e0b" : "var(--muted)",
+                              fill: seg.markedImportant ? "#f59e0b" : "none",
+                            }}
+                          />
+                        </button>
+                      </div>
+
+                      {seg.translatedText ? (
+                        <>
+                          <div className="text-[11px]" style={{ color: "var(--muted)" }}>
+                            {seg.originalText}
+                          </div>
+                          <div className="text-[13.5px] leading-snug font-medium">
+                            {seg.translatedText}
+                          </div>
+                        </>
+                      ) : (
+                        <div className="text-[13px] leading-snug">
+                          {seg.originalText}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </motion.div>
+      </div>
+    </MotionConfig>
+  );
+}

@@ -9,6 +9,7 @@ import {
   RotateCcw,
   ShieldAlert,
   Sparkles,
+  Square,
   X,
 } from "lucide-react";
 import { DEFAULT_APP_SETTINGS, type ExplainLevel } from "@flow/core";
@@ -17,6 +18,7 @@ import {
   type SamjhaoViewState,
 } from "../../../shared/ipc.js";
 import { applyDocumentAppearance, resolveThemePreset } from "../design/theme.js";
+import { useSamjhaoVoiceFollowUp } from "../hooks/useSamjhaoVoiceFollowUp.js";
 import { SamjhaoExplanationView } from "./SamjhaoExplanationView.js";
 
 const INITIAL_SAMJHAO_STATE: SamjhaoViewState = {
@@ -51,6 +53,7 @@ export function SamjhaoCard() {
 
   const cardRef = useRef<HTMLDivElement>(null);
   const dragOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const voice = useSamjhaoVoiceFollowUp(state.status !== "idle");
 
   useEffect(() => {
     let active = true;
@@ -164,7 +167,7 @@ export function SamjhaoCard() {
 
   return (
     <MotionConfig reducedMotion={skipMotion ? "always" : "user"}>
-      <div className="w-[384px] p-0.5">
+      <div className="w-full">
         <motion.div
           ref={cardRef}
           key={state.status === "reading" ? "card-reading" : "card-active"}
@@ -369,24 +372,52 @@ export function SamjhaoCard() {
 
                   <button
                     type="button"
-                    disabled
-                    className="inline-flex items-center gap-1 rounded-md border px-2 py-1 opacity-55"
+                    disabled={
+                      voice.transcribing ||
+                      state.status === "streaming" ||
+                      state.status === "reading"
+                    }
+                    onClick={() => void voice.toggleVoiceFollowUp()}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 [transition:background-color_130ms_ease,border-color_130ms_ease] hover:border-[var(--accent)]/60 disabled:cursor-default disabled:opacity-45"
                     style={{
-                      borderColor: "var(--border-subtle)",
-                      backgroundColor: "var(--surface-2)",
-                      color: "var(--muted)",
+                      borderColor: voice.recording ? "var(--accent)" : "var(--border-subtle)",
+                      backgroundColor: voice.recording ? "var(--accent-soft)" : "var(--surface-2)",
+                      color: voice.recording ? "var(--accent)" : "var(--text)",
                     }}
-                    title="Voice follow-up arrives in the next step"
+                    title={
+                      voice.recording
+                        ? "Stop & ask follow-up"
+                        : "Speak a follow-up question"
+                    }
                   >
-                    <Mic className="h-3 w-3" />
-                    <span>Ask</span>
+                    {voice.recording ? (
+                      <>
+                        <Square className="h-2.5 w-2.5 fill-current" />
+                        <span>Send</span>
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="h-3 w-3" />
+                        <span>{voice.transcribing ? "Wait..." : "Ask"}</span>
+                      </>
+                    )}
                   </button>
                 </div>
 
                 <span className="truncate text-[10px]" style={{ color: "var(--muted)" }}>
-                  {state.cached ? "Instant cache" : "Esc to close"}
+                  {voice.recording
+                    ? `Listening ${Math.round(voice.audioLevel * 100)}%`
+                    : state.cached
+                      ? "Instant cache"
+                      : "Esc to close"}
                 </span>
               </div>
+
+              {voice.voiceError && (
+                <div className="text-[11px]" style={{ color: "var(--danger)" }}>
+                  {voice.voiceError}
+                </div>
+              )}
             </div>
           )}
         </motion.div>

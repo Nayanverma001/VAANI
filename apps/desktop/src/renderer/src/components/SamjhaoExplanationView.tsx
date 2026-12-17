@@ -29,7 +29,13 @@ export function SamjhaoExplanationView({
   const recentPrior = priorTurns.slice(0, compact ? 1 : 3);
 
   return (
-    <div className="space-y-2.5 select-text">
+    <div
+      className="space-y-2.5 tracking-normal select-text"
+      style={{
+        fontFamily:
+          '"Instrument Sans", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif',
+      }}
+    >
       {(truncated && truncationNotice) || fallbackNotice ? (
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]" style={{ color: "var(--muted)" }}>
           {truncated && truncationNotice && (

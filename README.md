@@ -82,6 +82,7 @@ Most dictation tools lock Indian and multilingual speakers behind tight word cap
 ## Core Features
 
 - **System-Wide Dictation Anywhere:** Global push-to-talk or tap-to-toggle hotkeys (`Right Alt`, `Any Alt`, `Left Alt`, `F8`–`F10`, `Right Ctrl`, `Caps Lock`) powered by `uiohook-napi`, plus `Ctrl+Alt+Z` (`Cmd+Alt+Z`) clipboard-safe paste undo.
+- **Samjhao Mode (`Alt+Q` Global Plain-Language Explainer):** Highlight any confusing legalese, email, jargon, or technical text in any desktop app and press `Alt+Q` (configurable) to pop up a non-focusing card explaining it cleanly in **Hinglish**, **Saral Hindi**, **Simple English**, or **Bachche ko samjhao** (`ELI5`), with streaming answers, word breakdowns, instant cached level-switching, and text/voice follow-ups.
 - **Floating Bottom Capsule (Wispr-Flow Style):** A sleek click-through bottom dock (`showFloatingDock`) wakes into a live acoustic waveform capsule with quick script & tone chips while speaking.
 - **20 Built-In Languages + Same-as-Spoken Mode:** 11 Indian languages (Hindi, Marathi, Tamil, Telugu, Gujarati, Bengali, Kannada, Malayalam, Punjabi, Odia, English) with native & Roman/Hinglish script output, alongside Spanish, French, German, Portuguese, Italian, Arabic, Japanese, Korean, and Chinese.
 - **Per-App Styles & Smart Cleanup:** Four built-in tones (`Casual`, `Formal`, `Professional`, `Exact words`), plain-language custom styles, automatic per-app rules (e.g., Casual Hinglish in WhatsApp, Professional English in Gmail), URL/email/number formatting, and `Raw` / `Light` / `Polished` cleanup levels.
@@ -90,6 +91,30 @@ Most dictation tools lock Indian and multilingual speakers behind tight word cap
 - **Reliable Clipboard Paste & Offline Recovery:** App-aware clipboard settle/restore timings for Word, WhatsApp Web, Chrome, Gmail, and VS Code (`resolveAppPasteTimings`), backed by an in-memory offline retry queue (`retry-queue.ts`).
 - **GPU & Accessibility Comfort:** Hardware-accelerated WebGPU `<ShapeWaves />` + WebGL2 `<FogSphereOrb />` / Three.js orb with automatic 2D fallbacks and a **Low-power visuals** switch in Settings.
 - **Private & Local-First Credentials:** Audio stays strictly in memory while recording/transcribing and is never saved to disk; history, custom styles, and settings live locally in SQLite (`flow.sqlite`); API keys stay encrypted inside OS Credential Manager (`safeStorage`).
+
+---
+
+## Samjhao Mode (`Alt+Q`)
+
+> *(Demo GIF placeholder — select text anywhere on your desktop and press `Alt+Q` for instant plain-language explanations without losing window focus.)*
+
+- **Non-Focusing Floating Overlay (`384px`):** Opens near your cursor via `Alt+Q` without stealing focus from VS Code, Chrome, Gmail, or PDFs; pauses its 60 s inactivity auto-hide on hover or while recording voice follow-ups, and drags smoothly from its subtle top handle.
+- **Four Instant Explanation Modes:** Switch live between **Hinglish**, **Saral Hindi**, **Simple English**, and **Bachche ko samjhao** (`ELI5`) with a `50`-entry in-memory LRU cache.
+- **Follow-Up By Voice Or Text:** Tap **Ask** on the floating card (or use the in-app **Samjhao** tab right below **Studio**) for multi-turn clarification.
+- **Privacy & Clipboard Safety:** Selected text is never logged or persisted to SQLite, sensitive password apps (`1Password`, `Bitwarden`, `KeePass`) are automatically skipped, and your prior clipboard (including HTML and images) is restored in `finally`.
+
+---
+
+## Future Ideas
+
+Planned out-of-scope enhancements for future versions of **Vaani**:
+
+- **Selection Auto-Popup Toggle:** Optional floating trigger icon beside highlighted text (alongside the current explicit hotkey-only trigger).
+- **Screenshot / Image OCR Explanations:** Capture and explain text inside images, charts, or scanned PDFs.
+- **Browser Extension & Mobile Companion:** Native Chrome/Edge text-range inspection and mobile share-sheet integration.
+- **Local / Offline LLM Explanations:** Bundled small open-weights runtime alongside BYOK cloud streaming.
+- **Opt-In Samjhao History Vault:** Optional toggle to save past explanations locally alongside dictation history.
+- **Windows UI Automation Direct Read:** Direct accessibility text-range extraction where supported to avoid synthetic clipboard reads altogether.
 
 ---
 
@@ -140,7 +165,7 @@ pnpm dev
 ```bash
 pnpm typecheck   # Strict TypeScript checks across @flow/core and @flow/desktop
 pnpm lint        # ESLint across all workspace packages
-pnpm test        # Vitest unit & integration suite (core + desktop: 79 tests)
+pnpm test        # Vitest unit & integration suite (core + desktop: 102 tests)
 pnpm build       # Production tsc + electron-vite build
 pnpm eval        # Run local provider benchmark (uses real keys in .env if present)
 ```
@@ -170,6 +195,8 @@ Output installer: `apps/desktop/release/Vaani-Setup-0.2.0-x64.exe`
 | Shortcut | Action |
 | --- | --- |
 | `Right Alt` / `Any Alt` *(configurable)* | Hold to speak or tap to toggle listening |
+| `Alt+Q` *(configurable)* | Open Samjhao Mode to explain currently selected text |
+| `Esc` *(while Samjhao card is open)* | Dismiss the floating Samjhao overlay |
 | `Ctrl+Alt+Z` *(Win)* / `Cmd+Alt+Z` *(Mac)* | Undo the most recent auto-pasted dictation |
 | `Ctrl+B` / `Cmd+B` | Expand or collapse the vertical Arc navigation sidebar |
 

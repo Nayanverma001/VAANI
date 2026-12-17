@@ -4,6 +4,7 @@ import {
   APP_NAME,
   GeminiExplainProvider,
   GroqExplainProvider,
+  ProviderError,
   type ActiveWindowInfo,
   type AppSettings,
   type ExplainProvider,
@@ -38,6 +39,7 @@ import { createElectronSecretStore } from "./keychain.js";
 import { PillStateController } from "./pill-controller.js";
 import { buildLoginItemOptions, shouldStartHidden } from "./readiness.js";
 import { createTrayController, type TrayController } from "./tray.js";
+import { transcribeFollowUpQuestion } from "./transcriber.js";
 import {
   createMainWindow,
   createPillWindow,
@@ -280,6 +282,29 @@ if (!hasSingleInstanceLock) {
       pillController,
       samjhaoController,
       samjhaoWindow,
+      handleSamjhaoVoiceFollowUp: async (wavBytes, durationMs) => {
+        if (!db || !samjhaoController) return;
+        samjhaoController.setVoiceRecording(true);
+        try {
+          const question = await transcribeFollowUpQuestion(
+            db,
+            secrets,
+            wavBytes,
+            durationMs
+          );
+          samjhaoController.setVoiceRecording(false);
+          if (!question) {
+            throw new Error("Kuch sunai nahi diya — dubara bolo.");
+          }
+          await samjhaoController.followUp(question);
+        } catch (error) {
+          samjhaoController.setVoiceRecording(false);
+          if (error instanceof ProviderError) {
+            throw new Error(error.userMessage, { cause: error });
+          }
+          throw error;
+        }
+      },
       activeWindow,
       getCapturedRecordingWindow: async () => {
         const captured = await capturedWindowPromise;

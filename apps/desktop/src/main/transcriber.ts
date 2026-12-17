@@ -7,6 +7,7 @@ import {
   SarvamSpeechProvider,
   resolveEffectiveDictationConfig,
   runDictationPipeline,
+  transcribeWithFallback,
   type ActiveWindowInfo,
   type DictationHistoryEntry,
   type SpeechProvider,
@@ -20,6 +21,42 @@ import type {
 import type { FlowDatabase } from "./db.js";
 import type { TextInserterService } from "./inserter-service.js";
 import type { EncryptedSecretStore } from "./secret-store.js";
+
+function buildSpeechProviders(secrets: EncryptedSecretStore): SpeechProvider[] {
+  const providers: SpeechProvider[] = [];
+  const sarvamKey = secrets.getDecryptedKey("sarvam");
+  if (sarvamKey) {
+    providers.push(new SarvamSpeechProvider({ apiKey: sarvamKey }));
+  }
+  const groqKey = secrets.getDecryptedKey("groq");
+  if (groqKey) {
+    providers.push(new GroqSpeechProvider({ apiKey: groqKey }));
+  }
+  return providers;
+}
+
+/**
+ * Transcribes a spoken Samjhao follow-up question strictly in memory without saving to history.
+ */
+export async function transcribeFollowUpQuestion(
+  db: FlowDatabase,
+  secrets: EncryptedSecretStore,
+  wavBytes: Uint8Array,
+  durationMs: number
+): Promise<string> {
+  const settings = db.getSettings();
+  const providers = buildSpeechProviders(secrets);
+  const output = await transcribeWithFallback(
+    providers,
+    {
+      audioWav: wavBytes,
+      durationMs,
+      mode: "codemix",
+    },
+    settings.providerPreference
+  );
+  return output.result.text.trim();
+}
 
 /**
  * Runs the complete STT -> Cleanup/Translation -> Dictionary -> Auto-Paste -> History pipeline
@@ -45,15 +82,8 @@ export async function runDesktopDictation(
   });
   const settings = resolved.effectiveSettings;
 
-  const speechProviders: SpeechProvider[] = [];
-  const sarvamKey = secrets.getDecryptedKey("sarvam");
-  if (sarvamKey) {
-    speechProviders.push(new SarvamSpeechProvider({ apiKey: sarvamKey }));
-  }
+  const speechProviders = buildSpeechProviders(secrets);
   const groqKey = secrets.getDecryptedKey("groq");
-  if (groqKey) {
-    speechProviders.push(new GroqSpeechProvider({ apiKey: groqKey }));
-  }
 
   const textProviders: TextTransformProvider[] = [];
   const geminiKey = secrets.getDecryptedKey("gemini");

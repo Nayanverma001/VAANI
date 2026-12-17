@@ -3,9 +3,11 @@ import {
   AlertTriangle,
   Check,
   Copy,
+  Mic,
   RotateCcw,
   Send,
   Sparkles,
+  Square,
 } from "lucide-react";
 import {
   MAX_SAMJHAO_TEXT_CHARS,
@@ -17,6 +19,7 @@ import {
   SUPPORTED_SAMJHAO_HOTKEY_OPTIONS,
   type SamjhaoViewState,
 } from "../../../../shared/ipc.js";
+import { useSamjhaoVoiceFollowUp } from "../../hooks/useSamjhaoVoiceFollowUp.js";
 import { SamjhaoExplanationView } from "../SamjhaoExplanationView.js";
 import { SquishSwitch } from "../react-bits/SquishSwitch.js";
 import { Button } from "../ui/button.js";
@@ -50,6 +53,7 @@ export function SamjhaoView({ settings, onUpdateSettings }: SamjhaoViewProps) {
     requestId: string;
     text: string;
   } | null>(null);
+  const voice = useSamjhaoVoiceFollowUp(true);
 
   useEffect(() => {
     let active = true;
@@ -364,34 +368,59 @@ export function SamjhaoView({ settings, onUpdateSettings }: SamjhaoViewProps) {
             </div>
 
             {samjhaoState.status === "done" && (
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="text"
-                  value={followUpText}
-                  onChange={(e) => setFollowUpText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      void handleSendFollowUp();
-                    }
-                  }}
-                  placeholder="Kuch aur puchhna hai? Ask a quick follow-up..."
-                  className="flex-1 rounded-lg border px-3 py-1.5 text-xs outline-none focus:border-[var(--accent)]"
-                  style={{
-                    backgroundColor: "var(--surface-2)",
-                    borderColor: "var(--border-subtle)",
-                    color: "var(--text)",
-                  }}
-                />
-                <Button
-                  variant="secondary"
-                  size="xs"
-                  disabled={!followUpText.trim()}
-                  onClick={() => void handleSendFollowUp()}
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  Ask
-                </Button>
+              <div className="space-y-1.5 pt-1">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={followUpText}
+                    onChange={(e) => setFollowUpText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        void handleSendFollowUp();
+                      }
+                    }}
+                    placeholder="Kuch aur puchhna hai? Ask a quick follow-up..."
+                    className="flex-1 rounded-lg border px-3 py-1.5 text-xs outline-none focus:border-[var(--accent)]"
+                    style={{
+                      backgroundColor: "var(--surface-2)",
+                      borderColor: "var(--border-subtle)",
+                      color: "var(--text)",
+                    }}
+                  />
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    disabled={voice.transcribing || isBusy}
+                    onClick={() => void voice.toggleVoiceFollowUp()}
+                  >
+                    {voice.recording ? (
+                      <>
+                        <Square className="h-3 w-3 fill-current" />
+                        Send voice
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="h-3.5 w-3.5" />
+                        {voice.transcribing ? "Wait..." : "Voice"}
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    disabled={!followUpText.trim()}
+                    onClick={() => void handleSendFollowUp()}
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    Ask
+                  </Button>
+                </div>
+                {voice.voiceError && (
+                  <p className="text-[11px]" style={{ color: "var(--danger)" }}>
+                    {voice.voiceError}
+                  </p>
+                )}
               </div>
             )}
           </div>

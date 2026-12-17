@@ -195,6 +195,10 @@ export function OnboardingPanel({
           <p className="text-xs" style={{ color: "var(--muted)" }}>
             Reads your global shortcut and types clean text at your cursor.
           </p>
+          <p className="text-[11px]" style={{ color: "var(--muted)" }}>
+            Tip: Select confusing text anywhere and press{" "}
+            <code className="font-mono-key">{settings.samjhaoHotkey}</code> for instant Samjhao explanations.
+          </p>
           {readiness?.accessibilityRequired && (
             <Button
               variant="outline"

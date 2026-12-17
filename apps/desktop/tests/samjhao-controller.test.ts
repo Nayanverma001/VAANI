@@ -187,4 +187,55 @@ describe("SamjhaoController", () => {
     expect(host.visible).toBe(false);
     vi.useRealTimers();
   });
+
+  it("pauses auto-hide during voice follow-up recording and supports in-app truncation notice", async () => {
+    vi.useFakeTimers();
+    const host = createFakeHost();
+    const provider: ExplainProvider = {
+      id: "gemini",
+      displayName: "Google Gemini",
+      async explainStream(req, onDelta) {
+        const text = req.followUp ? `Reply:${req.followUp}` : "Matlab: Ok.";
+        onDelta(text, text);
+        return {
+          text,
+          providerId: "gemini",
+          providerName: "Google Gemini",
+          model: "gemini-2.5-flash-lite",
+          latencyMs: 12,
+        };
+      },
+    };
+
+    const controller = new SamjhaoController({
+      initialSettings: DEFAULT_APP_SETTINGS,
+      host,
+      getProviders: () => [provider],
+      durations: { emptyMs: 100, blockedMs: 100, inactivityMs: 300 },
+    });
+
+    const longText = "word ".repeat(1400);
+    const res = await controller.explainInAppText(longText);
+    expect(res.status).toBe("done");
+    expect(res.truncated).toBe(true);
+    expect(res.truncationNotice).toContain("text lamba tha");
+
+    await controller.handleHotkeyTrigger({
+      anchor: { x: 100, y: 100 },
+      readSelection: async () => ({
+        status: "ok",
+        text: "Legal indemnity clause",
+        truncated: false,
+      }),
+    });
+
+    controller.setVoiceRecording(true);
+    vi.advanceTimersByTime(500);
+    expect(host.visible).toBe(true);
+
+    controller.setVoiceRecording(false);
+    vi.advanceTimersByTime(350);
+    expect(host.visible).toBe(false);
+    vi.useRealTimers();
+  });
 });

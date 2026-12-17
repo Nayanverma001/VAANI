@@ -31,6 +31,7 @@ import {
   type ImportEnvKeysResult,
   type MeetingCommand,
   type MeetingExportResult,
+  type MeetingPlayAudioEvent,
   type MeetingViewState,
   type MicPermissionStatus,
   type OsReadinessStatus,
@@ -590,6 +591,7 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
       sendMeetingCommand(deps.getMainWindow(), {
         action: "start",
         mode: next.mode,
+        loopbackMode: next.loopbackMode,
       });
       return next;
     }
@@ -678,6 +680,32 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
         resolved.outputLanguage,
         resolved.outputScript
       );
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.MEETING_SET_VOICE_CONTROLS,
+    (_event, controls: unknown): MeetingViewState => {
+      if (!controls || typeof controls !== "object" || Array.isArray(controls)) {
+        throw new Error("Invalid voice controls payload.");
+      }
+      const c = controls as Record<string, unknown>;
+      const muted = typeof c["muted"] === "boolean" ? c["muted"] : undefined;
+      const volume =
+        typeof c["volume"] === "number" && Number.isFinite(c["volume"])
+          ? c["volume"]
+          : undefined;
+      return deps.meetingController.setVoiceControls({ muted, volume });
+    }
+  );
+
+  ipcMain.on(
+    IPC_CHANNELS.MEETING_NOTIFY_CATCHING_UP,
+    (_event, droppedCount: unknown) => {
+      if (typeof droppedCount !== "number" || !Number.isFinite(droppedCount) || droppedCount <= 0) {
+        return;
+      }
+      deps.meetingController.reportCatchingUp(Math.floor(droppedCount));
     }
   );
 
@@ -954,5 +982,14 @@ export function sendMeetingCommand(
 ): void {
   if (!win.isDestroyed()) {
     win.webContents.send(IPC_CHANNELS.MEETING_COMMAND, command);
+  }
+}
+
+export function broadcastMeetingPlayAudio(
+  win: BrowserWindow,
+  payload: MeetingPlayAudioEvent
+): void {
+  if (!win.isDestroyed()) {
+    win.webContents.send(IPC_CHANNELS.MEETING_PLAY_AUDIO, payload);
   }
 }

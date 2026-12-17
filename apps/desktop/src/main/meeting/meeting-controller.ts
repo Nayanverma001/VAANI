@@ -5,6 +5,7 @@ import {
   ProviderError,
   interpretSegmentWithFallback,
   resolveEffectiveMeetingOutput,
+  selectNeutralSpeakerForSlot,
   summarizeMeetingWithFallback,
   transcribeWithFallback,
   type AppSettings,
@@ -15,8 +16,10 @@ import {
   type SegmentedPhrase,
   type SpeechProvider,
   type TextTransformProvider,
+  type TtsProvider,
 } from "@flow/core";
-import type { MeetingViewState } from "../../shared/ipc.js";
+import type { MeetingPlayAudioEvent, MeetingViewState } from "../../shared/ipc.js";
+import type { NativeLoopbackAdapter } from "./audio-loopback.js";
 
 export function decodeInt16PcmToFloat32(bytes: Uint8Array): Float32Array {
   const sampleCount = Math.floor(bytes.byteLength / 2);
@@ -56,6 +59,9 @@ export interface MeetingControllerDeps {
   host: MeetingOverlayHost;
   getSpeechProviders: () => readonly SpeechProvider[];
   getTextProviders: () => readonly TextTransformProvider[];
+  getTtsProviders?: () => readonly TtsProvider[];
+  loopbackAdapter?: NativeLoopbackAdapter;
+  onPlayAudio?: (payload: MeetingPlayAudioEvent) => void;
   onStateBroadcast?: (state: MeetingViewState) => void;
 }
 
@@ -70,6 +76,12 @@ export class MeetingController {
   private readonly othersSegmenter = new MeetingAudioSegmenter({ track: "others" });
   private readonly diarizer = new AcousticSpeakerDiarizer();
   private collapsed = false;
+  private loopbackMode: "native-pid-excluded" | "renderer-display-media" =
+    "renderer-display-media";
+  private voiceMuted = false;
+  private voiceVolume = 0.9;
+  private voiceStatusNote: string | undefined;
+  private catchingUpCount = 0;
   private savedRecordId: string | undefined;
   private queue: Promise<void> = Promise.resolve();
   private disposed = false;
@@ -78,11 +90,35 @@ export class MeetingController {
     this.settings = { ...deps.initialSettings };
   }
 
+  private refreshVoiceAvailability(mode: MeetingMode, targetLanguage: string): void {
+    if (mode !== "interpret-voice") {
+      this.voiceStatusNote = undefined;
+      return;
+    }
+    const ttsProviders = this.deps.getTtsProviders?.() ?? [];
+    if (ttsProviders.length === 0) {
+      this.voiceStatusNote =
+        "Add a Sarvam API key in Settings for voice output — live captions remain active.";
+      return;
+    }
+    if (!ttsProviders.some((p) => p.supportsLanguage(targetLanguage))) {
+      this.voiceStatusNote =
+        "Voice playback currently supports Indian languages & English — captions remain active.";
+      return;
+    }
+    this.voiceStatusNote = undefined;
+  }
+
   getState(): MeetingViewState {
     const snap = this.session.getSnapshot();
     return {
       ...snap,
       collapsed: this.collapsed,
+      loopbackMode: this.loopbackMode,
+      voiceMuted: this.voiceMuted,
+      voiceVolume: this.voiceVolume,
+      ...(this.voiceStatusNote ? { voiceStatusNote: this.voiceStatusNote } : {}),
+      catchingUpCount: this.catchingUpCount,
       ...(this.savedRecordId ? { savedRecordId: this.savedRecordId } : {}),
       theme: this.settings.theme,
       fontStyle: this.settings.fontStyle,
@@ -113,12 +149,35 @@ export class MeetingController {
     this.diarizer.reset();
     this.collapsed = false;
     this.savedRecordId = undefined;
+    this.voiceMuted = false;
+    this.catchingUpCount = 0;
+    this.refreshVoiceAvailability(chosenMode, resolved.outputLanguage);
 
     this.session.startNewSession({
       mode: chosenMode,
       outputLanguage: resolved.outputLanguage,
       outputScript: resolved.outputScript,
     });
+
+    if (this.deps.loopbackAdapter) {
+      const res = this.deps.loopbackAdapter.start({
+        onMono16kPcm: (bytes) => {
+          this.pushInt16Audio("others", bytes);
+        },
+        onFailure: (reason) => {
+          this.loopbackMode = "renderer-display-media";
+          this.session.setStatus(
+            this.session.getSnapshot().status,
+            `System loopback changed (${reason}).`
+          );
+          this.emit();
+        },
+      });
+      this.loopbackMode = res.mode;
+    } else {
+      this.loopbackMode = "renderer-display-media";
+    }
+
     this.deps.host.showOverlay();
     return this.emit();
   }
@@ -230,7 +289,7 @@ export class MeetingController {
         errorNote = interpreted.errorNote;
       }
 
-      this.session.addSegment({
+      const added = this.session.addSegment({
         track: phrase.track,
         speakerId,
         originalText: text,
@@ -243,6 +302,25 @@ export class MeetingController {
         errorNote,
       });
       this.emit();
+
+      // Phase 3: Neutral voice synthesis only for non-Me translated utterances in voice mode
+      if (
+        latestSnap.mode === "interpret-voice" &&
+        !this.voiceMuted &&
+        phrase.track === "others" &&
+        !skippedTranslation &&
+        translatedText &&
+        this.session.getSnapshot().status === "live"
+      ) {
+        await this.synthesizeAndPlay({
+          segmentId: added.id,
+          speakerId: added.speakerId,
+          speakerLabel: added.speakerLabel,
+          text: translatedText,
+          targetLanguage: latestSnap.outputLanguage,
+          outputScript: latestSnap.outputScript,
+        });
+      }
     } catch (error) {
       const userMessage =
         error instanceof ProviderError
@@ -253,12 +331,71 @@ export class MeetingController {
     }
   }
 
+  private async synthesizeAndPlay(params: {
+    segmentId: string;
+    speakerId: string;
+    speakerLabel: string;
+    text: string;
+    targetLanguage: string;
+    outputScript: OutputScript;
+  }): Promise<void> {
+    const providers = this.deps.getTtsProviders?.() ?? [];
+    const provider = providers.find((p) => p.supportsLanguage(params.targetLanguage));
+    if (!provider) return;
+
+    const remoteSpeakers = this.session
+      .getSnapshot()
+      .speakers.filter((s) => s.role === "others");
+    const slotIndex = Math.max(
+      0,
+      remoteSpeakers.findIndex((s) => s.id === params.speakerId)
+    );
+
+    try {
+      const synthesized = await provider.synthesize({
+        text: params.text,
+        targetLanguage: params.targetLanguage,
+        outputScript: params.outputScript,
+        voiceProfile: {
+          kind: "neutral",
+          speakerName: selectNeutralSpeakerForSlot(slotIndex, "bulbul:v4-flash"),
+          v3FallbackSpeaker: selectNeutralSpeakerForSlot(slotIndex, "bulbul:v3"),
+          model: "bulbul:v4-flash",
+        },
+      });
+
+      if (this.disposed || this.voiceMuted || this.session.getSnapshot().status !== "live") {
+        synthesized.audioBytes.fill(0);
+        return;
+      }
+
+      this.deps.onPlayAudio?.({
+        id: `${params.segmentId}-tts`,
+        segmentId: params.segmentId,
+        speakerId: params.speakerId,
+        speakerLabel: params.speakerLabel,
+        audioBytes: synthesized.audioBytes,
+        mimeType: synthesized.mimeType,
+        enqueuedAtMs: Date.now(),
+        usedClonedVoice: synthesized.usedClonedVoice,
+      });
+    } catch (error) {
+      this.voiceStatusNote =
+        error instanceof ProviderError
+          ? error.userMessage
+          : "Voice synthesis paused briefly — captions stay active.";
+      this.emit();
+    }
+  }
+
   async stopAndSummarize(): Promise<MeetingViewState> {
     const snap = this.session.getSnapshot();
     if (snap.status === "idle" || snap.status === "summary") {
       return this.getState();
     }
 
+    this.deps.loopbackAdapter?.stop();
+    this.loopbackMode = "renderer-display-media";
     this.flushSegmenter(this.meSegmenter);
     this.flushSegmenter(this.othersSegmenter);
     this.session.setStatus("summarizing");
@@ -299,7 +436,24 @@ export class MeetingController {
 
   updateOutputTarget(outputLanguage: string, outputScript: OutputScript): MeetingViewState {
     this.session.setOutputTarget(outputLanguage, outputScript);
+    this.refreshVoiceAvailability(this.session.getSnapshot().mode, outputLanguage);
     return this.emit();
+  }
+
+  setVoiceControls(controls: { muted?: boolean; volume?: number }): MeetingViewState {
+    if (controls.muted !== undefined) {
+      this.voiceMuted = controls.muted;
+    }
+    if (controls.volume !== undefined) {
+      this.voiceVolume = Math.max(0, Math.min(1, controls.volume));
+    }
+    return this.emit();
+  }
+
+  reportCatchingUp(droppedCount: number): void {
+    this.catchingUpCount += droppedCount;
+    this.voiceStatusNote = `Catching up — skipped ${this.catchingUpCount} older voice ${this.catchingUpCount === 1 ? "phrase" : "phrases"}.`;
+    this.emit();
   }
 
   exportMarkdown(): string {
@@ -316,11 +470,15 @@ export class MeetingController {
   }
 
   discard(): MeetingViewState {
+    this.deps.loopbackAdapter?.stop();
+    this.loopbackMode = "renderer-display-media";
     this.meSegmenter.reset();
     this.othersSegmenter.reset();
     this.diarizer.reset();
     this.savedRecordId = undefined;
     this.collapsed = false;
+    this.voiceStatusNote = undefined;
+    this.catchingUpCount = 0;
     this.session.clear();
     this.deps.host.hide();
     return this.emit();
@@ -328,6 +486,7 @@ export class MeetingController {
 
   dispose(): void {
     this.disposed = true;
+    this.deps.loopbackAdapter?.stop();
     this.meSegmenter.reset();
     this.othersSegmenter.reset();
     this.diarizer.reset();

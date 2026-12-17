@@ -4,13 +4,17 @@ import {
   DEFAULT_APP_SETTINGS,
   MeetingAudioSegmenter,
   MeetingSessionModel,
+  MeetingSpeechPlaybackQueue,
   ProviderError,
+  SarvamTtsProvider,
   buildInterpretPrompt,
   interpretSegmentWithFallback,
   parseAndValidateSummaryJson,
   resolveEffectiveMeetingOutput,
+  selectNeutralSpeakerForSlot,
   shouldSkipInterpretation,
   summarizeMeetingWithFallback,
+  type SpeechPlaybackItem,
   type TextTransformProvider,
 } from "../src/index.js";
 
@@ -367,5 +371,123 @@ describe("Phase 2 live interpretation, skip rules & acoustic diarizer", () => {
 
     diarizer.reset();
     expect(diarizer.getSpeakerCount()).toBe(0);
+  });
+});
+
+describe("Phase 3 neutral TTS synthesis & FIFO playback queue", () => {
+  it("synthesizes WAV via Sarvam Bulbul, assigns distinct neutral voices, and falls back to v3 on 400", async () => {
+    const requests: Array<{ model: string; speaker: string; lang: string }> = [];
+    const sampleWavB64 = Buffer.from([82, 73, 70, 70, 1, 2, 3, 4]).toString("base64");
+
+    const fetchFn: typeof fetch = async (_url, init) => {
+      const body = JSON.parse(String(init?.body)) as {
+        model: string;
+        speaker: string;
+        target_language_code: string;
+      };
+      requests.push({
+        model: body.model,
+        speaker: body.speaker,
+        lang: body.target_language_code,
+      });
+
+      if (body.model === "bulbul:v4-flash" && body.speaker === "simran_en_customer") {
+        return new Response("invalid speaker for language", { status: 400 });
+      }
+      return new Response(JSON.stringify({ audios: [sampleWavB64] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    };
+
+    const tts = new SarvamTtsProvider({ apiKey: "test-sarvam-key", fetchFn });
+    expect(tts.supportsLanguage("hi")).toBe(true);
+    expect(tts.supportsLanguage("es")).toBe(false);
+
+    const res1 = await tts.synthesize({
+      text: "Hello world",
+      targetLanguage: "en",
+      voiceProfile: {
+        kind: "neutral",
+        speakerName: selectNeutralSpeakerForSlot(0, "bulbul:v4-flash"),
+        v3FallbackSpeaker: selectNeutralSpeakerForSlot(0, "bulbul:v3"),
+        model: "bulbul:v4-flash",
+      },
+    });
+    expect(res1.model).toBe("bulbul:v4-flash");
+    expect(res1.usedClonedVoice).toBe(false);
+    expect(res1.audioBytes.slice(0, 4)).toEqual(new Uint8Array([82, 73, 70, 70]));
+
+    // Second speaker triggers 400 -> auto-fallback to bulbul:v3 cleanly
+    const res2 = await tts.synthesize({
+      text: "नमस्ते",
+      targetLanguage: "hi",
+      voiceProfile: {
+        kind: "neutral",
+        speakerName: selectNeutralSpeakerForSlot(1, "bulbul:v4-flash"),
+        v3FallbackSpeaker: selectNeutralSpeakerForSlot(1, "bulbul:v3"),
+        model: "bulbul:v4-flash",
+      },
+    });
+    expect(res2.model).toBe("bulbul:v3");
+    expect(requests[1]).toEqual({ model: "bulbul:v4-flash", speaker: "simran_en_customer", lang: "hi-IN" });
+    expect(requests[2]).toEqual({ model: "bulbul:v3", speaker: "priya", lang: "hi-IN" });
+  });
+
+  it("plays audio sequentially without overlap, skips items >6s behind, and zeroes buffers", async () => {
+    let clockMs = 10_000;
+    let activeCount = 0;
+    let maxConcurrent = 0;
+    const playedIds: string[] = [];
+    const droppedNotices: number[] = [];
+
+    let releaseFirst: (() => void) | null = null;
+    const queue = new MeetingSpeechPlaybackQueue({
+      maxLagMs: 6_000,
+      now: () => clockMs,
+      onCatchingUp: (dropped) => droppedNotices.push(dropped),
+      playItem: async (item) => {
+        activeCount += 1;
+        maxConcurrent = Math.max(maxConcurrent, activeCount);
+        playedIds.push(item.id);
+        if (item.id === "clip-1") {
+          await new Promise<void>((resolve) => {
+            releaseFirst = resolve;
+          });
+        }
+        activeCount -= 1;
+      },
+    });
+
+    const mkItem = (id: string, enqueuedAtMs: number): SpeechPlaybackItem => ({
+      id,
+      segmentId: id,
+      speakerId: "others-1",
+      speakerLabel: "Speaker 1",
+      audioBytes: new Uint8Array([9, 8, 7, 6]),
+      mimeType: "audio/wav",
+      enqueuedAtMs,
+      usedClonedVoice: false,
+    });
+
+    const staleItem = mkItem("clip-2-stale", 2_000);
+    const freshItem = mkItem("clip-3-fresh", 9_500);
+
+    queue.enqueue(mkItem("clip-1", 10_000));
+    queue.enqueue(staleItem);
+    queue.enqueue(freshItem);
+
+    // Advance time while first clip plays so clip-2 becomes > 6000 ms old
+    clockMs = 11_000;
+    await Promise.resolve();
+    releaseFirst!();
+
+    await new Promise((r) => setTimeout(r, 20));
+    expect(maxConcurrent).toBe(1);
+    expect(playedIds).toEqual(["clip-1", "clip-3-fresh"]);
+    expect(droppedNotices).toEqual([1]);
+    // Both dropped and played buffers zeroed strictly in memory
+    expect(staleItem.audioBytes.every((b) => b === 0)).toBe(true);
+    expect(freshItem.audioBytes.every((b) => b === 0)).toBe(true);
   });
 });

@@ -43,6 +43,7 @@ export class MeetingAudioCapture {
   private pipelines: TrackPipeline[] = [];
   private paused = false;
   private active = false;
+  private suppressOthersUntilMs = 0;
 
   isActive(): boolean {
     return this.active;
@@ -52,14 +53,26 @@ export class MeetingAudioCapture {
     this.paused = paused;
   }
 
+  /**
+   * Software echo-gating guard when browser display-media loopback fallback is used.
+   * Suppresses "others" frames while Vaani speaks locally plus a 350 ms acoustic decay window.
+   */
+  setSuppressOthers(suppressed: boolean): void {
+    this.suppressOthersUntilMs = suppressed
+      ? Number.POSITIVE_INFINITY
+      : Date.now() + 350;
+  }
+
   async start(params: {
     micDeviceId: string;
+    skipLoopback?: boolean;
     onChunk: (track: MeetingTrackRole, int16Bytes: Uint8Array) => void;
     onLoopbackUnavailable?: (reason: string) => void;
   }): Promise<void> {
     if (this.active) return;
     this.active = true;
     this.paused = false;
+    this.suppressOthersUntilMs = 0;
 
     const micStream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -76,6 +89,10 @@ export class MeetingAudioCapture {
 
     const micPipeline = await this.openPipeline("me", micStream, params.onChunk);
     this.pipelines.push(micPipeline);
+
+    if (params.skipLoopback) {
+      return;
+    }
 
     try {
       const displayStream = await navigator.mediaDevices.getDisplayMedia({
@@ -142,6 +159,10 @@ export class MeetingAudioCapture {
 
     worklet.port.onmessage = (event: MessageEvent<Float32Array>) => {
       if (!this.active || this.paused) return;
+      if (track === "others" && Date.now() < this.suppressOthersUntilMs) {
+        pipeline.pending.length = 0;
+        return;
+      }
       const downsampled = downsampleFloat32(
         event.data,
         context.sampleRate,

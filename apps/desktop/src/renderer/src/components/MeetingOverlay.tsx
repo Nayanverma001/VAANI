@@ -9,6 +9,8 @@ import {
   Play,
   Square,
   Star,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { DEFAULT_APP_SETTINGS, type OutputScript } from "@flow/core";
 import type { MeetingViewState } from "../../../shared/ipc.js";
@@ -25,6 +27,10 @@ const INITIAL_OVERLAY_STATE: MeetingViewState = {
   segments: [],
   avgDelayMs: 0,
   collapsed: false,
+  loopbackMode: "renderer-display-media",
+  voiceMuted: false,
+  voiceVolume: 0.9,
+  catchingUpCount: 0,
   theme: DEFAULT_APP_SETTINGS.theme,
   fontStyle: DEFAULT_APP_SETTINGS.fontStyle,
   accentColor: DEFAULT_APP_SETTINGS.accentColor,
@@ -224,6 +230,25 @@ export function MeetingOverlay() {
                 </button>
               )}
 
+              {state.mode === "interpret-voice" && (
+                <button
+                  type="button"
+                  aria-label={state.voiceMuted ? "Unmute interpreted voice" : "Mute interpreted voice"}
+                  title={state.voiceMuted ? "Unmute neutral voice" : "Mute neutral voice"}
+                  onClick={() =>
+                    void window.flowApi.setMeetingVoiceControls({ muted: !state.voiceMuted })
+                  }
+                  className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md hover:bg-[var(--surface-2)]"
+                  style={{ color: state.voiceMuted ? "var(--danger)" : "var(--text)" }}
+                >
+                  {state.voiceMuted ? (
+                    <VolumeX className="h-3.5 w-3.5" />
+                  ) : (
+                    <Volume2 className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              )}
+
               <button
                 type="button"
                 aria-label="Mark latest important"
@@ -410,6 +435,15 @@ export function MeetingOverlay() {
                   );
                 })
               )}
+            </div>
+          )}
+
+          {!state.collapsed && state.voiceStatusNote && (
+            <div
+              className="border-t px-3.5 py-1.5 text-[10px]"
+              style={{ borderColor: "var(--border-subtle)", color: "var(--muted)" }}
+            >
+              {state.voiceStatusNote}
             </div>
           )}
         </motion.div>

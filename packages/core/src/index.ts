@@ -92,6 +92,30 @@ export {
 } from "./meeting/diarizer.js";
 
 export type {
+  SessionVoiceProfile,
+  TtsProvider,
+  TtsSynthesizeRequest,
+  TtsSynthesizeResult,
+} from "./voice/tts-types.js";
+export {
+  NEUTRAL_FLASH_SPEAKERS,
+  NEUTRAL_V3_SPEAKERS,
+  selectNeutralSpeakerForSlot,
+} from "./voice/tts-types.js";
+
+export type { SarvamTtsOptions } from "./voice/sarvam-tts.js";
+export {
+  SarvamTtsProvider,
+  resolveSarvamTtsLanguageCode,
+} from "./voice/sarvam-tts.js";
+
+export type {
+  SpeechPlaybackItem,
+  SpeechPlaybackQueueOptions,
+} from "./voice/playback-queue.js";
+export { MeetingSpeechPlaybackQueue } from "./voice/playback-queue.js";
+
+export type {
   ExplainChunk,
   ExplainLevel,
   ExplainProvider,

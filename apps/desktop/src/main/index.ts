@@ -24,12 +24,14 @@ import {
   createElectronTextInserter,
 } from "./inserter.js";
 import type { TextInserterService } from "./inserter-service.js";
+import { NativeLoopbackAdapter } from "./meeting/audio-loopback.js";
 import { MeetingController } from "./meeting/meeting-controller.js";
 import { SamjhaoController } from "./samjhao-controller.js";
 import { SamjhaoHotkeyService } from "./samjhao-hotkey-service.js";
 import { SelectionReader } from "./selection-reader.js";
 import {
   broadcastHotkeyStatus,
+  broadcastMeetingPlayAudio,
   broadcastMeetingState,
   broadcastSamjhaoChunk,
   broadcastSamjhaoState,
@@ -46,6 +48,7 @@ import { createTrayController, type TrayController } from "./tray.js";
 import {
   buildSpeechProviders,
   buildTextTransformProviders,
+  buildTtsProviders,
   transcribeFollowUpQuestion,
 } from "./transcriber.js";
 import {
@@ -286,6 +289,13 @@ if (!hasSingleInstanceLock) {
       host: meetingOverlayWindow,
       getSpeechProviders: () => buildSpeechProviders(secrets),
       getTextProviders: () => buildTextTransformProviders(secrets),
+      getTtsProviders: () => buildTtsProviders(secrets),
+      loopbackAdapter: new NativeLoopbackAdapter(),
+      onPlayAudio: (payload) => {
+        if (mainWindow) {
+          broadcastMeetingPlayAudio(mainWindow.getWindow(), payload);
+        }
+      },
       onStateBroadcast: (state) => {
         if (mainWindow) {
           broadcastMeetingState(mainWindow.getWindow(), state);
@@ -326,10 +336,11 @@ if (!hasSingleInstanceLock) {
           void meetingController.stopAndSummarize();
         } else {
           const settings = db.getSettings();
-          meetingController.start(settings.meetingMode);
+          const started = meetingController.start(settings.meetingMode);
           sendMeetingCommand(mainWindow.getWindow(), {
             action: "start",
-            mode: settings.meetingMode,
+            mode: started.mode,
+            loopbackMode: started.loopbackMode,
           });
         }
       },

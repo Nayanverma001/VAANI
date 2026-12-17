@@ -6,6 +6,7 @@ import {
   Copy,
   Download,
   FileText,
+  Headphones,
   Pause,
   Pencil,
   Play,
@@ -14,6 +15,8 @@ import {
   Square,
   Star,
   Trash2,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import {
   SAME_AS_SPOKEN_CODE,
@@ -159,6 +162,39 @@ export function MeetingView({
               </span>
             )}
 
+            {state.mode === "interpret-voice" && (
+              <div
+                className="vaani-glass inline-flex items-center gap-2 rounded-full border px-2.5 py-1"
+                style={{ borderColor: "var(--border-subtle)" }}
+              >
+                <button
+                  type="button"
+                  aria-label={state.voiceMuted ? "Unmute voice" : "Mute voice"}
+                  onClick={() => void meeting.setVoiceControls({ muted: !state.voiceMuted })}
+                  className="cursor-pointer opacity-80 hover:opacity-100"
+                  style={{ color: state.voiceMuted ? "var(--danger)" : "var(--text)" }}
+                >
+                  {state.voiceMuted ? (
+                    <VolumeX className="h-3.5 w-3.5" />
+                  ) : (
+                    <Volume2 className="h-3.5 w-3.5" />
+                  )}
+                </button>
+                <input
+                  type="range"
+                  aria-label="Interpreted voice volume"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={state.voiceVolume}
+                  onChange={(e) =>
+                    void meeting.setVoiceControls({ volume: Number(e.target.value) })
+                  }
+                  className="h-1 w-16 cursor-pointer accent-[var(--accent)]"
+                />
+              </div>
+            )}
+
             {state.status === "live" ? (
               <Button variant="outline" size="sm" onClick={() => void meeting.pauseMeeting()}>
                 <Pause className="h-3.5 w-3.5" />
@@ -183,14 +219,16 @@ export function MeetingView({
         )}
       </div>
 
-      {(captureWarning || captureError || state.errorMessage || exportStatus) && (
+      {(captureWarning || captureError || state.errorMessage || state.voiceStatusNote || exportStatus) && (
         <div
           className="vaani-glass flex items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs"
           style={{ borderColor: captureError || state.errorMessage ? "var(--danger)" : "var(--border-subtle)" }}
         >
           <span className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" style={{ color: "var(--accent)" }} />
-            <span>{captureError || state.errorMessage || captureWarning || exportStatus}</span>
+            <span>
+              {captureError || state.errorMessage || state.voiceStatusNote || captureWarning || exportStatus}
+            </span>
           </span>
           {exportStatus && (
             <button
@@ -214,16 +252,14 @@ export function MeetingView({
             <div className="grid gap-2.5 sm:grid-cols-3">
               {MEETING_MODE_OPTIONS.map((opt) => {
                 const active = settings.meetingMode === opt.id;
-                const phaseReady = opt.id !== "interpret-voice";
                 return (
                   <button
                     key={opt.id}
                     type="button"
-                    disabled={!phaseReady}
                     onClick={() =>
                       void onUpdateSettings({ meetingMode: opt.id as MeetingMode })
                     }
-                    className="vaani-btn-sheen cursor-pointer rounded-xl border p-3.5 text-left [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="vaani-btn-sheen cursor-pointer rounded-xl border p-3.5 text-left [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5"
                     style={{
                       backgroundColor: active ? "var(--accent-soft)" : "var(--surface-2)",
                       borderColor: active ? "var(--accent)" : "var(--border-subtle)",
@@ -231,14 +267,6 @@ export function MeetingView({
                   >
                     <div className="flex items-center justify-between gap-2 text-xs font-medium">
                       <span>{opt.label}</span>
-                      {!phaseReady && (
-                        <span
-                          className="rounded px-1.5 py-0.5 text-[10px]"
-                          style={{ backgroundColor: "var(--surface)", color: "var(--muted)" }}
-                        >
-                          Phase 3
-                        </span>
-                      )}
                     </div>
                     <p className="mt-1 text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>
                       {opt.desc}
@@ -294,19 +322,25 @@ export function MeetingView({
               </div>
             </div>
 
+            {settings.meetingMode === "interpret-voice" && (
+              <div
+                className="flex items-center gap-2 rounded-xl border px-3.5 py-2 text-[11px]"
+                style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--surface-2)", color: "var(--muted)" }}
+              >
+                <Headphones className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--accent)" }} />
+                <span>
+                  Headphones recommended in voice mode. Interpreted audio plays strictly to your local output device (neutral speaker voices).
+                </span>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4" style={{ borderColor: "var(--border-subtle)" }}>
               <p className="max-w-lg text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>
                 Meeting audio stays strictly in RAM (max 30 s) and is sent only to your configured cloud providers for transcription. Nothing is stored unless you click Save or Export.
               </p>
               <Button
                 size="sm"
-                onClick={() =>
-                  void meeting.startMeeting(
-                    settings.meetingMode === "interpret-voice"
-                      ? "interpret-captions"
-                      : settings.meetingMode
-                  )
-                }
+                onClick={() => void meeting.startMeeting(settings.meetingMode)}
               >
                 <Radio className="h-3.5 w-3.5" />
                 Start Meeting Mode

@@ -104,6 +104,9 @@ export const IPC_CHANNELS = {
   MEETING_TOGGLE_IMPORTANT: "flow:meeting:toggle-important",
   MEETING_RENAME_SPEAKER: "flow:meeting:rename-speaker",
   MEETING_SET_OUTPUT_LANGUAGE: "flow:meeting:set-output-language",
+  MEETING_SET_VOICE_CONTROLS: "flow:meeting:set-voice-controls",
+  MEETING_NOTIFY_CATCHING_UP: "flow:meeting:notify-catching-up",
+  MEETING_PLAY_AUDIO: "flow:meeting:play-audio",
   MEETING_SAVE_RECORD: "flow:meeting:save-record",
   MEETING_LIST_SAVED: "flow:meeting:list-saved",
   MEETING_DELETE_SAVED: "flow:meeting:delete-saved",
@@ -170,6 +173,7 @@ export interface SamjhaoStreamChunkEvent {
 export interface MeetingCommand {
   action: "start" | "pause" | "resume" | "stop";
   mode?: MeetingMode;
+  loopbackMode?: "native-pid-excluded" | "renderer-display-media";
 }
 
 export interface MeetingViewState {
@@ -187,11 +191,27 @@ export interface MeetingViewState {
   avgDelayMs: number;
   errorMessage?: string;
   collapsed: boolean;
+  loopbackMode: "native-pid-excluded" | "renderer-display-media";
+  voiceMuted: boolean;
+  voiceVolume: number;
+  voiceStatusNote?: string;
+  catchingUpCount: number;
   savedRecordId?: string;
   theme: ThemeMode;
   fontStyle: FontStyle;
   accentColor: string;
   lowPowerVisuals: boolean;
+}
+
+export interface MeetingPlayAudioEvent {
+  id: string;
+  segmentId: string;
+  speakerId: string;
+  speakerLabel: string;
+  audioBytes: Uint8Array;
+  mimeType: string;
+  enqueuedAtMs: number;
+  usedClonedVoice: boolean;
 }
 
 export interface MeetingExportResult {
@@ -451,6 +471,8 @@ export interface FlowDesktopApi {
   toggleMeetingImportant(segmentId?: string): Promise<MeetingViewState>;
   renameMeetingSpeaker(speakerId: string, name: string): Promise<MeetingViewState>;
   setMeetingOutputTarget(outputLanguage: string, outputScript: OutputScript): Promise<MeetingViewState>;
+  setMeetingVoiceControls(controls: { muted?: boolean; volume?: number }): Promise<MeetingViewState>;
+  reportMeetingCatchingUp(droppedCount: number): void;
   saveMeetingRecord(): Promise<SavedMeetingRecord | undefined>;
   listSavedMeetings(limit?: number): Promise<SavedMeetingRecord[]>;
   deleteSavedMeeting(id: string): Promise<void>;
@@ -461,4 +483,5 @@ export interface FlowDesktopApi {
   setMeetingOverlayHeight(heightPx: number): void;
   onMeetingStateChanged(listener: (state: MeetingViewState) => void): () => void;
   onMeetingCommand(listener: (command: MeetingCommand) => void): () => void;
+  onMeetingPlayAudio(listener: (event: MeetingPlayAudioEvent) => void): () => void;
 }

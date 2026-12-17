@@ -7,6 +7,7 @@ import {
 } from "@flow/core";
 import type { MeetingViewState } from "../../../shared/ipc.js";
 import { MeetingAudioCapture } from "../audio/meeting-capture.js";
+import { MeetingSpeechPlayer } from "../audio/meeting-playback.js";
 import { classifyMicrophoneError } from "../audio/retry-queue.js";
 
 const INITIAL_MEETING_STATE: MeetingViewState = {
@@ -20,6 +21,10 @@ const INITIAL_MEETING_STATE: MeetingViewState = {
   segments: [],
   avgDelayMs: 0,
   collapsed: false,
+  loopbackMode: "renderer-display-media",
+  voiceMuted: false,
+  voiceVolume: 0.9,
+  catchingUpCount: 0,
   theme: DEFAULT_APP_SETTINGS.theme,
   fontStyle: DEFAULT_APP_SETTINGS.fontStyle,
   accentColor: DEFAULT_APP_SETTINGS.accentColor,
@@ -38,6 +43,7 @@ export interface MeetingSessionHandle {
   discardMeeting: () => Promise<void>;
   toggleImportant: (segmentId?: string) => Promise<void>;
   renameSpeaker: (speakerId: string, name: string) => Promise<void>;
+  setVoiceControls: (controls: { muted?: boolean; volume?: number }) => Promise<void>;
   saveNotes: () => Promise<SavedMeetingRecord | undefined>;
   deleteSavedNote: (id: string) => Promise<void>;
   refreshSavedMeetings: () => Promise<void>;
@@ -54,6 +60,10 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
   const [captureError, setCaptureError] = useState("");
 
   const captureRef = useRef<MeetingAudioCapture | null>(null);
+  const playerRef = useRef<MeetingSpeechPlayer | null>(null);
+  const loopbackModeRef = useRef<"native-pid-excluded" | "renderer-display-media">(
+    "renderer-display-media"
+  );
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
@@ -66,7 +76,7 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
     }
   }, []);
 
-  const beginCapture = useCallback(async () => {
+  const beginCapture = useCallback(async (skipLoopback = false) => {
     setCaptureWarning("");
     setCaptureError("");
 
@@ -77,6 +87,7 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
     try {
       await captureRef.current.start({
         micDeviceId: settingsRef.current.micDeviceId || "default",
+        skipLoopback,
         onChunk: (track, bytes) => {
           window.flowApi.pushMeetingAudio(track, bytes);
         },
@@ -91,23 +102,50 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
   }, []);
 
   const stopCapture = useCallback(async () => {
+    playerRef.current?.stopAll();
     if (captureRef.current) {
       await captureRef.current.stop();
     }
   }, []);
 
   useEffect(() => {
+    playerRef.current?.setOutputDevice(settings.meetingOutputDeviceId || "default");
+  }, [settings.meetingOutputDeviceId]);
+
+  useEffect(() => {
     let active = true;
 
+    const player = new MeetingSpeechPlayer({
+      onPlayingChange: (playing) => {
+        if (loopbackModeRef.current === "renderer-display-media") {
+          captureRef.current?.setSuppressOthers(playing);
+        }
+      },
+      onCatchingUp: (droppedCount) => {
+        window.flowApi.reportMeetingCatchingUp(droppedCount);
+      },
+    });
+    player.setOutputDevice(settingsRef.current.meetingOutputDeviceId || "default");
+    playerRef.current = player;
+
     void window.flowApi.getMeetingState().then((initial) => {
-      if (active) setState(initial);
+      if (active) {
+        setState(initial);
+        loopbackModeRef.current = initial.loopbackMode;
+        player.setVolume(initial.voiceVolume);
+        player.setMuted(initial.voiceMuted);
+      }
     });
     void refreshSavedMeetings();
 
     const unsubState = window.flowApi.onMeetingStateChanged((next) => {
       setState(next);
+      loopbackModeRef.current = next.loopbackMode;
+      player.setVolume(next.voiceVolume);
+      player.setMuted(next.voiceMuted);
       if (next.status === "paused") {
         captureRef.current?.setPaused(true);
+        player.stopAll();
       } else if (next.status === "live") {
         captureRef.current?.setPaused(false);
       } else if (next.status === "idle" || next.status === "summarizing" || next.status === "summary") {
@@ -115,11 +153,17 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
       }
     });
 
+    const unsubPlay = window.flowApi.onMeetingPlayAudio((event) => {
+      player.enqueue(event);
+    });
+
     const unsubCmd = window.flowApi.onMeetingCommand((cmd) => {
       if (cmd.action === "start") {
-        void beginCapture();
+        const useNative = cmd.loopbackMode === "native-pid-excluded";
+        void beginCapture(useNative);
       } else if (cmd.action === "pause") {
         captureRef.current?.setPaused(true);
+        player.stopAll();
       } else if (cmd.action === "resume") {
         captureRef.current?.setPaused(false);
       } else if (cmd.action === "stop") {
@@ -130,7 +174,10 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
     return () => {
       active = false;
       unsubState();
+      unsubPlay();
       unsubCmd();
+      player.dispose();
+      playerRef.current = null;
       void stopCapture();
     };
   }, [beginCapture, stopCapture, refreshSavedMeetings]);
@@ -170,6 +217,13 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
     await window.flowApi.renameMeetingSpeaker(speakerId, name);
   }, []);
 
+  const setVoiceControls = useCallback(
+    async (controls: { muted?: boolean; volume?: number }) => {
+      await window.flowApi.setMeetingVoiceControls(controls);
+    },
+    []
+  );
+
   const saveNotes = useCallback(async () => {
     const saved = await window.flowApi.saveMeetingRecord();
     if (saved) {
@@ -198,6 +252,7 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
     discardMeeting,
     toggleImportant,
     renameSpeaker,
+    setVoiceControls,
     saveNotes,
     deleteSavedNote,
     refreshSavedMeetings,

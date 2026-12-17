@@ -3,14 +3,19 @@ import {
   DEFAULT_APP_SETTINGS,
   type SpeechProvider,
   type TextTransformProvider,
+  type TtsProvider,
 } from "@flow/core";
 import { FlowDatabase } from "../src/main/db.js";
+import {
+  NativeLoopbackAdapter,
+  Stereo48kToMono16kResampler,
+} from "../src/main/meeting/audio-loopback.js";
 import {
   MeetingController,
   decodeInt16PcmToFloat32,
   type MeetingOverlayHost,
 } from "../src/main/meeting/meeting-controller.js";
-import type { MeetingViewState } from "../src/shared/ipc.js";
+import type { MeetingPlayAudioEvent, MeetingViewState } from "../src/shared/ipc.js";
 
 function encodeInt16SineBytes(
   durationMs: number,
@@ -282,6 +287,163 @@ describe("MeetingController & opt-in persistence", () => {
     const switched = controller.updateOutputTarget("hi", "roman");
     expect(switched.outputLanguage).toBe("hi");
     expect(switched.outputScript).toBe("roman");
+
+    controller.dispose();
+  });
+
+  it("resamples 48k stereo loopback to 16k mono and passes PID exclusion cleanly", () => {
+    const resampler = new Stereo48kToMono16kResampler();
+    // 6 stereo frames @ 48k -> exact 2 mono samples @ 16k
+    const stereo = new Uint8Array(6 * 4);
+    const dv = new DataView(stereo.buffer);
+    for (let i = 0; i < 6; i++) {
+      dv.setInt16(i * 4, 6000, true);
+      dv.setInt16(i * 4 + 2, 6000, true);
+    }
+    const out = resampler.push(stereo);
+    const outView = new DataView(out.buffer);
+    expect(out.byteLength).toBe(4);
+    expect(outView.getInt16(0, true)).toBe(6000);
+    expect(outView.getInt16(2, true)).toBe(6000);
+
+    let capturedPid: number | undefined;
+    const emitted: Uint8Array[] = [];
+    const adapter = new NativeLoopbackAdapter(() => ({
+      LoopbackCapture: class {
+        readonly lastError = null;
+        startSystemAudio(cb: (chunk: Buffer) => void, excludeProcessId?: number) {
+          capturedPid = excludeProcessId;
+          cb(Buffer.from(stereo));
+        }
+        stop() {}
+      },
+    }));
+
+    const res = adapter.start({
+      onMono16kPcm: (b) => emitted.push(b),
+    });
+    expect(res.active).toBe(true);
+    expect(res.mode).toBe("native-pid-excluded");
+    expect(capturedPid).toBe(process.pid);
+    expect(emitted).toHaveLength(1);
+    adapter.stop();
+
+    const fallback = new NativeLoopbackAdapter(() => undefined).start({
+      onMono16kPcm: () => {},
+    });
+    expect(fallback.active).toBe(false);
+    expect(fallback.mode).toBe("renderer-display-media");
+  });
+
+  it("synthesizes distinct neutral TTS voices only for translated others audio and enforces mute/lag state", async () => {
+    const host = createFakeHost();
+    let sttIdx = 0;
+    const speechProvider: SpeechProvider = {
+      id: "sarvam",
+      displayName: "Sarvam AI",
+      async transcribe() {
+        sttIdx += 1;
+        if (sttIdx === 2) {
+          return {
+            text: "This was spoken by me locally.",
+            detectedLanguage: "hi-IN",
+            providerId: "sarvam",
+            providerName: "Sarvam AI",
+            model: "saaras:v3",
+            latencyMs: 60,
+          };
+        }
+        return {
+          text: sttIdx === 1 ? "पहला व्यक्ति बोल रहा है।" : "दूसरा व्यक्ति बोल रहा है।",
+          detectedLanguage: "hi-IN",
+          providerId: "sarvam",
+          providerName: "Sarvam AI",
+          model: "saaras:v3",
+          latencyMs: 70,
+        };
+      },
+    };
+
+    const textProvider: TextTransformProvider = {
+      id: "groq",
+      displayName: "Groq LLM",
+      async transform(req) {
+        return {
+          text: req.rawText.includes("दूसरा") ? "Second person is speaking." : "First person is speaking.",
+          providerId: "groq",
+          providerName: "Groq LLM",
+          model: "llama-3.3-70b-versatile",
+          latencyMs: 30,
+        };
+      },
+    };
+
+    const ttsSpeakers: string[] = [];
+    const ttsProvider: TtsProvider = {
+      id: "sarvam-tts",
+      displayName: "Sarvam Bulbul",
+      supportsLanguage: (lang) => lang === "en",
+      async synthesize(req) {
+        ttsSpeakers.push(
+          req.voiceProfile.kind === "neutral"
+            ? req.voiceProfile.speakerName
+            : req.voiceProfile.speakerNameFallback
+        );
+        return {
+          audioBytes: new Uint8Array([82, 73, 70, 70]),
+          mimeType: "audio/wav",
+          latencyMs: 80,
+          usedClonedVoice: false,
+          providerId: "sarvam-tts",
+          model: "bulbul:v4-flash",
+        };
+      },
+    };
+
+    const played: MeetingPlayAudioEvent[] = [];
+    const controller = new MeetingController({
+      initialSettings: {
+        ...DEFAULT_APP_SETTINGS,
+        meetingMode: "interpret-voice",
+        meetingOutputLanguage: "en",
+        meetingOutputScript: "native",
+      },
+      host,
+      getSpeechProviders: () => [speechProvider],
+      getTextProviders: () => [textProvider],
+      getTtsProviders: () => [ttsProvider],
+      onPlayAudio: (ev) => played.push(ev),
+    });
+
+    controller.start("interpret-voice");
+
+    // 1. Remote Speaker 1 (110 Hz)
+    controller.pushInt16Audio("others", encodeInt16SineBytes(950, 16_000, 0.25, 110));
+    controller.pushInt16Audio("others", encodeInt16SilenceBytes(800));
+    // 2. Local Me track -> NEVER synthesized back into playback
+    controller.pushInt16Audio("me", encodeInt16SineBytes(950, 16_000, 0.25, 160));
+    controller.pushInt16Audio("me", encodeInt16SilenceBytes(800));
+    // 3. Remote Speaker 2 (255 Hz)
+    controller.pushInt16Audio("others", encodeInt16SineBytes(950, 16_000, 0.25, 255));
+    controller.pushInt16Audio("others", encodeInt16SilenceBytes(800));
+
+    await vi.waitFor(() => {
+      expect(played).toHaveLength(2);
+    });
+
+    expect(ttsSpeakers[0]).not.toBe(ttsSpeakers[1]);
+    expect(played[0]!.speakerLabel).toBe("Speaker 1");
+    expect(played[1]!.speakerLabel).toBe("Speaker 2");
+    expect(played.every((p) => !p.usedClonedVoice)).toBe(true);
+
+    // Mute stops further TTS calls & updates state
+    const muted = controller.setVoiceControls({ muted: true, volume: 0.4 });
+    expect(muted.voiceMuted).toBe(true);
+    expect(muted.voiceVolume).toBe(0.4);
+
+    controller.reportCatchingUp(2);
+    expect(controller.getState().catchingUpCount).toBe(2);
+    expect(controller.getState().voiceStatusNote).toContain("Catching up");
 
     controller.dispose();
   });

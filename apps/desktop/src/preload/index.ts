@@ -16,6 +16,7 @@ import {
   type FlowDesktopApi,
   type HotkeyStatus,
   type MeetingCommand,
+  type MeetingPlayAudioEvent,
   type MeetingViewState,
   type PillStatus,
   type PillViewState,
@@ -206,6 +207,11 @@ const flowApi: FlowDesktopApi = {
       outputLanguage,
       outputScript
     ),
+  setMeetingVoiceControls: (controls: { muted?: boolean; volume?: number }) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MEETING_SET_VOICE_CONTROLS, controls),
+  reportMeetingCatchingUp: (droppedCount: number) => {
+    ipcRenderer.send(IPC_CHANNELS.MEETING_NOTIFY_CATCHING_UP, droppedCount);
+  },
   saveMeetingRecord: () => ipcRenderer.invoke(IPC_CHANNELS.MEETING_SAVE_RECORD),
   listSavedMeetings: (limit?: number) =>
     ipcRenderer.invoke(IPC_CHANNELS.MEETING_LIST_SAVED, limit),
@@ -238,6 +244,18 @@ const flowApi: FlowDesktopApi = {
     ipcRenderer.on(IPC_CHANNELS.MEETING_COMMAND, wrapped);
     return () => {
       ipcRenderer.removeListener(IPC_CHANNELS.MEETING_COMMAND, wrapped);
+    };
+  },
+  onMeetingPlayAudio: (listener) => {
+    const wrapped = (
+      _event: Electron.IpcRendererEvent,
+      payload: MeetingPlayAudioEvent
+    ) => {
+      listener(payload);
+    };
+    ipcRenderer.on(IPC_CHANNELS.MEETING_PLAY_AUDIO, wrapped);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.MEETING_PLAY_AUDIO, wrapped);
     };
   },
 };

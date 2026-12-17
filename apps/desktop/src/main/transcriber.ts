@@ -5,6 +5,7 @@ import {
   GroqTextProvider,
   ProviderError,
   SarvamSpeechProvider,
+  SarvamTtsProvider,
   resolveEffectiveDictationConfig,
   runDictationPipeline,
   transcribeWithFallback,
@@ -12,6 +13,7 @@ import {
   type DictationHistoryEntry,
   type SpeechProvider,
   type TextTransformProvider,
+  type TtsProvider,
 } from "@flow/core";
 import type {
   DictateAudioPayload,
@@ -48,6 +50,15 @@ export function buildTextTransformProviders(
   const groqKey = secrets.getDecryptedKey("groq");
   if (groqKey) {
     providers.push(new GroqTextProvider({ apiKey: groqKey }));
+  }
+  return providers;
+}
+
+export function buildTtsProviders(secrets: EncryptedSecretStore): TtsProvider[] {
+  const providers: TtsProvider[] = [];
+  const sarvamKey = secrets.getDecryptedKey("sarvam");
+  if (sarvamKey) {
+    providers.push(new SarvamTtsProvider({ apiKey: sarvamKey }));
   }
   return providers;
 }

@@ -30,9 +30,17 @@ import { HistoryPanel } from "./components/HistoryPanel.js";
 import { OnboardingPanel } from "./components/OnboardingPanel.js";
 import { StylesPanel } from "./components/StylesPanel.js";
 import { HomeView } from "./components/views/HomeView.js";
+import { SamjhaoView } from "./components/views/SamjhaoView.js";
 import { SettingsView } from "./components/views/SettingsView.js";
 
-const TAB_ORDER: NavTab[] = ["home", "history", "dictionary", "styles", "settings"];
+const TAB_ORDER: NavTab[] = [
+  "home",
+  "samjhao",
+  "history",
+  "dictionary",
+  "styles",
+  "settings",
+];
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>("home");
@@ -365,6 +373,13 @@ export function App() {
                     customStyles={customStyles}
                     session={session}
                     history={history}
+                    onUpdateSettings={patchSettings}
+                  />
+                )}
+
+                {activeTab === "samjhao" && (
+                  <SamjhaoView
+                    settings={settings}
                     onUpdateSettings={patchSettings}
                   />
                 )}

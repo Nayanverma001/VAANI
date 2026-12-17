@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   Activity,
+  AlertTriangle,
   Check,
   ChevronDown,
   ChevronUp,
@@ -16,6 +17,7 @@ import {
   normalizeHexColor,
   type AppSettings,
   type BackgroundStyle,
+  type ExplainLevel,
   type FontStyle,
   type HotkeyMode,
   type OrbStyle,
@@ -23,7 +25,9 @@ import {
   type ThemeMode,
 } from "@flow/core";
 import {
+  EXPLAIN_LEVEL_OPTIONS,
   SUPPORTED_HOTKEY_OPTIONS,
+  SUPPORTED_SAMJHAO_HOTKEY_OPTIONS,
   type OsReadinessStatus,
 } from "../../../../shared/ipc.js";
 import { LATENCY_TARGET_MS } from "../../audio/retry-queue.js";
@@ -531,6 +535,112 @@ export function SettingsView({
               ariaLabel="Toggle low-power visuals"
             />
           </div>
+        </div>
+      </section>
+
+      {/* Samjhao Mode */}
+      <section
+        className="vaani-glass space-y-4 rounded-2xl border p-5 text-xs"
+        style={{ borderColor: "var(--border-subtle)" }}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-[17px] font-normal tracking-wider">Samjhao explainer</h2>
+            <p className="mt-0.5 text-xs" style={{ color: "var(--muted)" }}>
+              Press <code className="font-mono-key">{settings.samjhaoHotkey}</code> on any selected text anywhere on your desktop
+            </p>
+          </div>
+          <SquishSwitch
+            checked={settings.samjhaoEnabled}
+            onChange={(checked) =>
+              void onUpdateSettings(
+                { samjhaoEnabled: checked },
+                checked ? "Samjhao explainer enabled." : "Samjhao explainer paused."
+              )
+            }
+            ariaLabel="Toggle Samjhao explainer hotkey"
+          />
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <span className="block text-xs" style={{ color: "var(--muted)" }}>
+              Samjhao global hotkey
+            </span>
+            <VaaniSelect
+              ariaLabel="Samjhao global hotkey"
+              className="w-full"
+              value={settings.samjhaoHotkey}
+              onValueChange={(val) =>
+                void onUpdateSettings({ samjhaoHotkey: val }, "Samjhao shortcut updated.")
+              }
+              options={SUPPORTED_SAMJHAO_HOTKEY_OPTIONS}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="block text-xs" style={{ color: "var(--muted)" }}>
+              Explanation language
+            </span>
+            <VaaniSelect
+              ariaLabel="Samjhao explanation language"
+              className="w-full"
+              value={settings.samjhaoOutputLanguage}
+              onValueChange={(val) =>
+                void onUpdateSettings({ samjhaoOutputLanguage: val })
+              }
+              options={[
+                { value: "follow", label: "Follow dictation language" },
+                { value: "en", label: "English / Hinglish" },
+                { value: "hi", label: "Hindi" },
+                { value: "mr", label: "Marathi" },
+                { value: "ta", label: "Tamil" },
+                { value: "te", label: "Telugu" },
+                { value: "bn", label: "Bengali" },
+              ]}
+            />
+          </div>
+        </div>
+
+        {(settings.hotkey === "AnyAlt" || settings.hotkey === "LeftAlt") &&
+          settings.samjhaoHotkey.startsWith("Alt+") && (
+            <div
+              className="flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
+              style={{
+                borderColor: "var(--danger)",
+                backgroundColor: "var(--danger-soft)",
+              }}
+            >
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0"
+                style={{ color: "var(--danger)" }}
+              />
+              <span>
+                Dictation key <code className="font-mono-key">{settings.hotkey}</code> shares Left Alt
+                with <code className="font-mono-key">{settings.samjhaoHotkey}</code>. Use{" "}
+                <code className="font-mono-key">Ctrl+Shift+E</code> or{" "}
+                <code className="font-mono-key">Right Alt</code> for dictation to avoid conflict.
+              </span>
+            </div>
+          )}
+
+        <div className="space-y-1.5">
+          <span className="block text-xs" style={{ color: "var(--muted)" }}>
+            Default explanation level
+          </span>
+          <RubberSegment
+            size="sm"
+            className="w-full"
+            aria-label="Default explanation level"
+            value={settings.samjhaoLevel}
+            onChange={(level) =>
+              void onUpdateSettings({ samjhaoLevel: level as ExplainLevel })
+            }
+            items={EXPLAIN_LEVEL_OPTIONS.map((opt) => ({
+              value: opt.id,
+              label: opt.shortLabel,
+            }))}
+          />
         </div>
       </section>
 

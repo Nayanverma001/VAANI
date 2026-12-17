@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import type {
   ApiKeyProvider,
   AppSettings,
+  ExplainLevel,
   NewAppStyleRule,
   NewCustomStyle,
   NewDictionaryEntry,
@@ -15,6 +16,8 @@ import {
   type PillViewState,
   type PrivacySettingsTarget,
   type RecordingCommand,
+  type SamjhaoStreamChunkEvent,
+  type SamjhaoViewState,
   type UndoInsertionResult,
 } from "../shared/ipc.js";
 
@@ -83,6 +86,26 @@ const flowApi: FlowDesktopApi = {
   cyclePillLanguage: () => ipcRenderer.invoke(IPC_CHANNELS.PILL_CYCLE_LANGUAGE),
   cyclePillStyle: () => ipcRenderer.invoke(IPC_CHANNELS.PILL_CYCLE_STYLE),
   openMainWindow: () => ipcRenderer.invoke(IPC_CHANNELS.PILL_OPEN_MAIN),
+  getSamjhaoState: () => ipcRenderer.invoke(IPC_CHANNELS.SAMJHAO_GET_STATE),
+  closeSamjhaoCard: () => ipcRenderer.invoke(IPC_CHANNELS.SAMJHAO_CLOSE),
+  setSamjhaoLevel: (level: ExplainLevel) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SAMJHAO_SET_LEVEL, level),
+  retrySamjhao: () => ipcRenderer.invoke(IPC_CHANNELS.SAMJHAO_RETRY),
+  explainSamjhaoText: (text: string, level?: ExplainLevel) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SAMJHAO_TEST_EXPLAIN, text, level),
+  followUpSamjhaoText: (question: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SAMJHAO_FOLLOW_UP_TEXT, question),
+  followUpSamjhaoVoice: (wavBytes: Uint8Array, durationMs: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SAMJHAO_FOLLOW_UP_VOICE, wavBytes, durationMs),
+  setSamjhaoInteractionPause: (paused: boolean) => {
+    ipcRenderer.send(IPC_CHANNELS.SAMJHAO_SET_INTERACTION_PAUSE, paused);
+  },
+  setSamjhaoCardHeight: (heightPx: number) => {
+    ipcRenderer.send(IPC_CHANNELS.SAMJHAO_SET_CARD_HEIGHT, heightPx);
+  },
+  dragSamjhaoCardBy: (dx: number, dy: number) => {
+    ipcRenderer.send(IPC_CHANNELS.SAMJHAO_DRAG_BY, dx, dy);
+  },
   onSettingsChanged: (listener) => {
     const wrapped = (_event: Electron.IpcRendererEvent, settings: AppSettings) => {
       listener(settings);
@@ -135,6 +158,27 @@ const flowApi: FlowDesktopApi = {
     ipcRenderer.on(IPC_CHANNELS.PILL_STATE_CHANGED, wrapped);
     return () => {
       ipcRenderer.removeListener(IPC_CHANNELS.PILL_STATE_CHANGED, wrapped);
+    };
+  },
+  onSamjhaoStateChanged: (listener) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, state: SamjhaoViewState) => {
+      listener(state);
+    };
+    ipcRenderer.on(IPC_CHANNELS.SAMJHAO_STATE_CHANGED, wrapped);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.SAMJHAO_STATE_CHANGED, wrapped);
+    };
+  },
+  onSamjhaoChunk: (listener) => {
+    const wrapped = (
+      _event: Electron.IpcRendererEvent,
+      chunk: SamjhaoStreamChunkEvent
+    ) => {
+      listener(chunk);
+    };
+    ipcRenderer.on(IPC_CHANNELS.SAMJHAO_CHUNK, wrapped);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.SAMJHAO_CHUNK, wrapped);
     };
   },
 };

@@ -16,11 +16,15 @@ const { uIOhook } = uiohookPkg;
  */
 export function createSharedElectronHookAdapter(): {
   createConsumerAdapter(): GlobalHookAdapter;
+  onMouseDown(listener: () => void): () => void;
   isAccessibilityTrusted(): boolean;
 } {
   const downListeners = new Set<(keycode: number) => void>();
   const upListeners = new Set<(keycode: number) => void>();
+  const mouseDownListeners = new Set<() => void>();
   let activeConsumers = 0;
+  let hookStarted = false;
+  let mouseAttached = false;
 
   const onKeyDown = (event: { keycode: number }): void => {
     for (const listener of downListeners) {
@@ -34,23 +38,57 @@ export function createSharedElectronHookAdapter(): {
     }
   };
 
-  const attach = (): void => {
-    if (activeConsumers === 0) {
+  const onMouseDownEvent = (): void => {
+    for (const listener of mouseDownListeners) {
+      listener();
+    }
+  };
+
+  const syncMouseHook = (): void => {
+    if (!hookStarted) return;
+    if (mouseDownListeners.size > 0 && !mouseAttached) {
+      uIOhook.on("mousedown", onMouseDownEvent);
+      mouseAttached = true;
+    } else if (mouseDownListeners.size === 0 && mouseAttached) {
+      uIOhook.off("mousedown", onMouseDownEvent);
+      mouseAttached = false;
+    }
+  };
+
+  const syncHookLifecycle = (): void => {
+    const needed = activeConsumers > 0 || mouseDownListeners.size > 0;
+    if (needed && !hookStarted) {
       uIOhook.on("keydown", onKeyDown);
       uIOhook.on("keyup", onKeyUp);
+      if (mouseDownListeners.size > 0) {
+        uIOhook.on("mousedown", onMouseDownEvent);
+        mouseAttached = true;
+      }
       uIOhook.start();
+      hookStarted = true;
+    } else if (!needed && hookStarted) {
+      uIOhook.off("keydown", onKeyDown);
+      uIOhook.off("keyup", onKeyUp);
+      if (mouseAttached) {
+        uIOhook.off("mousedown", onMouseDownEvent);
+        mouseAttached = false;
+      }
+      uIOhook.stop();
+      hookStarted = false;
+    } else {
+      syncMouseHook();
     }
+  };
+
+  const attach = (): void => {
     activeConsumers += 1;
+    syncHookLifecycle();
   };
 
   const detach = (): void => {
     if (activeConsumers <= 0) return;
     activeConsumers -= 1;
-    if (activeConsumers === 0) {
-      uIOhook.off("keydown", onKeyDown);
-      uIOhook.off("keyup", onKeyUp);
-      uIOhook.stop();
-    }
+    syncHookLifecycle();
   };
 
   return {
@@ -87,6 +125,14 @@ export function createSharedElectronHookAdapter(): {
             detach();
           }
         },
+      };
+    },
+    onMouseDown: (listener) => {
+      mouseDownListeners.add(listener);
+      syncHookLifecycle();
+      return () => {
+        mouseDownListeners.delete(listener);
+        syncHookLifecycle();
       };
     },
     isAccessibilityTrusted: () => {

@@ -1,6 +1,13 @@
 import path from "node:path";
 import electron from "electron";
-import { APP_NAME, type ActiveWindowInfo, type AppSettings } from "@flow/core";
+import {
+  APP_NAME,
+  GeminiExplainProvider,
+  GroqExplainProvider,
+  type ActiveWindowInfo,
+  type AppSettings,
+  type ExplainProvider,
+} from "@flow/core";
 import { ActiveWindowService } from "./active-window.js";
 import { FlowDatabase } from "./db.js";
 import { loadLocalEnv } from "./env.js";
@@ -15,10 +22,13 @@ import {
   createElectronTextInserter,
 } from "./inserter.js";
 import type { TextInserterService } from "./inserter-service.js";
+import { SamjhaoController } from "./samjhao-controller.js";
 import { SamjhaoHotkeyService } from "./samjhao-hotkey-service.js";
 import { SelectionReader } from "./selection-reader.js";
 import {
   broadcastHotkeyStatus,
+  broadcastSamjhaoChunk,
+  broadcastSamjhaoState,
   broadcastSettings,
   broadcastUndoNotice,
   registerIpcHandlers,
@@ -31,8 +41,10 @@ import { createTrayController, type TrayController } from "./tray.js";
 import {
   createMainWindow,
   createPillWindow,
+  createSamjhaoWindow,
   type MainWindowController,
   type PillWindowController,
+  type SamjhaoWindowController,
 } from "./windows.js";
 
 const { app, globalShortcut, session } = electron;
@@ -46,10 +58,13 @@ let db: FlowDatabase | null = null;
 let tray: TrayController | null = null;
 let mainWindow: MainWindowController | null = null;
 let pillWindow: PillWindowController | null = null;
+let samjhaoWindow: SamjhaoWindowController | null = null;
 let hotkeyService: HotkeyService | null = null;
 let samjhaoHotkeyService: SamjhaoHotkeyService | null = null;
 let inserter: TextInserterService | null = null;
 let pillController: PillStateController | null = null;
+let samjhaoController: SamjhaoController | null = null;
+let samjhaoOutsideClickUnsub: (() => void) | null = null;
 
 // Prevent multiple instances so only one tray icon and hotkey manager runs
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
@@ -90,6 +105,7 @@ if (!hasSingleInstanceLock) {
 
     mainWindow = createMainWindow({ startHidden });
     pillWindow = createPillWindow();
+    samjhaoWindow = createSamjhaoWindow();
 
     const applyLoginItemSetting = (openAtLogin: boolean): void => {
       if (!app.isPackaged) return;
@@ -130,6 +146,56 @@ if (!hasSingleInstanceLock) {
     );
     hotkeyService.start();
 
+    const getExplainProviders = (): ExplainProvider[] => {
+      const settings = db?.getSettings();
+      const geminiKey = secrets.getDecryptedKey("gemini");
+      const groqKey = secrets.getDecryptedKey("groq");
+      const list: ExplainProvider[] = [];
+
+      if (settings?.providerPreference === "global") {
+        if (groqKey) list.push(new GroqExplainProvider({ apiKey: groqKey }));
+        if (geminiKey) list.push(new GeminiExplainProvider({ apiKey: geminiKey }));
+      } else {
+        if (geminiKey) list.push(new GeminiExplainProvider({ apiKey: geminiKey }));
+        if (groqKey) list.push(new GroqExplainProvider({ apiKey: groqKey }));
+      }
+      return list;
+    };
+
+    const syncOutsideClickDismiss = (cardVisible: boolean): void => {
+      if (cardVisible && !samjhaoOutsideClickUnsub) {
+        samjhaoOutsideClickUnsub = sharedHook.onMouseDown(() => {
+          if (!samjhaoController?.isCardOpen() || !samjhaoWindow) return;
+          const cursorPoint = electron.screen.getCursorScreenPoint();
+          if (!samjhaoWindow.containsScreenPoint(cursorPoint)) {
+            samjhaoController.close();
+          }
+        });
+      } else if (!cardVisible && samjhaoOutsideClickUnsub) {
+        samjhaoOutsideClickUnsub();
+        samjhaoOutsideClickUnsub = null;
+      }
+    };
+
+    samjhaoController = new SamjhaoController({
+      initialSettings,
+      host: samjhaoWindow,
+      getProviders: getExplainProviders,
+      onCardStateBroadcast: (state) => {
+        syncOutsideClickDismiss(
+          state.status !== "idle" && Boolean(samjhaoWindow?.isVisible())
+        );
+        if (mainWindow) {
+          broadcastSamjhaoState(mainWindow.getWindow(), state);
+        }
+      },
+      onCardChunkBroadcast: (chunk) => {
+        if (mainWindow) {
+          broadcastSamjhaoChunk(mainWindow.getWindow(), chunk);
+        }
+      },
+    });
+
     const selectionReader = new SelectionReader(
       createElectronClipboardAdapter(),
       createElectronKeyboardAdapter(),
@@ -142,19 +208,19 @@ if (!hasSingleInstanceLock) {
       {
         isAccessibilityTrusted: sharedHook.isAccessibilityTrusted,
         onTrigger: ({ waitForModifiersReleased }) => {
-          void (async () => {
-            const targetWindow = await activeWindow.capture({ preferExternal: true });
-            const selection = await selectionReader.read({
-              activeWindow: targetWindow,
-              waitForModifiersReleased: () => waitForModifiersReleased(260),
-            });
-            if (!app.isPackaged) {
-              const count = selection.status === "ok" ? selection.text.length : 0;
-              console.info(
-                `[Samjhao] selection read: ${count} chars (status=${selection.status})`
-              );
-            }
-          })();
+          const anchor = electron.screen.getCursorScreenPoint();
+          void samjhaoController?.handleHotkeyTrigger({
+            anchor,
+            readSelection: async () => {
+              const targetWindow = await activeWindow.capture({
+                preferExternal: true,
+              });
+              return selectionReader.read({
+                activeWindow: targetWindow,
+                waitForModifiersReleased: () => waitForModifiersReleased(260),
+              });
+            },
+          });
         },
       }
     );
@@ -184,6 +250,7 @@ if (!hasSingleInstanceLock) {
       hotkeyService?.applySettings(nextSettings);
       samjhaoHotkeyService?.applySettings(nextSettings);
       pillController?.syncSettings(nextSettings);
+      samjhaoController?.syncSettings(nextSettings);
       applyLoginItemSetting(nextSettings.launchAtLogin);
     };
 
@@ -200,6 +267,7 @@ if (!hasSingleInstanceLock) {
       onQuit: () => {
         mainWindow?.markQuitting();
         pillWindow?.markQuitting();
+        samjhaoWindow?.markQuitting();
         app.quit();
       },
     });
@@ -210,6 +278,8 @@ if (!hasSingleInstanceLock) {
       hotkeyService,
       inserter,
       pillController,
+      samjhaoController,
+      samjhaoWindow,
       activeWindow,
       getCapturedRecordingWindow: async () => {
         const captured = await capturedWindowPromise;
@@ -228,10 +298,14 @@ if (!hasSingleInstanceLock) {
   app.on("before-quit", () => {
     mainWindow?.markQuitting();
     pillWindow?.markQuitting();
+    samjhaoWindow?.markQuitting();
   });
 
   app.on("will-quit", () => {
     globalShortcut.unregisterAll();
+    samjhaoOutsideClickUnsub?.();
+    samjhaoOutsideClickUnsub = null;
+    samjhaoController?.dispose();
     pillController?.dispose();
     inserter?.dispose();
     samjhaoHotkeyService?.stop();

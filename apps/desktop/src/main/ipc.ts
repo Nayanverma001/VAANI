@@ -3,6 +3,7 @@ import electron, { type BrowserWindow } from "electron";
 import {
   BRAND_NAME,
   APP_VERSION,
+  VALID_EXPLAIN_LEVELS,
   type ActiveWindowInfo,
   type ApiKeyProvider,
   type AppSettings,
@@ -10,6 +11,7 @@ import {
   type CustomStyle,
   type DictationHistoryEntry,
   type DictionaryEntry,
+  type ExplainLevel,
   type NewAppStyleRule,
   type NewCustomStyle,
   type NewDictionaryEntry,
@@ -28,6 +30,8 @@ import {
   type PillViewState,
   type PrivacySettingsTarget,
   type RecordingCommand,
+  type SamjhaoStreamChunkEvent,
+  type SamjhaoViewState,
   type UndoInsertionResult,
 } from "../shared/ipc.js";
 import type { ActiveWindowService } from "./active-window.js";
@@ -44,10 +48,16 @@ import {
   computeOsReadinessStatus,
   resolvePrivacySettingsUrl,
 } from "./readiness.js";
+import type { SamjhaoController } from "./samjhao-controller.js";
 import type { EncryptedSecretStore } from "./secret-store.js";
 import { runDesktopDictation } from "./transcriber.js";
+import type { SamjhaoWindowController } from "./windows.js";
 
 const { app, dialog, ipcMain, shell, systemPreferences } = electron;
+
+const isExplainLevel = (value: unknown): value is ExplainLevel =>
+  typeof value === "string" &&
+  (VALID_EXPLAIN_LEVELS as readonly string[]).includes(value);
 
 interface IpcDependencies {
   db: FlowDatabase;
@@ -55,6 +65,12 @@ interface IpcDependencies {
   hotkeyService: HotkeyService;
   inserter: TextInserterService;
   pillController: PillStateController;
+  samjhaoController: SamjhaoController;
+  samjhaoWindow: SamjhaoWindowController;
+  handleSamjhaoVoiceFollowUp?: (
+    wavBytes: Uint8Array,
+    durationMs: number
+  ) => Promise<void>;
   activeWindow: ActiveWindowService;
   getCapturedRecordingWindow: () => Promise<ActiveWindowInfo | undefined>;
   getMainWindow: () => BrowserWindow;
@@ -423,6 +439,121 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
   ipcMain.handle(IPC_CHANNELS.PILL_OPEN_MAIN, (): void => {
     deps.showMainWindow();
   });
+
+  ipcMain.handle(IPC_CHANNELS.SAMJHAO_GET_STATE, (): SamjhaoViewState => {
+    return deps.samjhaoController.getState();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SAMJHAO_CLOSE, (): void => {
+    deps.samjhaoController.close();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.SAMJHAO_SET_LEVEL,
+    async (_event, level: unknown): Promise<void> => {
+      if (!isExplainLevel(level)) {
+        throw new Error("Invalid Samjhao explanation level.");
+      }
+      await deps.samjhaoController.setLevel(level);
+    }
+  );
+
+  ipcMain.handle(IPC_CHANNELS.SAMJHAO_RETRY, async (): Promise<void> => {
+    await deps.samjhaoController.retry();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.SAMJHAO_TEST_EXPLAIN,
+    async (_event, text: unknown, level?: unknown): Promise<SamjhaoViewState> => {
+      if (typeof text !== "string" || text.length > 50_000) {
+        throw new Error("Invalid Samjhao explanation text payload.");
+      }
+      if (level !== undefined && !isExplainLevel(level)) {
+        throw new Error("Invalid Samjhao explanation level.");
+      }
+      return deps.samjhaoController.explainInAppText(text, level);
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.SAMJHAO_FOLLOW_UP_TEXT,
+    async (_event, question: unknown): Promise<void> => {
+      if (typeof question !== "string") {
+        throw new Error("Invalid Samjhao follow-up question.");
+      }
+      const trimmed = question.trim();
+      if (!trimmed || trimmed.length > 1000) {
+        throw new Error("Follow-up question must be between 1 and 1000 characters.");
+      }
+      await deps.samjhaoController.followUp(trimmed);
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.SAMJHAO_FOLLOW_UP_VOICE,
+    async (_event, wavBytes: unknown, durationMs: unknown): Promise<void> => {
+      if (
+        !(wavBytes instanceof Uint8Array || ArrayBuffer.isView(wavBytes)) ||
+        wavBytes.byteLength === 0 ||
+        wavBytes.byteLength > 25 * 1024 * 1024
+      ) {
+        throw new Error("Invalid Samjhao voice audio payload.");
+      }
+      if (
+        typeof durationMs !== "number" ||
+        !Number.isFinite(durationMs) ||
+        durationMs < 0 ||
+        durationMs > 120_000
+      ) {
+        throw new Error("Invalid Samjhao voice recording duration.");
+      }
+      const bytes =
+        wavBytes instanceof Uint8Array
+          ? wavBytes
+          : new Uint8Array(wavBytes.buffer, wavBytes.byteOffset, wavBytes.byteLength);
+      await deps.handleSamjhaoVoiceFollowUp?.(bytes, durationMs);
+    }
+  );
+
+  ipcMain.on(
+    IPC_CHANNELS.SAMJHAO_SET_INTERACTION_PAUSE,
+    (_event, paused: unknown) => {
+      if (typeof paused !== "boolean") return;
+      deps.samjhaoController.setInteractionPause(paused);
+    }
+  );
+
+  ipcMain.on(
+    IPC_CHANNELS.SAMJHAO_SET_CARD_HEIGHT,
+    (_event, heightPx: unknown) => {
+      if (
+        typeof heightPx !== "number" ||
+        !Number.isFinite(heightPx) ||
+        heightPx < 40 ||
+        heightPx > 800
+      ) {
+        return;
+      }
+      deps.samjhaoWindow.setContentHeight?.(heightPx);
+    }
+  );
+
+  ipcMain.on(
+    IPC_CHANNELS.SAMJHAO_DRAG_BY,
+    (_event, dx: unknown, dy: unknown) => {
+      if (
+        typeof dx !== "number" ||
+        typeof dy !== "number" ||
+        !Number.isFinite(dx) ||
+        !Number.isFinite(dy) ||
+        Math.abs(dx) > 1000 ||
+        Math.abs(dy) > 1000
+      ) {
+        return;
+      }
+      deps.samjhaoWindow.moveBy?.(dx, dy);
+    }
+  );
 }
 
 function readMicPermissionStatus(): MicPermissionStatus {
@@ -465,5 +596,23 @@ export function broadcastUndoNotice(
 ): void {
   if (!win.isDestroyed()) {
     win.webContents.send(IPC_CHANNELS.DICTATE_UNDO_NOTICE, result);
+  }
+}
+
+export function broadcastSamjhaoState(
+  win: BrowserWindow,
+  state: SamjhaoViewState
+): void {
+  if (!win.isDestroyed()) {
+    win.webContents.send(IPC_CHANNELS.SAMJHAO_STATE_CHANGED, state);
+  }
+}
+
+export function broadcastSamjhaoChunk(
+  win: BrowserWindow,
+  chunk: SamjhaoStreamChunkEvent
+): void {
+  if (!win.isDestroyed()) {
+    win.webContents.send(IPC_CHANNELS.SAMJHAO_CHUNK, chunk);
   }
 }

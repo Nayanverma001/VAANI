@@ -8,6 +8,9 @@ import type {
   DictationHistoryEntry,
   DictationPipelineOutput,
   DictionaryEntry,
+  ExplainLevel,
+  ExplainTurn,
+  FontStyle,
   HotkeyMode,
   InsertionMethod,
   NewAppStyleRule,
@@ -70,6 +73,18 @@ export const IPC_CHANNELS = {
   PILL_CYCLE_LANGUAGE: "flow:pill:cycle-language",
   PILL_CYCLE_STYLE: "flow:pill:cycle-style",
   PILL_OPEN_MAIN: "flow:pill:open-main",
+  SAMJHAO_GET_STATE: "flow:samjhao:get-state",
+  SAMJHAO_STATE_CHANGED: "flow:samjhao:state-changed",
+  SAMJHAO_CHUNK: "flow:samjhao:chunk",
+  SAMJHAO_CLOSE: "flow:samjhao:close",
+  SAMJHAO_SET_LEVEL: "flow:samjhao:set-level",
+  SAMJHAO_RETRY: "flow:samjhao:retry",
+  SAMJHAO_TEST_EXPLAIN: "flow:samjhao:test-explain",
+  SAMJHAO_FOLLOW_UP_TEXT: "flow:samjhao:follow-up-text",
+  SAMJHAO_FOLLOW_UP_VOICE: "flow:samjhao:follow-up-voice",
+  SAMJHAO_SET_INTERACTION_PAUSE: "flow:samjhao:interaction-pause",
+  SAMJHAO_SET_CARD_HEIGHT: "flow:samjhao:set-card-height",
+  SAMJHAO_DRAG_BY: "flow:samjhao:drag-by",
 } as const;
 
 export type PillStatus = "idle" | "listening" | "processing" | "done" | "error";
@@ -86,6 +101,43 @@ export interface PillViewState {
   showFloatingDock: boolean;
   hotkey: string;
   hotkeyMode: HotkeyMode;
+}
+
+export type SamjhaoStatus =
+  | "idle"
+  | "reading"
+  | "streaming"
+  | "done"
+  | "empty"
+  | "blocked"
+  | "error";
+
+export interface SamjhaoViewState {
+  requestId: string;
+  status: SamjhaoStatus;
+  level: ExplainLevel;
+  outputLanguage: string;
+  truncated: boolean;
+  truncationNotice?: string;
+  answer: string;
+  turns: readonly ExplainTurn[];
+  errorMessage?: string;
+  fallbackNotice?: string;
+  providerName?: string;
+  cached: boolean;
+  theme: ThemeMode;
+  fontStyle: FontStyle;
+  accentColor: string;
+  lowPowerVisuals: boolean;
+  samjhaoHotkey: string;
+  voiceRecording?: boolean;
+}
+
+export interface SamjhaoStreamChunkEvent {
+  requestId: string;
+  delta: string;
+  accumulated: string;
+  done: boolean;
 }
 
 export interface DesktopAppInfo {
@@ -138,6 +190,8 @@ export interface DictationDebugTelemetry {
   effectiveLanguage: string;
   effectiveScript: OutputScript;
   effectiveStyle: WritingStyle;
+  speechProvider?: string;
+  transformProvider?: string;
   insertionMethod: InsertionMethod;
 }
 
@@ -203,6 +257,46 @@ export const SUPPORTED_HOTKEY_OPTIONS: readonly HotkeyOption[] = [
   { value: "CapsLock", label: "Caps Lock (no OS suppression yet)" },
 ];
 
+export const SUPPORTED_SAMJHAO_HOTKEY_OPTIONS: readonly HotkeyOption[] = [
+  { value: "Alt+Q", label: "Alt + Q (recommended)" },
+  { value: "Alt+Shift+E", label: "Alt + Shift + E" },
+  { value: "Ctrl+Shift+E", label: "Ctrl + Shift + E" },
+  { value: "Ctrl+Shift+S", label: "Ctrl + Shift + S" },
+  { value: "F7", label: "F7" },
+];
+
+export const EXPLAIN_LEVEL_OPTIONS: ReadonlyArray<{
+  id: ExplainLevel;
+  label: string;
+  shortLabel: string;
+  desc: string;
+}> = [
+  {
+    id: "hinglish",
+    label: "Hinglish",
+    shortLabel: "Hinglish",
+    desc: "Everyday Roman Hindi with simple English words",
+  },
+  {
+    id: "hindi",
+    label: "Saral Hindi",
+    shortLabel: "Hindi",
+    desc: "Plain Devanagari Hindi without heavy vocabulary",
+  },
+  {
+    id: "simple-english",
+    label: "Simple English",
+    shortLabel: "Simple EN",
+    desc: "Crystal-clear everyday English with zero jargon",
+  },
+  {
+    id: "eli5",
+    label: "Bachche ko samjhao",
+    shortLabel: "ELI5",
+    desc: "Short sentences and one relatable real-life analogy",
+  },
+];
+
 /**
  * Safe API exposed from Preload to the React UI via window.flowApi.
  */
@@ -229,7 +323,7 @@ export interface FlowDesktopApi {
   listAppRules(): Promise<AppStyleRule[]>;
   addAppRule(rule: NewAppStyleRule): Promise<AppStyleRule>;
   setAppRuleEnabled(id: string, enabled: boolean): Promise<void>;
-  deleteAppRule(id: string): Promise<void>;
+  deleteAppRule: (id: string) => Promise<void>;
   getLastActiveWindow(): Promise<ActiveWindowInfo | undefined>;
   getHotkeyStatus(): Promise<HotkeyStatus>;
   toggleManualRecording(): Promise<void>;
@@ -247,10 +341,22 @@ export interface FlowDesktopApi {
   cyclePillLanguage(): Promise<AppSettings>;
   cyclePillStyle(): Promise<AppSettings>;
   openMainWindow(): Promise<void>;
+  getSamjhaoState(): Promise<SamjhaoViewState>;
+  closeSamjhaoCard(): Promise<void>;
+  setSamjhaoLevel(level: ExplainLevel): Promise<void>;
+  retrySamjhao(): Promise<void>;
+  explainSamjhaoText(text: string, level?: ExplainLevel): Promise<SamjhaoViewState>;
+  followUpSamjhaoText(question: string): Promise<void>;
+  followUpSamjhaoVoice(wavBytes: Uint8Array, durationMs: number): Promise<void>;
+  setSamjhaoInteractionPause(paused: boolean): void;
+  setSamjhaoCardHeight(heightPx: number): void;
+  dragSamjhaoCardBy(dx: number, dy: number): void;
   onSettingsChanged(listener: (settings: AppSettings) => void): () => void;
   onHotkeyStatusChanged(listener: (status: HotkeyStatus) => void): () => void;
   onRecordingCommand(listener: (command: RecordingCommand) => void): () => void;
   onHistoryChanged(listener: () => void): () => void;
   onUndoNotice(listener: (result: UndoInsertionResult) => void): () => void;
   onPillStateChanged(listener: (state: PillViewState) => void): () => void;
+  onSamjhaoStateChanged(listener: (state: SamjhaoViewState) => void): () => void;
+  onSamjhaoChunk(listener: (chunk: SamjhaoStreamChunkEvent) => void): () => void;
 }

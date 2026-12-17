@@ -45,6 +45,7 @@ export default defineConfig({
         input: {
           index: resolve("src/renderer/index.html"),
           pill: resolve("src/renderer/pill.html"),
+          samjhao: resolve("src/renderer/samjhao.html"),
         },
       },
     },

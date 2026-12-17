@@ -8,10 +8,17 @@ import {
   PinOff,
   Settings,
   SlidersHorizontal,
+  Sparkles,
 } from "lucide-react";
 import { SPRING_BOUNCY } from "../../design/motion.js";
 
-export type NavTab = "home" | "history" | "dictionary" | "styles" | "settings";
+export type NavTab =
+  | "home"
+  | "samjhao"
+  | "history"
+  | "dictionary"
+  | "styles"
+  | "settings";
 
 export interface ArcTabMeta {
   id: NavTab;
@@ -21,6 +28,7 @@ export interface ArcTabMeta {
 
 export const ARC_ITEMS: readonly ArcTabMeta[] = [
   { id: "home", label: "Studio", icon: Home },
+  { id: "samjhao", label: "Samjhao", icon: Sparkles },
   { id: "history", label: "History", icon: History },
   { id: "dictionary", label: "Dictionary", icon: BookText },
   { id: "styles", label: "Styles", icon: SlidersHorizontal },

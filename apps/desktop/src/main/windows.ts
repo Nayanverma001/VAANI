@@ -2,14 +2,29 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import electron, { type BrowserWindow as BrowserWindowType } from "electron";
 import { BRAND_NAME } from "@flow/core";
-import { IPC_CHANNELS, type PillViewState } from "../shared/ipc.js";
+import {
+  IPC_CHANNELS,
+  type PillViewState,
+  type SamjhaoStreamChunkEvent,
+  type SamjhaoViewState,
+} from "../shared/ipc.js";
 import type { PillWindowHost } from "./pill-controller.js";
+import {
+  computeSamjhaoBounds,
+  type SamjhaoWindowHost,
+  type ScreenPoint,
+} from "./samjhao-controller.js";
 
-const { BrowserWindow, screen, shell } = electron;
+const { BrowserWindow, globalShortcut, screen, shell } = electron;
 
 const PILL_WIDTH = 460;
 const PILL_HEIGHT = 120;
 const PILL_BOTTOM_MARGIN = 16;
+
+const SAMJHAO_CARD_WIDTH = 384;
+const SAMJHAO_INITIAL_HEIGHT = 240;
+const SAMJHAO_MIN_HEIGHT = 72;
+const SAMJHAO_MAX_HEIGHT = 364;
 
 export interface MainWindowController {
   getWindow(): BrowserWindowType;
@@ -19,6 +34,12 @@ export interface MainWindowController {
 
 export interface PillWindowController extends PillWindowHost {
   getWindow(): BrowserWindowType;
+  markQuitting(): void;
+}
+
+export interface SamjhaoWindowController extends SamjhaoWindowHost {
+  getWindow(): BrowserWindowType;
+  containsScreenPoint(point: ScreenPoint): boolean;
   markQuitting(): void;
 }
 
@@ -195,6 +216,208 @@ export function createPillWindow(): PillWindowController {
     },
     markQuitting: () => {
       isQuitting = true;
+      if (!win.isDestroyed()) {
+        win.setClosable(true);
+      }
+    },
+  };
+}
+
+/**
+ * Creates the non-focusing floating Samjhao card window anchored near the active selection/cursor.
+ */
+export function createSamjhaoWindow(): SamjhaoWindowController {
+  let isQuitting = false;
+  let lastAnchor: ScreenPoint = { x: 400, y: 300 };
+  let currentHeight = SAMJHAO_INITIAL_HEIGHT;
+  let userMovedManually = false;
+  let placedAboveAnchor = false;
+  let escRegistered = false;
+
+  const win = new BrowserWindow({
+    width: SAMJHAO_CARD_WIDTH,
+    height: SAMJHAO_INITIAL_HEIGHT,
+    show: false,
+    frame: false,
+    transparent: true,
+    backgroundColor: "#00000000",
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    closable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    focusable: false,
+    hasShadow: false,
+    ...(process.platform === "darwin" ? { type: "panel" } : {}),
+    webPreferences: {
+      preload: path.join(__dirname, "../preload/index.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      backgroundThrottling: false,
+    },
+  });
+
+  if (process.platform === "darwin") {
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  }
+
+  const unregisterEsc = (): void => {
+    if (!escRegistered) return;
+    try {
+      globalShortcut.unregister("Escape");
+    } catch {
+      // Ignore if OS shortcut was already released
+    }
+    escRegistered = false;
+  };
+
+  win.on("close", (event) => {
+    if (!isQuitting) {
+      event.preventDefault();
+      unregisterEsc();
+      win.hide();
+    }
+  });
+
+  const devUrl = process.env["ELECTRON_RENDERER_URL"]?.replace(/\/$/, "");
+  if (devUrl) {
+    void win.loadURL(`${devUrl}/samjhao.html`);
+  } else {
+    void win.loadFile(path.join(__dirname, "../renderer/samjhao.html"));
+  }
+
+  return {
+    getWindow: () => win,
+    showAtAnchor: (anchor: ScreenPoint) => {
+      if (win.isDestroyed()) return;
+      lastAnchor = anchor;
+      userMovedManually = false;
+      const display = screen.getDisplayNearestPoint(anchor);
+      const bounds = computeSamjhaoBounds({
+        anchor,
+        workArea: display.workArea,
+        cardWidth: SAMJHAO_CARD_WIDTH,
+        cardHeight: currentHeight,
+      });
+      placedAboveAnchor = bounds.y < anchor.y;
+      win.setBounds(bounds);
+      win.setAlwaysOnTop(true, "screen-saver");
+      if (!win.isVisible()) {
+        win.showInactive();
+      }
+    },
+    hide: () => {
+      unregisterEsc();
+      if (!win.isDestroyed() && win.isVisible()) {
+        win.hide();
+      }
+    },
+    isVisible: () => !win.isDestroyed() && win.isVisible(),
+    containsScreenPoint: (point: ScreenPoint) => {
+      if (win.isDestroyed() || !win.isVisible()) return false;
+      const b = win.getBounds();
+      return (
+        point.x >= b.x &&
+        point.x <= b.x + b.width &&
+        point.y >= b.y &&
+        point.y <= b.y + b.height
+      );
+    },
+    setContentHeight: (heightPx: number) => {
+      if (win.isDestroyed()) return;
+      const nextHeight = Math.max(
+        SAMJHAO_MIN_HEIGHT,
+        Math.min(SAMJHAO_MAX_HEIGHT, Math.round(heightPx))
+      );
+      if (Math.abs(nextHeight - currentHeight) < 2) return;
+
+      const prevBounds = win.getBounds();
+      const display = screen.getDisplayNearestPoint({
+        x: prevBounds.x,
+        y: prevBounds.y,
+      });
+      const workArea = display.workArea;
+      const edgePad = 12;
+      currentHeight = nextHeight;
+
+      let nextX = prevBounds.x;
+      let nextY = prevBounds.y;
+
+      if (!userMovedManually) {
+        if (placedAboveAnchor) {
+          nextY = prevBounds.y + prevBounds.height - nextHeight;
+        } else {
+          const recomputed = computeSamjhaoBounds({
+            anchor: lastAnchor,
+            workArea,
+            cardWidth: SAMJHAO_CARD_WIDTH,
+            cardHeight: nextHeight,
+          });
+          nextX = recomputed.x;
+          nextY = recomputed.y;
+          placedAboveAnchor = recomputed.y < lastAnchor.y;
+        }
+      }
+
+      const minY = workArea.y + edgePad;
+      const maxY = Math.max(minY, workArea.y + workArea.height - nextHeight - edgePad);
+      const clampedY = Math.round(Math.min(maxY, Math.max(minY, nextY)));
+
+      win.setBounds({
+        x: nextX,
+        y: clampedY,
+        width: SAMJHAO_CARD_WIDTH,
+        height: nextHeight,
+      });
+    },
+    moveBy: (dx: number, dy: number) => {
+      if (win.isDestroyed() || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
+      userMovedManually = true;
+      const prev = win.getBounds();
+      const display = screen.getDisplayNearestPoint({ x: prev.x, y: prev.y });
+      const workArea = display.workArea;
+      const edgePad = 8;
+
+      const minX = workArea.x + edgePad;
+      const maxX = Math.max(minX, workArea.x + workArea.width - prev.width - edgePad);
+      const minY = workArea.y + edgePad;
+      const maxY = Math.max(minY, workArea.y + workArea.height - prev.height - edgePad);
+
+      const nextX = Math.round(Math.min(maxX, Math.max(minX, prev.x + dx)));
+      const nextY = Math.round(Math.min(maxY, Math.max(minY, prev.y + dy)));
+
+      win.setBounds({
+        x: nextX,
+        y: nextY,
+        width: prev.width,
+        height: prev.height,
+      });
+    },
+    sendState: (state: SamjhaoViewState) => {
+      if (!win.isDestroyed()) {
+        win.webContents.send(IPC_CHANNELS.SAMJHAO_STATE_CHANGED, state);
+      }
+    },
+    sendChunk: (chunk: SamjhaoStreamChunkEvent) => {
+      if (!win.isDestroyed()) {
+        win.webContents.send(IPC_CHANNELS.SAMJHAO_CHUNK, chunk);
+      }
+    },
+    registerEscShortcut: (onEsc: () => void) => {
+      if (escRegistered) return;
+      try {
+        escRegistered = globalShortcut.register("Escape", onEsc);
+      } catch {
+        escRegistered = false;
+      }
+    },
+    unregisterEscShortcut: unregisterEsc,
+    markQuitting: () => {
+      isQuitting = true;
+      unregisterEsc();
       if (!win.isDestroyed()) {
         win.setClosable(true);
       }

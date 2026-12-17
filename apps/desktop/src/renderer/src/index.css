@@ -336,6 +336,13 @@ html.pill-window #root {
   user-select: none;
 }
 
+html.samjhao-window,
+html.samjhao-window body,
+html.samjhao-window #root {
+  background: transparent !important;
+  overflow: hidden;
+}
+
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--border-subtle) transparent;

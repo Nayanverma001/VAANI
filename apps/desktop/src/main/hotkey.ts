@@ -11,14 +11,16 @@ const { systemPreferences } = electron;
 const { uIOhook } = uiohookPkg;
 
 /**
- * Creates a GlobalHotkeyService backed by uiohook-napi and Electron's macOS Accessibility check.
+ * Creates a reference-counted GlobalHookAdapter over the single uiohook-napi daemon
+ * so Dictation and Samjhao combo listeners can share one OS hook cleanly without conflict.
  */
-export function createElectronHotkeyService(
-  initialSettings: Pick<AppSettings, "hotkey" | "hotkeyMode">,
-  callbacks: Omit<HotkeyServiceCallbacks, "isAccessibilityTrusted">
-): HotkeyService {
+export function createSharedElectronHookAdapter(): {
+  createConsumerAdapter(): GlobalHookAdapter;
+  isAccessibilityTrusted(): boolean;
+} {
   const downListeners = new Set<(keycode: number) => void>();
   const upListeners = new Set<(keycode: number) => void>();
+  let activeConsumers = 0;
 
   const onKeyDown = (event: { keycode: number }): void => {
     for (const listener of downListeners) {
@@ -32,32 +34,82 @@ export function createElectronHotkeyService(
     }
   };
 
-  const adapter: GlobalHookAdapter = {
-    onKeyDown: (listener) => {
-      downListeners.add(listener);
-    },
-    onKeyUp: (listener) => {
-      upListeners.add(listener);
-    },
-    start: () => {
+  const attach = (): void => {
+    if (activeConsumers === 0) {
       uIOhook.on("keydown", onKeyDown);
       uIOhook.on("keyup", onKeyUp);
       uIOhook.start();
-    },
-    stop: () => {
+    }
+    activeConsumers += 1;
+  };
+
+  const detach = (): void => {
+    if (activeConsumers <= 0) return;
+    activeConsumers -= 1;
+    if (activeConsumers === 0) {
       uIOhook.off("keydown", onKeyDown);
       uIOhook.off("keyup", onKeyUp);
       uIOhook.stop();
-    },
+    }
   };
 
-  return new HotkeyService(initialSettings, adapter, {
-    ...callbacks,
+  return {
+    createConsumerAdapter(): GlobalHookAdapter {
+      let downFn: ((keycode: number) => void) | null = null;
+      let upFn: ((keycode: number) => void) | null = null;
+      let started = false;
+
+      return {
+        onKeyDown: (listener) => {
+          downFn = listener;
+          downListeners.add(listener);
+        },
+        onKeyUp: (listener) => {
+          upFn = listener;
+          upListeners.add(listener);
+        },
+        start: () => {
+          if (started) return;
+          attach();
+          started = true;
+        },
+        stop: () => {
+          if (downFn) {
+            downListeners.delete(downFn);
+            downFn = null;
+          }
+          if (upFn) {
+            upListeners.delete(upFn);
+            upFn = null;
+          }
+          if (started) {
+            started = false;
+            detach();
+          }
+        },
+      };
+    },
     isAccessibilityTrusted: () => {
       if (process.platform !== "darwin") {
         return true;
       }
       return systemPreferences.isTrustedAccessibilityClient(false);
     },
+  };
+}
+
+/**
+ * Creates a GlobalHotkeyService backed by uiohook-napi and Electron's macOS Accessibility check.
+ */
+export function createElectronHotkeyService(
+  initialSettings: Pick<AppSettings, "hotkey" | "hotkeyMode">,
+  callbacks: Omit<HotkeyServiceCallbacks, "isAccessibilityTrusted">,
+  shared?: ReturnType<typeof createSharedElectronHookAdapter>
+): HotkeyService {
+  const manager = shared ?? createSharedElectronHookAdapter();
+
+  return new HotkeyService(initialSettings, manager.createConsumerAdapter(), {
+    ...callbacks,
+    isAccessibilityTrusted: manager.isAccessibilityTrusted,
   });
 }

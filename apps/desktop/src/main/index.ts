@@ -4,10 +4,19 @@ import { APP_NAME, type ActiveWindowInfo, type AppSettings } from "@flow/core";
 import { ActiveWindowService } from "./active-window.js";
 import { FlowDatabase } from "./db.js";
 import { loadLocalEnv } from "./env.js";
-import { createElectronHotkeyService } from "./hotkey.js";
+import {
+  createElectronHotkeyService,
+  createSharedElectronHookAdapter,
+} from "./hotkey.js";
 import type { HotkeyService } from "./hotkey-service.js";
-import { createElectronTextInserter } from "./inserter.js";
+import {
+  createElectronClipboardAdapter,
+  createElectronKeyboardAdapter,
+  createElectronTextInserter,
+} from "./inserter.js";
 import type { TextInserterService } from "./inserter-service.js";
+import { SamjhaoHotkeyService } from "./samjhao-hotkey-service.js";
+import { SelectionReader } from "./selection-reader.js";
 import {
   broadcastHotkeyStatus,
   broadcastSettings,
@@ -38,6 +47,7 @@ let tray: TrayController | null = null;
 let mainWindow: MainWindowController | null = null;
 let pillWindow: PillWindowController | null = null;
 let hotkeyService: HotkeyService | null = null;
+let samjhaoHotkeyService: SamjhaoHotkeyService | null = null;
 let inserter: TextInserterService | null = null;
 let pillController: PillStateController | null = null;
 
@@ -94,25 +104,61 @@ if (!hasSingleInstanceLock) {
     applyLoginItemSetting(initialSettings.launchAtLogin);
     pillController = new PillStateController(initialSettings, pillWindow);
 
-    hotkeyService = createElectronHotkeyService(initialSettings, {
-      onRecordingCommand: (command) => {
-        if (command.action === "start") {
-          capturedWindowPromise = activeWindow.capture({
-            preferExternal: command.source === "hotkey",
-          });
-          pillController?.showListening();
-        }
-        if (mainWindow) {
-          sendRecordingCommand(mainWindow.getWindow(), command);
-        }
+    const sharedHook = createSharedElectronHookAdapter();
+
+    hotkeyService = createElectronHotkeyService(
+      initialSettings,
+      {
+        onRecordingCommand: (command) => {
+          if (command.action === "start") {
+            capturedWindowPromise = activeWindow.capture({
+              preferExternal: command.source === "hotkey",
+            });
+            pillController?.showListening();
+          }
+          if (mainWindow) {
+            sendRecordingCommand(mainWindow.getWindow(), command);
+          }
+        },
+        onStatusChanged: (status) => {
+          if (mainWindow) {
+            broadcastHotkeyStatus(mainWindow.getWindow(), status);
+          }
+        },
       },
-      onStatusChanged: (status) => {
-        if (mainWindow) {
-          broadcastHotkeyStatus(mainWindow.getWindow(), status);
-        }
-      },
-    });
+      sharedHook
+    );
     hotkeyService.start();
+
+    const selectionReader = new SelectionReader(
+      createElectronClipboardAdapter(),
+      createElectronKeyboardAdapter(),
+      process.platform
+    );
+
+    samjhaoHotkeyService = new SamjhaoHotkeyService(
+      initialSettings,
+      sharedHook.createConsumerAdapter(),
+      {
+        isAccessibilityTrusted: sharedHook.isAccessibilityTrusted,
+        onTrigger: ({ waitForModifiersReleased }) => {
+          void (async () => {
+            const targetWindow = await activeWindow.capture({ preferExternal: true });
+            const selection = await selectionReader.read({
+              activeWindow: targetWindow,
+              waitForModifiersReleased: () => waitForModifiersReleased(260),
+            });
+            if (!app.isPackaged) {
+              const count = selection.status === "ok" ? selection.text.length : 0;
+              console.info(
+                `[Samjhao] selection read: ${count} chars (status=${selection.status})`
+              );
+            }
+          })();
+        },
+      }
+    );
+    samjhaoHotkeyService.start();
 
     const triggerUndo = (): void => {
       if (!inserter) return;
@@ -136,6 +182,7 @@ if (!hasSingleInstanceLock) {
     const syncAfterSettingsChange = (nextSettings: AppSettings): void => {
       tray?.refresh(nextSettings);
       hotkeyService?.applySettings(nextSettings);
+      samjhaoHotkeyService?.applySettings(nextSettings);
       pillController?.syncSettings(nextSettings);
       applyLoginItemSetting(nextSettings.launchAtLogin);
     };
@@ -187,6 +234,7 @@ if (!hasSingleInstanceLock) {
     globalShortcut.unregisterAll();
     pillController?.dispose();
     inserter?.dispose();
+    samjhaoHotkeyService?.stop();
     hotkeyService?.stop();
     tray?.destroy();
     db?.close();

@@ -4,17 +4,18 @@ import {
   TextInserterService,
   type ClipboardAdapter,
   type ClipboardSnapshot,
+  type KeyboardAdapter,
 } from "./inserter-service.js";
 
 const { clipboard } = electron;
 const { uIOhook } = uiohookPkg;
 
 /**
- * Creates a TextInserterService backed by Electron's async Clipboard API
- * and uiohook-napi keystroke simulation.
+ * Creates a ClipboardAdapter backed by Electron's W3C async Clipboard / ClipboardItem API
+ * so images, rich formats, and plain text are captured and restored cleanly.
  */
-export function createElectronTextInserter(): TextInserterService {
-  const clipboardAdapter: ClipboardAdapter = {
+export function createElectronClipboardAdapter(): ClipboardAdapter {
+  return {
     async capture(): Promise<ClipboardSnapshot> {
       const [text, items] = await Promise.all([
         clipboard.readText().catch(() => ""),
@@ -38,7 +39,7 @@ export function createElectronTextInserter(): TextInserterService {
           await clipboard.write(snapshot.rawItems as Electron.ClipboardItem[]);
           return;
         } catch {
-          // Fall back to plain text if rich format reconstruction fails
+          // Fall back cleanly if rich format reconstruction fails
         }
       }
 
@@ -49,14 +50,24 @@ export function createElectronTextInserter(): TextInserterService {
       }
     },
   };
+}
 
-  return new TextInserterService(
-    clipboardAdapter,
-    {
-      keyTap: (keycode, modifiers) => {
-        uIOhook.keyTap(keycode, modifiers);
-      },
+export function createElectronKeyboardAdapter(): KeyboardAdapter {
+  return {
+    keyTap: (keycode, modifiers) => {
+      uIOhook.keyTap(keycode, modifiers);
     },
+  };
+}
+
+/**
+ * Creates a TextInserterService backed by Electron's async Clipboard API
+ * and uiohook-napi keystroke simulation.
+ */
+export function createElectronTextInserter(): TextInserterService {
+  return new TextInserterService(
+    createElectronClipboardAdapter(),
+    createElectronKeyboardAdapter(),
     process.platform
   );
 }

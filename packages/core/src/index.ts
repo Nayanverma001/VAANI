@@ -71,6 +71,26 @@ export {
   summarizeMeetingWithFallback,
 } from "./meeting/summary-service.js";
 
+export type { BuildInterpretPromptInput } from "./prompts/interpret-prompt.js";
+export {
+  buildInterpretPrompt,
+  hasNonLatinScriptGlyphs,
+  normalizeMeetingLangCode,
+  shouldSkipInterpretation,
+} from "./prompts/interpret-prompt.js";
+
+export type {
+  InterpretSegmentInput,
+  InterpretSegmentResult,
+} from "./meeting/interpreter.js";
+export { interpretSegmentWithFallback } from "./meeting/interpreter.js";
+
+export type { AcousticVector } from "./meeting/diarizer.js";
+export {
+  AcousticSpeakerDiarizer,
+  extractAcousticProfile,
+} from "./meeting/diarizer.js";
+
 export type {
   ExplainChunk,
   ExplainLevel,

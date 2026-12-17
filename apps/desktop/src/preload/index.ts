@@ -8,6 +8,7 @@ import type {
   NewAppStyleRule,
   NewCustomStyle,
   NewDictionaryEntry,
+  OutputScript,
 } from "@flow/core";
 import {
   IPC_CHANNELS,
@@ -199,6 +200,12 @@ const flowApi: FlowDesktopApi = {
     ipcRenderer.invoke(IPC_CHANNELS.MEETING_TOGGLE_IMPORTANT, segmentId),
   renameMeetingSpeaker: (speakerId: string, name: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.MEETING_RENAME_SPEAKER, speakerId, name),
+  setMeetingOutputTarget: (outputLanguage: string, outputScript: OutputScript) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.MEETING_SET_OUTPUT_LANGUAGE,
+      outputLanguage,
+      outputScript
+    ),
   saveMeetingRecord: () => ipcRenderer.invoke(IPC_CHANNELS.MEETING_SAVE_RECORD),
   listSavedMeetings: (limit?: number) =>
     ipcRenderer.invoke(IPC_CHANNELS.MEETING_LIST_SAVED, limit),

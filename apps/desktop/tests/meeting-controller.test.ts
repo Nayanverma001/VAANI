@@ -12,12 +12,17 @@ import {
 } from "../src/main/meeting/meeting-controller.js";
 import type { MeetingViewState } from "../src/shared/ipc.js";
 
-function encodeInt16SineBytes(durationMs: number, sampleRate = 16_000, amp = 0.25): Uint8Array {
+function encodeInt16SineBytes(
+  durationMs: number,
+  sampleRate = 16_000,
+  amp = 0.25,
+  freqHz = 220
+): Uint8Array {
   const count = Math.floor((sampleRate * durationMs) / 1000);
   const out = new Uint8Array(count * 2);
   const view = new DataView(out.buffer);
   for (let i = 0; i < count; i++) {
-    const val = Math.sin((2 * Math.PI * 220 * i) / sampleRate) * amp;
+    const val = Math.sin((2 * Math.PI * freqHz * i) / sampleRate) * amp;
     view.setInt16(i * 2, Math.round(val * 32767), true);
   }
   return out;
@@ -189,6 +194,95 @@ describe("MeetingController & opt-in persistence", () => {
     expect(discarded.segments).toEqual([]);
     expect(discarded.summary).toBeUndefined();
     expect(broadcasts.length).toBeGreaterThan(2);
+    controller.dispose();
+  });
+
+  it("interprets foreign phrases with previous context, skips matching language, and separates remote speakers", async () => {
+    const host = createFakeHost();
+    let sttCount = 0;
+    const speechProvider: SpeechProvider = {
+      id: "sarvam",
+      displayName: "Sarvam AI",
+      async transcribe() {
+        sttCount += 1;
+        if (sttCount === 1) {
+          return {
+            text: "हम कल नया वर्जन लॉन्च करेंगे।",
+            detectedLanguage: "hi-IN",
+            providerId: "sarvam",
+            providerName: "Sarvam AI",
+            model: "saaras:v3",
+            latencyMs: 90,
+          };
+        }
+        return {
+          text: "Sounds great to me.",
+          detectedLanguage: "en-IN",
+          providerId: "sarvam",
+          providerName: "Sarvam AI",
+          model: "saaras:v3",
+          latencyMs: 85,
+        };
+      },
+    };
+
+    const transformRequests: string[] = [];
+    const textProvider: TextTransformProvider = {
+      id: "groq",
+      displayName: "Groq LLM",
+      async transform(req) {
+        transformRequests.push(req.promptOverride?.userPrompt ?? req.rawText);
+        return {
+          text: "We will launch the new version tomorrow.",
+          providerId: "groq",
+          providerName: "Groq LLM",
+          model: "llama-3.3-70b-versatile",
+          latencyMs: 40,
+        };
+      },
+    };
+
+    const controller = new MeetingController({
+      initialSettings: {
+        ...DEFAULT_APP_SETTINGS,
+        meetingMode: "interpret-captions",
+        meetingOutputLanguage: "en",
+        meetingOutputScript: "native",
+      },
+      host,
+      getSpeechProviders: () => [speechProvider],
+      getTextProviders: () => [textProvider],
+    });
+
+    controller.start("interpret-captions");
+
+    // Remote Speaker 1 (110 Hz voice) speaks Hindi
+    controller.pushInt16Audio("others", encodeInt16SineBytes(950, 16_000, 0.25, 110));
+    controller.pushInt16Audio("others", encodeInt16SilenceBytes(800));
+
+    // Remote Speaker 2 (255 Hz voice) speaks English -> already matches target "en", skip translation!
+    controller.pushInt16Audio("others", encodeInt16SineBytes(950, 16_000, 0.25, 255));
+    controller.pushInt16Audio("others", encodeInt16SilenceBytes(800));
+
+    await vi.waitFor(() => {
+      expect(controller.getState().segments).toHaveLength(2);
+    });
+
+    const segments = controller.getState().segments;
+    expect(segments[0]!.speakerLabel).toBe("Speaker 1");
+    expect(segments[0]!.translatedText).toBe("We will launch the new version tomorrow.");
+    expect(segments[0]!.skippedTranslation).toBeUndefined();
+
+    expect(segments[1]!.speakerLabel).toBe("Speaker 2");
+    expect(segments[1]!.translatedText).toBeUndefined();
+    expect(segments[1]!.skippedTranslation).toBe(true);
+    expect(transformRequests).toHaveLength(1);
+
+    // Live output target switch updates snapshot immediately
+    const switched = controller.updateOutputTarget("hi", "roman");
+    expect(switched.outputLanguage).toBe("hi");
+    expect(switched.outputScript).toBe("roman");
+
     controller.dispose();
   });
 });

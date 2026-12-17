@@ -5,6 +5,7 @@ import {
   APP_VERSION,
   VALID_EXPLAIN_LEVELS,
   VALID_MEETING_MODES,
+  resolveEffectiveMeetingOutput,
   type ActiveWindowInfo,
   type ApiKeyProvider,
   type AppSettings,
@@ -654,6 +655,29 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
         throw new Error("Speaker name must be between 1 and 60 characters.");
       }
       return deps.meetingController.renameSpeaker(speakerId, trimmed);
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.MEETING_SET_OUTPUT_LANGUAGE,
+    (_event, outputLanguage: unknown, outputScript: unknown): MeetingViewState => {
+      if (
+        typeof outputLanguage !== "string" ||
+        !outputLanguage.trim() ||
+        (outputScript !== "native" && outputScript !== "roman")
+      ) {
+        throw new Error("Invalid meeting output language or script.");
+      }
+      const cleanedLang = outputLanguage.trim().toLowerCase();
+      const updated = applySettingsUpdate({
+        meetingOutputLanguage: cleanedLang,
+        meetingOutputScript: outputScript,
+      });
+      const resolved = resolveEffectiveMeetingOutput(updated);
+      return deps.meetingController.updateOutputTarget(
+        resolved.outputLanguage,
+        resolved.outputScript
+      );
     }
   );
 

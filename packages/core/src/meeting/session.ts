@@ -210,6 +210,13 @@ export class MeetingSessionModel {
     this.summary = summary;
   }
 
+  getRecentContext(limit = 3): Array<{ speakerLabel: string; text: string }> {
+    return this.segments.slice(-Math.max(1, limit)).map((seg) => ({
+      speakerLabel: seg.speakerLabel,
+      text: seg.translatedText ?? seg.originalText,
+    }));
+  }
+
   getSummaryInputs(): Array<{
     speakerLabel: string;
     text: string;

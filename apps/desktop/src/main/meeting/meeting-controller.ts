@@ -1,7 +1,9 @@
 import {
+  AcousticSpeakerDiarizer,
   MeetingAudioSegmenter,
   MeetingSessionModel,
   ProviderError,
+  interpretSegmentWithFallback,
   resolveEffectiveMeetingOutput,
   summarizeMeetingWithFallback,
   transcribeWithFallback,
@@ -66,6 +68,7 @@ export class MeetingController {
   private readonly session = new MeetingSessionModel();
   private readonly meSegmenter = new MeetingAudioSegmenter({ track: "me" });
   private readonly othersSegmenter = new MeetingAudioSegmenter({ track: "others" });
+  private readonly diarizer = new AcousticSpeakerDiarizer();
   private collapsed = false;
   private savedRecordId: string | undefined;
   private queue: Promise<void> = Promise.resolve();
@@ -107,6 +110,7 @@ export class MeetingController {
     const resolved = resolveEffectiveMeetingOutput(this.settings);
     this.meSegmenter.reset();
     this.othersSegmenter.reset();
+    this.diarizer.reset();
     this.collapsed = false;
     this.savedRecordId = undefined;
 
@@ -196,16 +200,47 @@ export class MeetingController {
       const text = output.result.text.trim();
       if (!text) return;
 
-      const latestStatus = this.session.getSnapshot().status;
-      if (latestStatus === "idle") return;
+      const latestSnap = this.session.getSnapshot();
+      if (latestSnap.status === "idle") return;
+
+      const detectedLang = output.result.detectedLanguage ?? "auto";
+      const speakerId =
+        phrase.track === "me"
+          ? "me"
+          : this.diarizer.identifySpeaker(phrase.pcmSamples);
+
+      let translatedText: string | undefined;
+      let skippedTranslation = false;
+      let errorNote: string | undefined;
+
+      if (latestSnap.mode !== "transcribe") {
+        const interpreted = await interpretSegmentWithFallback(
+          {
+            text,
+            detectedLanguage: detectedLang,
+            targetLanguage: latestSnap.outputLanguage,
+            targetScript: latestSnap.outputScript,
+            previousSegments: this.session.getRecentContext(3),
+            preference: this.settings.providerPreference,
+          },
+          this.deps.getTextProviders()
+        );
+        translatedText = interpreted.translatedText;
+        skippedTranslation = interpreted.skippedTranslation;
+        errorNote = interpreted.errorNote;
+      }
 
       this.session.addSegment({
         track: phrase.track,
+        speakerId,
         originalText: text,
-        detectedLanguage: output.result.detectedLanguage ?? "auto",
+        translatedText,
+        detectedLanguage: detectedLang,
         startedAtMs: phrase.startedAtMs,
         endedAtMs: phrase.endedAtMs,
         latencyMs: Date.now() - startedAt,
+        skippedTranslation,
+        errorNote,
       });
       this.emit();
     } catch (error) {
@@ -283,6 +318,7 @@ export class MeetingController {
   discard(): MeetingViewState {
     this.meSegmenter.reset();
     this.othersSegmenter.reset();
+    this.diarizer.reset();
     this.savedRecordId = undefined;
     this.collapsed = false;
     this.session.clear();
@@ -294,6 +330,7 @@ export class MeetingController {
     this.disposed = true;
     this.meSegmenter.reset();
     this.othersSegmenter.reset();
+    this.diarizer.reset();
     this.session.clear();
     this.deps.host.hide();
   }

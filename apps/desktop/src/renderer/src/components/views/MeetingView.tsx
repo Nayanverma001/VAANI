@@ -140,6 +140,25 @@ export function MeetingView({
               {state.status === "live" ? "Recording / Interpreting" : "Paused"}
             </span>
 
+            {state.mode !== "transcribe" && (
+              <span
+                className="font-mono-key rounded-full border px-2.5 py-1 text-[11px] uppercase"
+                style={{ borderColor: "var(--border-subtle)", color: "var(--muted)" }}
+              >
+                -&gt; {state.outputLanguage}
+                {state.outputScript === "roman" ? " (Rom)" : ""}
+              </span>
+            )}
+
+            {state.avgDelayMs > 0 && (
+              <span
+                className="font-mono-key rounded-full border px-2.5 py-1 text-[11px]"
+                style={{ borderColor: "var(--border-subtle)", color: "var(--muted)" }}
+              >
+                delay: {(state.avgDelayMs / 1000).toFixed(1)} s
+              </span>
+            )}
+
             {state.status === "live" ? (
               <Button variant="outline" size="sm" onClick={() => void meeting.pauseMeeting()}>
                 <Pause className="h-3.5 w-3.5" />
@@ -195,7 +214,7 @@ export function MeetingView({
             <div className="grid gap-2.5 sm:grid-cols-3">
               {MEETING_MODE_OPTIONS.map((opt) => {
                 const active = settings.meetingMode === opt.id;
-                const phaseReady = opt.id === "transcribe";
+                const phaseReady = opt.id !== "interpret-voice";
                 return (
                   <button
                     key={opt.id}
@@ -217,7 +236,7 @@ export function MeetingView({
                           className="rounded px-1.5 py-0.5 text-[10px]"
                           style={{ backgroundColor: "var(--surface)", color: "var(--muted)" }}
                         >
-                          Next phase
+                          Phase 3
                         </span>
                       )}
                     </div>
@@ -279,7 +298,16 @@ export function MeetingView({
               <p className="max-w-lg text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>
                 Meeting audio stays strictly in RAM (max 30 s) and is sent only to your configured cloud providers for transcription. Nothing is stored unless you click Save or Export.
               </p>
-              <Button size="sm" onClick={() => void meeting.startMeeting("transcribe")}>
+              <Button
+                size="sm"
+                onClick={() =>
+                  void meeting.startMeeting(
+                    settings.meetingMode === "interpret-voice"
+                      ? "interpret-captions"
+                      : settings.meetingMode
+                  )
+                }
+              >
                 <Radio className="h-3.5 w-3.5" />
                 Start Meeting Mode
               </Button>
@@ -608,10 +636,26 @@ export function MeetingView({
                       )}
                     </div>
 
-                    <p className="text-sm leading-relaxed">{seg.originalText}</p>
-                    {seg.translatedText && seg.translatedText !== seg.originalText && (
-                      <p className="text-xs" style={{ color: "var(--muted)" }}>
-                        {seg.translatedText}
+                    {seg.translatedText ? (
+                      <div className="space-y-0.5">
+                        <p className="text-sm leading-relaxed font-medium">
+                          {seg.translatedText}
+                        </p>
+                        <p className="text-xs" style={{ color: "var(--muted)" }}>
+                          Original: {seg.originalText}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-sm leading-relaxed">{seg.originalText}</p>
+                    )}
+                    {seg.skippedTranslation && state.mode !== "transcribe" && (
+                      <p className="text-[11px]" style={{ color: "var(--muted)" }}>
+                        Spoken language matched output target — shown verbatim.
+                      </p>
+                    )}
+                    {seg.errorNote && (
+                      <p className="text-[11px]" style={{ color: "var(--danger)" }}>
+                        {seg.errorNote}
                       </p>
                     )}
                   </div>

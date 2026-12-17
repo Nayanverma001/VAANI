@@ -103,6 +103,7 @@ export const IPC_CHANNELS = {
   MEETING_PUSH_AUDIO: "flow:meeting:push-audio",
   MEETING_TOGGLE_IMPORTANT: "flow:meeting:toggle-important",
   MEETING_RENAME_SPEAKER: "flow:meeting:rename-speaker",
+  MEETING_SET_OUTPUT_LANGUAGE: "flow:meeting:set-output-language",
   MEETING_SAVE_RECORD: "flow:meeting:save-record",
   MEETING_LIST_SAVED: "flow:meeting:list-saved",
   MEETING_DELETE_SAVED: "flow:meeting:delete-saved",
@@ -449,6 +450,7 @@ export interface FlowDesktopApi {
   pushMeetingAudio(track: MeetingTrackRole, int16Bytes: Uint8Array): void;
   toggleMeetingImportant(segmentId?: string): Promise<MeetingViewState>;
   renameMeetingSpeaker(speakerId: string, name: string): Promise<MeetingViewState>;
+  setMeetingOutputTarget(outputLanguage: string, outputScript: OutputScript): Promise<MeetingViewState>;
   saveMeetingRecord(): Promise<SavedMeetingRecord | undefined>;
   listSavedMeetings(limit?: number): Promise<SavedMeetingRecord[]>;
   deleteSavedMeeting(id: string): Promise<void>;

@@ -4,12 +4,13 @@ import {
   ChevronDown,
   ChevronUp,
   GripHorizontal,
+  Languages,
   Pause,
   Play,
   Square,
   Star,
 } from "lucide-react";
-import { DEFAULT_APP_SETTINGS } from "@flow/core";
+import { DEFAULT_APP_SETTINGS, type OutputScript } from "@flow/core";
 import type { MeetingViewState } from "../../../shared/ipc.js";
 import { applyDocumentAppearance, resolveThemePreset } from "../design/theme.js";
 
@@ -30,13 +31,32 @@ const INITIAL_OVERLAY_STATE: MeetingViewState = {
   lowPowerVisuals: DEFAULT_APP_SETTINGS.lowPowerVisuals,
 };
 
+const QUICK_OVERLAY_TARGETS: ReadonlyArray<{
+  id: string;
+  lang: string;
+  script: OutputScript;
+  short: string;
+  label: string;
+}> = [
+  { id: "en-native", lang: "en", script: "native", short: "EN", label: "English" },
+  { id: "hi-roman", lang: "hi", script: "roman", short: "Hinglish", label: "Hinglish" },
+  { id: "hi-native", lang: "hi", script: "native", short: "HI", label: "हिन्दी" },
+  { id: "mr-native", lang: "mr", script: "native", short: "MR", label: "मराठी" },
+  { id: "ta-native", lang: "ta", script: "native", short: "TA", label: "தமிழ்" },
+  { id: "te-native", lang: "te", script: "native", short: "TE", label: "తెలుగు" },
+  { id: "bn-native", lang: "bn", script: "native", short: "BN", label: "বাংলা" },
+  { id: "gu-native", lang: "gu", script: "native", short: "GU", label: "ગુજરાતી" },
+  { id: "es-native", lang: "es", script: "native", short: "ES", label: "Español" },
+];
+
 /**
  * Always-on-top, non-focusing live Meeting Captions overlay (`420px` wide).
- * Supports drag repositioning, collapsing to a compact live bar, Pause/Stop, and Mark Important.
+ * Supports drag repositioning, collapsing to a compact live bar, live target switching, Pause/Stop, and Mark Important.
  */
 export function MeetingOverlay() {
   const reducedMotion = useReducedMotion();
   const [state, setState] = useState<MeetingViewState>(INITIAL_OVERLAY_STATE);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const feedRef = useRef<HTMLDivElement>(null);
   const dragOriginRef = useRef<{ x: number; y: number } | null>(null);
@@ -78,7 +98,7 @@ export function MeetingOverlay() {
     const ro = new ResizeObserver(sendHeight);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [state.collapsed, state.segments.length, state.status]);
+  }, [state.collapsed, state.segments.length, state.status, langMenuOpen]);
 
   useEffect(() => {
     const feed = feedRef.current;
@@ -119,6 +139,12 @@ export function MeetingOverlay() {
   const isLive = state.status === "live";
   const isPaused = state.status === "paused";
   const delaySec = state.avgDelayMs > 0 ? (state.avgDelayMs / 1000).toFixed(1) : null;
+  const activeTarget = QUICK_OVERLAY_TARGETS.find(
+    (t) => t.lang === state.outputLanguage && t.script === state.outputScript
+  );
+  const targetBadge =
+    activeTarget?.short ??
+    `${state.outputLanguage.toUpperCase()}${state.outputScript === "roman" ? " Rom" : ""}`;
 
   return (
     <MotionConfig reducedMotion={skipMotion ? "always" : "user"}>
@@ -180,6 +206,24 @@ export function MeetingOverlay() {
             </div>
 
             <div className="flex items-center gap-1">
+              {state.mode !== "transcribe" && (
+                <button
+                  type="button"
+                  aria-label="Switch caption language"
+                  title="Switch output language live"
+                  onClick={() => setLangMenuOpen((prev) => !prev)}
+                  className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-1.5 text-[10px] font-medium hover:border-[var(--accent)]"
+                  style={{
+                    borderColor: langMenuOpen ? "var(--accent)" : "var(--border-subtle)",
+                    backgroundColor: "var(--surface-2)",
+                    color: "var(--text)",
+                  }}
+                >
+                  <Languages className="h-3 w-3" />
+                  <span>{targetBadge}</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 aria-label="Mark latest important"
@@ -251,6 +295,37 @@ export function MeetingOverlay() {
             </div>
           </div>
 
+          {/* Live non-focusing target language switcher */}
+          {langMenuOpen && state.mode !== "transcribe" && (
+            <div
+              className="grid grid-cols-3 gap-1.5 border-b px-3 py-2"
+              style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--surface)" }}
+            >
+              {QUICK_OVERLAY_TARGETS.map((item) => {
+                const selected =
+                  state.outputLanguage === item.lang && state.outputScript === item.script;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setLangMenuOpen(false);
+                      void window.flowApi.setMeetingOutputTarget(item.lang, item.script);
+                    }}
+                    className="cursor-pointer rounded-md border px-2 py-1 text-[11px] font-medium hover:border-[var(--accent)]"
+                    style={{
+                      borderColor: selected ? "var(--accent)" : "var(--border-subtle)",
+                      backgroundColor: selected ? "var(--accent-soft)" : "var(--surface-2)",
+                      color: "var(--text)",
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Expanded Live Captions */}
           {!state.collapsed && (
             <div
@@ -290,6 +365,11 @@ export function MeetingOverlay() {
                           >
                             {seg.detectedLanguage}
                           </span>
+                          {seg.skippedTranslation && state.mode !== "transcribe" && (
+                            <span className="text-[10px]" style={{ color: "var(--muted)" }}>
+                              · matched
+                            </span>
+                          )}
                         </div>
                         <button
                           type="button"
@@ -319,6 +399,11 @@ export function MeetingOverlay() {
                       ) : (
                         <div className="text-[13px] leading-snug">
                           {seg.originalText}
+                        </div>
+                      )}
+                      {seg.errorNote && (
+                        <div className="text-[10px]" style={{ color: "var(--danger)" }}>
+                          {seg.errorNote}
                         </div>
                       )}
                     </div>

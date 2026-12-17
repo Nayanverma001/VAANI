@@ -48,6 +48,8 @@ export interface ClipboardAdapter {
 
 export interface KeyboardAdapter {
   keyTap(keycode: number, modifiers?: number[]): void;
+  tapCombo?(keycode: number, modifiers?: number[]): Promise<void>;
+  releaseModifiers?(keycodes: number[]): void;
 }
 
 export interface InsertTextResult {

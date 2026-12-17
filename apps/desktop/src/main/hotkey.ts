@@ -1,9 +1,11 @@
 import electron from "electron";
+import koffi from "koffi";
 import uiohookPkg from "uiohook-napi";
 import type { AppSettings } from "@flow/core";
 import {
   HotkeyService,
   type GlobalHookAdapter,
+  type HookModifierFlags,
   type HotkeyServiceCallbacks,
 } from "./hotkey-service.js";
 
@@ -19,22 +21,52 @@ export function createSharedElectronHookAdapter(): {
   onMouseDown(listener: () => void): () => void;
   isAccessibilityTrusted(): boolean;
 } {
-  const downListeners = new Set<(keycode: number) => void>();
-  const upListeners = new Set<(keycode: number) => void>();
+  const downListeners = new Set<
+    (keycode: number, modifiers?: HookModifierFlags) => void
+  >();
+  const upListeners = new Set<
+    (keycode: number, modifiers?: HookModifierFlags) => void
+  >();
   const mouseDownListeners = new Set<() => void>();
   let activeConsumers = 0;
   let hookStarted = false;
   let mouseAttached = false;
 
-  const onKeyDown = (event: { keycode: number }): void => {
+  const extractFlags = (event: {
+    altKey?: boolean;
+    ctrlKey?: boolean;
+    shiftKey?: boolean;
+    metaKey?: boolean;
+  }): HookModifierFlags => ({
+    alt: Boolean(event.altKey),
+    ctrl: Boolean(event.ctrlKey),
+    shift: Boolean(event.shiftKey),
+    meta: Boolean(event.metaKey),
+  });
+
+  const onKeyDown = (event: {
+    keycode: number;
+    altKey?: boolean;
+    ctrlKey?: boolean;
+    shiftKey?: boolean;
+    metaKey?: boolean;
+  }): void => {
+    const flags = extractFlags(event);
     for (const listener of downListeners) {
-      listener(event.keycode);
+      listener(event.keycode, flags);
     }
   };
 
-  const onKeyUp = (event: { keycode: number }): void => {
+  const onKeyUp = (event: {
+    keycode: number;
+    altKey?: boolean;
+    ctrlKey?: boolean;
+    shiftKey?: boolean;
+    metaKey?: boolean;
+  }): void => {
+    const flags = extractFlags(event);
     for (const listener of upListeners) {
-      listener(event.keycode);
+      listener(event.keycode, flags);
     }
   };
 
@@ -93,8 +125,10 @@ export function createSharedElectronHookAdapter(): {
 
   return {
     createConsumerAdapter(): GlobalHookAdapter {
-      let downFn: ((keycode: number) => void) | null = null;
-      let upFn: ((keycode: number) => void) | null = null;
+      let downFn: ((keycode: number, modifiers?: HookModifierFlags) => void) | null =
+        null;
+      let upFn: ((keycode: number, modifiers?: HookModifierFlags) => void) | null =
+        null;
       let started = false;
 
       return {
@@ -142,6 +176,29 @@ export function createSharedElectronHookAdapter(): {
       return systemPreferences.isTrustedAccessibilityClient(false);
     },
   };
+}
+
+/**
+ * Probes live Windows physical/logical modifier states via GetAsyncKeyState so missed
+ * OS hook keyup events (across UAC/Alt+Tab) can never leave stuck modifiers.
+ */
+export function createWin32LiveModifiersReader(
+  platform = process.platform
+): (() => HookModifierFlags) | undefined {
+  if (platform !== "win32") return undefined;
+  try {
+    const user32 = koffi.load("user32.dll");
+    const getAsyncKeyState = user32.func("short __stdcall GetAsyncKeyState(int vKey)");
+    const isDown = (vk: number): boolean => (getAsyncKeyState(vk) & 0x8000) !== 0;
+    return () => ({
+      alt: isDown(0x12) || isDown(0xa4) || isDown(0xa5),
+      ctrl: isDown(0x11) || isDown(0xa2) || isDown(0xa3),
+      shift: isDown(0x10) || isDown(0xa0) || isDown(0xa1),
+      meta: isDown(0x5b) || isDown(0x5c),
+    });
+  } catch {
+    return undefined;
+  }
 }
 
 /**

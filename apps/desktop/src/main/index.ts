@@ -15,6 +15,7 @@ import { loadLocalEnv } from "./env.js";
 import {
   createElectronHotkeyService,
   createSharedElectronHookAdapter,
+  createWin32LiveModifiersReader,
 } from "./hotkey.js";
 import type { HotkeyService } from "./hotkey-service.js";
 import {
@@ -209,6 +210,7 @@ if (!hasSingleInstanceLock) {
       sharedHook.createConsumerAdapter(),
       {
         isAccessibilityTrusted: sharedHook.isAccessibilityTrusted,
+        getLiveModifiers: createWin32LiveModifiersReader(),
         onTrigger: ({ waitForModifiersReleased }) => {
           const anchor = electron.screen.getCursorScreenPoint();
           void samjhaoController?.handleHotkeyTrigger({
@@ -219,7 +221,9 @@ if (!hasSingleInstanceLock) {
               });
               return selectionReader.read({
                 activeWindow: targetWindow,
-                waitForModifiersReleased: () => waitForModifiersReleased(260),
+                waitForModifiersReleased: () => waitForModifiersReleased(850),
+                getHeldModifiers: () =>
+                  samjhaoHotkeyService?.getHeldModifierKeycodes() ?? [],
               });
             },
           });

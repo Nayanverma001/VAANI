@@ -60,7 +60,10 @@ describe("SelectionReader", () => {
     const result = await reader.read();
 
     expect(result).toEqual({ status: "empty", message: "Pehle text select karo" });
-    expect(taps).toEqual([{ code: 46, mods: [29] }]); // Ctrl + C
+    expect(taps).toEqual([
+      { code: 46, mods: [29] },
+      { code: 46, mods: [29] },
+    ]); // Initial Ctrl + C + one retry
     expect(clip.getCurrentSnapshot().rawItems).toEqual([{ image: richImage }]);
     expect(clip.getRestoredSnapshots()).toHaveLength(1);
   });
@@ -171,5 +174,47 @@ describe("SelectionReader", () => {
     expect(order).toEqual(["released", "copy"]);
     expect(taps).toEqual([{ code: 46, mods: [3675] }]); // Meta + C
     expect(result).toEqual({ status: "ok", text: "mac copied line", truncated: false });
+  });
+
+  it("retries copy once cleanly if first shortcut is delayed and releases held Alt first", async () => {
+    const events: string[] = [];
+    const clip = createFakeClipboard({ text: "prior", hasRichData: false });
+    let copyAttempts = 0;
+
+    const reader = new SelectionReader(
+      clip.adapter,
+      {
+        keyTap: () => {},
+        releaseModifiers: (codes) => {
+          events.push(`release:${codes.join(",")}`);
+        },
+        tapCombo: async (code, mods = []) => {
+          copyAttempts += 1;
+          events.push(`combo:${code}:${mods.join(",")}`);
+          if (copyAttempts === 2) {
+            clip.setText("Recovered paragraph on second attempt.");
+          }
+        },
+      },
+      "win32",
+      async () => {}
+    );
+
+    const result = await reader.read({
+      getHeldModifiers: () => [56], // LeftAlt still down
+    });
+
+    expect(result).toEqual({
+      status: "ok",
+      text: "Recovered paragraph on second attempt.",
+      truncated: false,
+    });
+    expect(events).toEqual([
+      "release:56",
+      "combo:46:29",
+      "release:56",
+      "combo:46:29",
+    ]);
+    expect(clip.getCurrentSnapshot().text).toBe("prior");
   });
 });

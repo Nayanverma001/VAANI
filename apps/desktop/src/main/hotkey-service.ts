@@ -33,9 +33,16 @@ export function resolveHotkeyCode(hotkeyName: string): number | undefined {
   return resolveHotkeyCodes(hotkeyName)[0];
 }
 
+export interface HookModifierFlags {
+  alt: boolean;
+  ctrl: boolean;
+  shift: boolean;
+  meta: boolean;
+}
+
 export interface GlobalHookAdapter {
-  onKeyDown(listener: (keycode: number) => void): void;
-  onKeyUp(listener: (keycode: number) => void): void;
+  onKeyDown(listener: (keycode: number, modifiers?: HookModifierFlags) => void): void;
+  onKeyUp(listener: (keycode: number, modifiers?: HookModifierFlags) => void): void;
   start(): void;
   stop(): void;
 }

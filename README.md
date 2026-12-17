@@ -165,7 +165,7 @@ pnpm dev
 ```bash
 pnpm typecheck   # Strict TypeScript checks across @flow/core and @flow/desktop
 pnpm lint        # ESLint across all workspace packages
-pnpm test        # Vitest unit & integration suite (core + desktop: 102 tests)
+pnpm test        # Vitest unit & integration suite (core + desktop: 105 tests)
 pnpm build       # Production tsc + electron-vite build
 pnpm eval        # Run local provider benchmark (uses real keys in .env if present)
 ```

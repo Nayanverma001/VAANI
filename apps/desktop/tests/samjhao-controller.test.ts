@@ -238,4 +238,56 @@ describe("SamjhaoController", () => {
     expect(host.visible).toBe(false);
     vi.useRealTimers();
   });
+
+  it("ignores concurrent hotkey triggers while selection reading is still running", async () => {
+    const host = createFakeHost();
+    let reads = 0;
+    let releaseRead!: () => void;
+
+    const controller = new SamjhaoController({
+      initialSettings: DEFAULT_APP_SETTINGS,
+      host,
+      getProviders: () => [
+        {
+          id: "gemini",
+          displayName: "Google Gemini",
+          async explainStream(_req, onDelta) {
+            onDelta("Ok", "Ok");
+            return {
+              text: "Ok",
+              providerId: "gemini",
+              providerName: "Google Gemini",
+              model: "gemini-2.5-flash-lite",
+              latencyMs: 5,
+            };
+          },
+        },
+      ],
+    });
+
+    const first = controller.handleHotkeyTrigger({
+      anchor: { x: 10, y: 10 },
+      readSelection: () => {
+        reads += 1;
+        return new Promise((resolve) => {
+          releaseRead = () =>
+            resolve({ status: "ok", text: "First selection", truncated: false });
+        });
+      },
+    });
+
+    // Second trigger arrives while first readSelection() is still waiting on clipboard
+    await controller.handleHotkeyTrigger({
+      anchor: { x: 20, y: 20 },
+      readSelection: async () => {
+        reads += 1;
+        return { status: "ok", text: "Concurrent collision", truncated: false };
+      },
+    });
+
+    expect(reads).toBe(1);
+    releaseRead();
+    await first;
+    expect(controller.getState().answer).toBe("Ok");
+  });
 });

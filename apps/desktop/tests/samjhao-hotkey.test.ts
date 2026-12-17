@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GlobalHookAdapter } from "../src/main/hotkey-service.js";
+import type { GlobalHookAdapter, HookModifierFlags } from "../src/main/hotkey-service.js";
 import {
   COMBO_KEYCODES,
   SamjhaoHotkeyService,
@@ -8,8 +8,8 @@ import {
 } from "../src/main/samjhao-hotkey-service.js";
 
 function createFakeHook() {
-  let down: ((keycode: number) => void) | null = null;
-  let up: ((keycode: number) => void) | null = null;
+  let down: ((keycode: number, modifiers?: HookModifierFlags) => void) | null = null;
+  let up: ((keycode: number, modifiers?: HookModifierFlags) => void) | null = null;
 
   const adapter: GlobalHookAdapter = {
     onKeyDown: (cb) => {
@@ -24,8 +24,8 @@ function createFakeHook() {
 
   return {
     adapter,
-    press: (keycode: number) => down?.(keycode),
-    release: (keycode: number) => up?.(keycode),
+    press: (keycode: number, modifiers?: HookModifierFlags) => down?.(keycode, modifiers),
+    release: (keycode: number, modifiers?: HookModifierFlags) => up?.(keycode, modifiers),
   };
 }
 
@@ -123,5 +123,41 @@ describe("SamjhaoHotkeyService", () => {
     fake.release(COMBO_KEYCODES.LeftShift);
     fake.release(COMBO_KEYCODES.LeftCtrl);
     expect(fired).toEqual(["Ctrl+Shift+E"]);
+  });
+
+  it("self-heals stale Ctrl key from OS modifier flags and honors live modifier polling", async () => {
+    const fake = createFakeHook();
+    const fired: string[] = [];
+    let liveAlt = true;
+    let releasedFn: ((ms?: number) => Promise<void>) | undefined;
+
+    const service = new SamjhaoHotkeyService(
+      { samjhaoEnabled: true, samjhaoHotkey: "Alt+Q", hotkey: "RightAlt" },
+      fake.adapter,
+      {
+        getLiveModifiers: () => ({
+          alt: liveAlt,
+          ctrl: false,
+          shift: false,
+          meta: false,
+        }),
+        onTrigger: (evt) => {
+          fired.push(evt.hotkey);
+          releasedFn = evt.waitForModifiersReleased;
+        },
+      }
+    );
+    service.start();
+
+    // Simulate a missed keyup for LeftCtrl across Alt+Tab/UAC, then user presses Alt+Q with live OS flags showing ctrl=false
+    fake.press(COMBO_KEYCODES.LeftCtrl);
+    fake.press(COMBO_KEYCODES.LeftAlt, { alt: true, ctrl: false, shift: false, meta: false });
+    fake.press(COMBO_KEYCODES.Q, { alt: true, ctrl: false, shift: false, meta: false });
+    expect(fired).toEqual(["Alt+Q"]);
+    expect(service.getHeldModifierKeycodes()).toEqual([COMBO_KEYCODES.LeftAlt]);
+
+    liveAlt = false;
+    await releasedFn!(250);
+    expect(service.getHeldModifierKeycodes()).toEqual([]);
   });
 });

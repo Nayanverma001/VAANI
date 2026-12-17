@@ -115,6 +115,7 @@ export class SamjhaoController {
   private activeAbort: AbortController | null = null;
   private autoHideTimer: ReturnType<typeof setTimeout> | null = null;
   private interactionPaused = false;
+  private isReadingSelection = false;
   private lastAnchor: ScreenPoint = { x: 400, y: 300 };
   private lastSourceText = "";
   private lastTruncated = false;
@@ -257,6 +258,7 @@ export class SamjhaoController {
     readSelection: () => Promise<SelectionReadResult>;
   }): Promise<void> {
     if (!this.settings.samjhaoEnabled) return;
+    if (this.isReadingSelection) return;
 
     // Pressing the Samjhao hotkey while the card is already visible closes it cleanly
     if (this.isCardOpen()) {
@@ -268,7 +270,13 @@ export class SamjhaoController {
     this.cancelInFlight();
     this.clearTimers();
 
-    const selection = await params.readSelection();
+    this.isReadingSelection = true;
+    let selection: SelectionReadResult;
+    try {
+      selection = await params.readSelection();
+    } finally {
+      this.isReadingSelection = false;
+    }
 
     if (selection.status === "empty") {
       this.lastSourceText = "";

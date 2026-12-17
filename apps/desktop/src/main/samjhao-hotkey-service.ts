@@ -1,5 +1,5 @@
 import type { AppSettings } from "@flow/core";
-import type { GlobalHookAdapter } from "./hotkey-service.js";
+import type { GlobalHookAdapter, HookModifierFlags } from "./hotkey-service.js";
 
 /**
  * Libuiohook numeric scan codes for modifier and Samjhao combo keys.
@@ -107,6 +107,7 @@ export class SamjhaoHotkeyService {
     private readonly hook: GlobalHookAdapter,
     private readonly callbacks: {
       isAccessibilityTrusted?: () => boolean;
+      getLiveModifiers?: () => HookModifierFlags;
       onTrigger: (event: SamjhaoTriggerEvent) => void;
     }
   ) {
@@ -117,8 +118,56 @@ export class SamjhaoHotkeyService {
       initialSettings.samjhaoHotkey
     );
 
-    this.hook.onKeyDown((keycode) => {
+    const reconcileFlags = (flags?: HookModifierFlags): void => {
+      if (!flags) return;
+      if (!flags.alt) {
+        this.pressedKeys.delete(COMBO_KEYCODES.LeftAlt);
+        this.pressedKeys.delete(COMBO_KEYCODES.RightAlt);
+      }
+      if (!flags.ctrl) {
+        this.pressedKeys.delete(COMBO_KEYCODES.LeftCtrl);
+        this.pressedKeys.delete(COMBO_KEYCODES.RightCtrl);
+      }
+      if (!flags.shift) {
+        this.pressedKeys.delete(COMBO_KEYCODES.LeftShift);
+        this.pressedKeys.delete(COMBO_KEYCODES.RightShift);
+      }
+      if (!flags.meta) {
+        this.pressedKeys.delete(COMBO_KEYCODES.LeftMeta);
+        this.pressedKeys.delete(COMBO_KEYCODES.RightMeta);
+      }
+    };
+
+    const resolveModifiersState = (flags?: HookModifierFlags): HookModifierFlags => {
+      const live = this.callbacks.getLiveModifiers?.();
+      if (live) {
+        reconcileFlags(live);
+        return live;
+      }
+      reconcileFlags(flags);
+      return {
+        alt:
+          Boolean(flags?.alt) ||
+          this.pressedKeys.has(COMBO_KEYCODES.LeftAlt) ||
+          this.pressedKeys.has(COMBO_KEYCODES.RightAlt),
+        ctrl:
+          Boolean(flags?.ctrl) ||
+          this.pressedKeys.has(COMBO_KEYCODES.LeftCtrl) ||
+          this.pressedKeys.has(COMBO_KEYCODES.RightCtrl),
+        shift:
+          Boolean(flags?.shift) ||
+          this.pressedKeys.has(COMBO_KEYCODES.LeftShift) ||
+          this.pressedKeys.has(COMBO_KEYCODES.RightShift),
+        meta:
+          Boolean(flags?.meta) ||
+          this.pressedKeys.has(COMBO_KEYCODES.LeftMeta) ||
+          this.pressedKeys.has(COMBO_KEYCODES.RightMeta),
+      };
+    };
+
+    this.hook.onKeyDown((keycode, modifiers) => {
       this.pressedKeys.add(keycode);
+      const state = resolveModifiersState(modifiers);
 
       if (!this.enabled || !this.spec) {
         return;
@@ -128,24 +177,11 @@ export class SamjhaoHotkeyService {
         return;
       }
 
-      const altHeld =
-        this.pressedKeys.has(COMBO_KEYCODES.LeftAlt) ||
-        this.pressedKeys.has(COMBO_KEYCODES.RightAlt);
-      const ctrlHeld =
-        this.pressedKeys.has(COMBO_KEYCODES.LeftCtrl) ||
-        this.pressedKeys.has(COMBO_KEYCODES.RightCtrl);
-      const shiftHeld =
-        this.pressedKeys.has(COMBO_KEYCODES.LeftShift) ||
-        this.pressedKeys.has(COMBO_KEYCODES.RightShift);
-      const metaHeld =
-        this.pressedKeys.has(COMBO_KEYCODES.LeftMeta) ||
-        this.pressedKeys.has(COMBO_KEYCODES.RightMeta);
-
       if (
-        altHeld === this.spec.requireAlt &&
-        ctrlHeld === this.spec.requireCtrl &&
-        shiftHeld === this.spec.requireShift &&
-        !metaHeld
+        state.alt === this.spec.requireAlt &&
+        state.ctrl === this.spec.requireCtrl &&
+        state.shift === this.spec.requireShift &&
+        !state.meta
       ) {
         this.triggerLatched = true;
         const hotkey = this.spec.hotkey;
@@ -157,8 +193,9 @@ export class SamjhaoHotkeyService {
       }
     });
 
-    this.hook.onKeyUp((keycode) => {
+    this.hook.onKeyUp((keycode, modifiers) => {
       this.pressedKeys.delete(keycode);
+      reconcileFlags(modifiers);
       if (this.spec && keycode === this.spec.triggerKeycode) {
         this.triggerLatched = false;
       }
@@ -173,32 +210,113 @@ export class SamjhaoHotkeyService {
   }
 
   private hasHeldModifiers(): boolean {
+    const live = this.callbacks.getLiveModifiers?.();
+    if (live) {
+      if (!live.alt && !live.ctrl && !live.shift && !live.meta) {
+        return false;
+      }
+      return true;
+    }
+
     return (
       this.pressedKeys.has(COMBO_KEYCODES.LeftAlt) ||
       this.pressedKeys.has(COMBO_KEYCODES.RightAlt) ||
       this.pressedKeys.has(COMBO_KEYCODES.LeftCtrl) ||
       this.pressedKeys.has(COMBO_KEYCODES.RightCtrl) ||
       this.pressedKeys.has(COMBO_KEYCODES.LeftShift) ||
-      this.pressedKeys.has(COMBO_KEYCODES.RightShift)
+      this.pressedKeys.has(COMBO_KEYCODES.RightShift) ||
+      this.pressedKeys.has(COMBO_KEYCODES.LeftMeta) ||
+      this.pressedKeys.has(COMBO_KEYCODES.RightMeta)
     );
   }
 
-  waitForModifiersReleased(timeoutMs = 260): Promise<void> {
+  /**
+   * Returns any modifier keycodes currently held so a copy operation can release
+   * lingering user-held Alt/Shift keys rather than accidentally firing Ctrl+Alt+C.
+   */
+  getHeldModifierKeycodes(): number[] {
+    const live = this.callbacks.getLiveModifiers?.();
+    if (live) {
+      const codes: number[] = [];
+      if (live.alt) {
+        const hadLeft = this.pressedKeys.has(COMBO_KEYCODES.LeftAlt);
+        const hadRight = this.pressedKeys.has(COMBO_KEYCODES.RightAlt);
+        if (hadLeft) codes.push(COMBO_KEYCODES.LeftAlt);
+        if (hadRight) codes.push(COMBO_KEYCODES.RightAlt);
+        if (!hadLeft && !hadRight) {
+          codes.push(COMBO_KEYCODES.LeftAlt, COMBO_KEYCODES.RightAlt);
+        }
+      }
+      if (live.ctrl) {
+        const hadLeft = this.pressedKeys.has(COMBO_KEYCODES.LeftCtrl);
+        const hadRight = this.pressedKeys.has(COMBO_KEYCODES.RightCtrl);
+        if (hadLeft) codes.push(COMBO_KEYCODES.LeftCtrl);
+        if (hadRight) codes.push(COMBO_KEYCODES.RightCtrl);
+        if (!hadLeft && !hadRight) {
+          codes.push(COMBO_KEYCODES.LeftCtrl, COMBO_KEYCODES.RightCtrl);
+        }
+      }
+      if (live.shift) {
+        const hadLeft = this.pressedKeys.has(COMBO_KEYCODES.LeftShift);
+        const hadRight = this.pressedKeys.has(COMBO_KEYCODES.RightShift);
+        if (hadLeft) codes.push(COMBO_KEYCODES.LeftShift);
+        if (hadRight) codes.push(COMBO_KEYCODES.RightShift);
+        if (!hadLeft && !hadRight) {
+          codes.push(COMBO_KEYCODES.LeftShift, COMBO_KEYCODES.RightShift);
+        }
+      }
+      if (live.meta) {
+        codes.push(COMBO_KEYCODES.LeftMeta, COMBO_KEYCODES.RightMeta);
+      }
+      return codes;
+    }
+
+    const fallback: number[] = [];
+    for (const code of [
+      COMBO_KEYCODES.LeftAlt,
+      COMBO_KEYCODES.RightAlt,
+      COMBO_KEYCODES.LeftCtrl,
+      COMBO_KEYCODES.RightCtrl,
+      COMBO_KEYCODES.LeftShift,
+      COMBO_KEYCODES.RightShift,
+      COMBO_KEYCODES.LeftMeta,
+      COMBO_KEYCODES.RightMeta,
+    ]) {
+      if (this.pressedKeys.has(code)) {
+        fallback.push(code);
+      }
+    }
+    return fallback;
+  }
+
+  waitForModifiersReleased(timeoutMs = 800): Promise<void> {
     if (!this.hasHeldModifiers() || timeoutMs <= 0) {
       return Promise.resolve();
     }
 
     return new Promise((resolve) => {
       let timer: ReturnType<typeof setTimeout> | null = null;
+      let pollTimer: ReturnType<typeof setInterval> | null = null;
       const done = (): void => {
         if (timer) {
           clearTimeout(timer);
           timer = null;
         }
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
         this.releaseWaiters.delete(done);
         resolve();
       };
       this.releaseWaiters.add(done);
+      if (this.callbacks.getLiveModifiers) {
+        pollTimer = setInterval(() => {
+          if (!this.hasHeldModifiers()) {
+            done();
+          }
+        }, 20);
+      }
       timer = setTimeout(done, timeoutMs);
     });
   }

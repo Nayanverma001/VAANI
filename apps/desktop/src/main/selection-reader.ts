@@ -11,9 +11,10 @@ const KEY = {
   C: 46,
 } as const;
 
-const COPY_SETTLE_MS = 25;
+const COPY_SETTLE_MS = 35;
 const COPY_POLL_INTERVAL_MS = 25;
-const COPY_POLL_MAX_MS = 300;
+const COPY_POLL_MAX_MS = 450;
+const RETRY_POLL_MAX_MS = 350;
 
 /**
  * Known password managers and credential vaults where Samjhao must never copy or read selections.
@@ -73,6 +74,7 @@ export type SelectionReadResult =
 export interface ReadSelectionOptions {
   activeWindow?: ActiveWindowInfo;
   waitForModifiersReleased?: () => Promise<void>;
+  getHeldModifiers?: () => number[];
 }
 
 /**
@@ -121,19 +123,49 @@ export class SelectionReader {
       await this.delayFn(COPY_SETTLE_MS);
 
       const copyModifier = this.platform === "darwin" ? KEY.Meta : KEY.Ctrl;
-      this.keyboard.keyTap(KEY.C, [copyModifier]);
+
+      const releaseLingeringModifiers = async (): Promise<void> => {
+        const held = options.getHeldModifiers?.() ?? [];
+        if (held.length > 0 && this.keyboard.releaseModifiers) {
+          this.keyboard.releaseModifiers(held);
+          await this.delayFn(18);
+        }
+      };
+
+      const dispatchCopy = async (): Promise<void> => {
+        await releaseLingeringModifiers();
+        if (this.keyboard.tapCombo) {
+          await this.keyboard.tapCombo(KEY.C, [copyModifier]);
+        } else {
+          this.keyboard.keyTap(KEY.C, [copyModifier]);
+        }
+      };
+
+      const pollForClipboardChange = async (
+        initialDelayMs: number,
+        maxPollMs: number
+      ): Promise<string> => {
+        await this.delayFn(initialDelayMs);
+        let elapsed = 0;
+        let current = await this.clipboard.readText();
+        while (current === sentinel && elapsed < maxPollMs) {
+          await this.delayFn(COPY_POLL_INTERVAL_MS);
+          elapsed += COPY_POLL_INTERVAL_MS;
+          current = await this.clipboard.readText();
+        }
+        return current;
+      };
 
       const appTimings = resolveAppPasteTimings(options.activeWindow?.appName);
-      const initialWait = Math.min(70, Math.max(25, appTimings.settleMs));
-      await this.delayFn(initialWait);
+      const initialWait = Math.min(80, Math.max(30, appTimings.settleMs));
 
-      let elapsed = 0;
-      let capturedText = await this.clipboard.readText();
+      await dispatchCopy();
+      let capturedText = await pollForClipboardChange(initialWait, COPY_POLL_MAX_MS);
 
-      while (capturedText === sentinel && elapsed < COPY_POLL_MAX_MS) {
-        await this.delayFn(COPY_POLL_INTERVAL_MS);
-        elapsed += COPY_POLL_INTERVAL_MS;
-        capturedText = await this.clipboard.readText();
+      // Slow browser tabs or just-refocused windows occasionally drop the first shortcut; retry once cleanly.
+      if (capturedText === sentinel) {
+        await dispatchCopy();
+        capturedText = await pollForClipboardChange(50, RETRY_POLL_MAX_MS);
       }
 
       if (capturedText === sentinel) {

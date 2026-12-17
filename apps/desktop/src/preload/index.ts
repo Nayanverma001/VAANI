@@ -209,6 +209,8 @@ const flowApi: FlowDesktopApi = {
     ),
   setMeetingVoiceControls: (controls: { muted?: boolean; volume?: number }) =>
     ipcRenderer.invoke(IPC_CHANNELS.MEETING_SET_VOICE_CONTROLS, controls),
+  setMeetingCloningConsent: (accepted: boolean) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MEETING_SET_CLONING_CONSENT, accepted),
   reportMeetingCatchingUp: (droppedCount: number) => {
     ipcRenderer.send(IPC_CHANNELS.MEETING_NOTIFY_CATCHING_UP, droppedCount);
   },

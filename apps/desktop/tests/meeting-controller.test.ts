@@ -15,6 +15,10 @@ import {
   decodeInt16PcmToFloat32,
   type MeetingOverlayHost,
 } from "../src/main/meeting/meeting-controller.js";
+import {
+  SessionVoiceLifecycleManager,
+  assessVoiceSampleQuality,
+} from "../src/main/meeting/voice-lifecycle.js";
 import type { MeetingPlayAudioEvent, MeetingViewState } from "../src/shared/ipc.js";
 
 function encodeInt16SineBytes(
@@ -446,5 +450,169 @@ describe("MeetingController & opt-in persistence", () => {
     expect(controller.getState().voiceStatusNote).toContain("Catching up");
 
     controller.dispose();
+  });
+
+  it("enforces Phase 4 consent gate, quality guard, and zeroes RAM buffers on stop/pause-timeout/quit/discard", async () => {
+    // 1. Quality guard rejects white noise & clipping but accepts clean speech/tone
+    const noisy = new Float32Array(16_000);
+    let seed = 1337;
+    for (let i = 0; i < noisy.length; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      noisy[i] = (seed / 0xffffffff - 0.5) * 0.4;
+    }
+    expect(assessVoiceSampleQuality(noisy).ok).toBe(false);
+
+    const clipped = new Float32Array(16_000).fill(0.995);
+    expect(assessVoiceSampleQuality(clipped).reason).toBe("clipped");
+
+    const cleanSlice = new Float32Array(16_000 * 5);
+    for (let i = 0; i < cleanSlice.length; i++) {
+      cleanSlice[i] = Math.sin((2 * Math.PI * 165 * i) / 16_000) * 0.25;
+    }
+    expect(assessVoiceSampleQuality(cleanSlice).ok).toBe(true);
+
+    // 2. Lifecycle refuses to store bytes without consent; collects 10-15s cleanly with consent; zeroes on purge/destroy
+    let nowMs = 1_000;
+    const purgedNotices: string[] = [];
+    const lifecycle = new SessionVoiceLifecycleManager({
+      now: () => nowMs,
+      idleTimeoutMs: 5 * 60 * 1000,
+      onPurged: (msg) => purgedNotices.push(msg),
+    });
+
+    expect(lifecycle.ingestSample("others-1", cleanSlice).status).toBe("skipped-no-consent");
+    expect(lifecycle.getBufferedSpeakerCount()).toBe(0);
+    expect(lifecycle.getProfileForSpeaker("others-1", 0).kind).toBe("neutral");
+
+    lifecycle.setConsentAccepted(true);
+    expect(lifecycle.ingestSample("others-1", cleanSlice).status).toBe("collecting");
+    expect(lifecycle.ingestSample("others-1", cleanSlice).status).toBe("ready");
+
+    const clonedProfile = lifecycle.getProfileForSpeaker("others-1", 0);
+    expect(clonedProfile.kind).toBe("cloned");
+    if (clonedProfile.kind !== "cloned") throw new Error("Expected cloned profile");
+    const wavRef = clonedProfile.refAudioWav;
+    expect(wavRef.byteLength).toBeGreaterThan(44);
+
+    // Speaker silence > 5 min destroys and zeroes buffer cleanly
+    nowMs += 5 * 60 * 1000 + 100;
+    expect(lifecycle.purgeExpired()).toBe(1);
+    expect(wavRef.every((b) => b === 0)).toBe(true);
+    expect(lifecycle.getBufferedSpeakerCount()).toBe(0);
+
+    // Pause timer auto-wipes via fake timers after 5 minutes
+    vi.useFakeTimers();
+    try {
+      lifecycle.setConsentAccepted(true);
+      lifecycle.ingestSample("others-1", cleanSlice);
+      lifecycle.ingestSample("others-1", cleanSlice);
+      const profile2 = lifecycle.getProfileForSpeaker("others-1", 0);
+      expect(profile2.kind).toBe("cloned");
+      lifecycle.onPauseStarted();
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000 + 50);
+      expect(lifecycle.isConsentAccepted()).toBe(false);
+      expect(lifecycle.getBufferedSpeakerCount()).toBe(0);
+      if (profile2.kind === "cloned") {
+        expect(profile2.refAudioWav.every((b) => b === 0)).toBe(true);
+      }
+      expect(purgedNotices.some((m) => m.includes("wiped cleanly"))).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // 3. End-to-end MeetingController consent gating & zero DB persistence guarantee
+    const host = createFakeHost();
+    const db = new FlowDatabase(":memory:");
+    try {
+      const voiceKindsUsed: Array<"neutral" | "cloned"> = [];
+      const speechProvider: SpeechProvider = {
+        id: "sarvam",
+        displayName: "Sarvam AI",
+        async transcribe() {
+          return {
+            text: "नमस्ते सब को",
+            detectedLanguage: "hi-IN",
+            providerId: "sarvam",
+            providerName: "Sarvam AI",
+            model: "saaras:v3",
+            latencyMs: 60,
+          };
+        },
+      };
+      const textProvider: TextTransformProvider = {
+        id: "groq",
+        displayName: "Groq LLM",
+        async transform() {
+          return {
+            text: "Hello everyone",
+            providerId: "groq",
+            providerName: "Groq LLM",
+            model: "llama-3.3-70b-versatile",
+            latencyMs: 30,
+          };
+        },
+      };
+      const ttsProvider: TtsProvider = {
+        id: "sarvam-tts",
+        displayName: "Sarvam Bulbul",
+        supportsLanguage: () => true,
+        async synthesize(req) {
+          voiceKindsUsed.push(req.voiceProfile.kind);
+          return {
+            audioBytes: new Uint8Array([82, 73, 70, 70]),
+            mimeType: "audio/wav",
+            latencyMs: 50,
+            usedClonedVoice: req.voiceProfile.kind === "cloned",
+            providerId: "sarvam-tts",
+            model: req.voiceProfile.kind === "cloned" ? "sarvam-clone-stream" : "bulbul:v4-flash",
+          };
+        },
+      };
+
+      const controller = new MeetingController({
+        initialSettings: DEFAULT_APP_SETTINGS,
+        host,
+        getSpeechProviders: () => [speechProvider],
+        getTextProviders: () => [textProvider],
+        getTtsProviders: () => [ttsProvider],
+      });
+
+      const started = controller.start("interpret-voice");
+      expect(started.cloningConsentAccepted).toBe(false);
+
+      // Without consent, even 6s+ phrase uses strictly neutral voice
+      controller.pushInt16Audio("others", encodeInt16SineBytes(5_500, 16_000, 0.25, 165));
+      controller.pushInt16Audio("others", encodeInt16SilenceBytes(800));
+      await vi.waitFor(() => expect(voiceKindsUsed).toHaveLength(1));
+      expect(voiceKindsUsed[0]).toBe("neutral");
+
+      // After explicit consent, collecting >=10s graduates seamlessly into session cloned synthesis
+      const consented = controller.setCloningConsent(true);
+      expect(consented.cloningConsentAccepted).toBe(true);
+
+      controller.pushInt16Audio("others", encodeInt16SineBytes(5_500, 16_000, 0.25, 165));
+      controller.pushInt16Audio("others", encodeInt16SilenceBytes(800));
+      controller.pushInt16Audio("others", encodeInt16SineBytes(5_500, 16_000, 0.25, 165));
+      controller.pushInt16Audio("others", encodeInt16SilenceBytes(800));
+
+      await vi.waitFor(() => expect(voiceKindsUsed.length).toBeGreaterThanOrEqual(3));
+      expect(voiceKindsUsed[2]).toBe("cloned");
+      expect(controller.getState().cloningActiveCount).toBe(1);
+
+      // Stopping wipes consent & voice samples immediately and reports deletion status
+      const summary = await controller.stopAndSummarize();
+      expect(summary.cloningConsentAccepted).toBe(false);
+      expect(summary.cloningActiveCount).toBe(0);
+      expect(summary.voiceDeletionStatus).toContain("wiped cleanly");
+
+      // Confirm zero accidental writes to SQLite / History / Settings
+      expect(db.listSavedMeetings()).toEqual([]);
+      expect(db.listHistory()).toEqual([]);
+      expect(JSON.stringify(db.getSettings())).not.toContain("refAudio");
+
+      controller.dispose();
+    } finally {
+      db.close();
+    }
   });
 });

@@ -490,4 +490,59 @@ describe("Phase 3 neutral TTS synthesis & FIFO playback queue", () => {
     expect(staleItem.audioBytes.every((b) => b === 0)).toBe(true);
     expect(freshItem.audioBytes.every((b) => b === 0)).toBe(true);
   });
+
+  it("streams inline cloned voice via multipart/form-data without persistent ID and falls back cleanly on clone failure", async () => {
+    let seenUrl = "";
+    let seenText = "";
+    let seenHasRefAudio = false;
+    const rawWav = new Uint8Array(64);
+    rawWav.set([82, 73, 70, 70, 9, 9, 9, 9]);
+    const standardWavB64 = Buffer.from([82, 73, 70, 70, 1, 2]).toString("base64");
+
+    const fetchSuccess: typeof fetch = async (url, init) => {
+      seenUrl = String(url);
+      if (init?.body instanceof FormData) {
+        seenText = String(init.body.get("text") ?? "");
+        seenHasRefAudio = init.body.get("ref_audio") instanceof Blob;
+      }
+      return new Response(rawWav, { status: 200 });
+    };
+
+    const ttsOk = new SarvamTtsProvider({ apiKey: "sarvam-key", fetchFn: fetchSuccess });
+    const cloneRes = await ttsOk.synthesize({
+      text: "Namaste dosto",
+      targetLanguage: "hi",
+      voiceProfile: {
+        kind: "cloned",
+        refAudioWav: rawWav,
+        sampleDurationMs: 11_000,
+        speakerNameFallback: "shubh_enhi_ads",
+      },
+    });
+    expect(seenUrl).toContain("/voices/clone/stream");
+    expect(seenHasRefAudio).toBe(true);
+    expect(seenText).toBe("Namaste dosto");
+    expect(cloneRes.usedClonedVoice).toBe(true);
+    expect(cloneRes.model).toBe("sarvam-clone-stream");
+
+    const fetchFallback: typeof fetch = async (url) => {
+      if (String(url).includes("/voices/clone/stream")) {
+        return new Response("clone unavailable", { status: 403 });
+      }
+      return new Response(JSON.stringify({ audios: [standardWavB64] }), { status: 200 });
+    };
+    const ttsFallback = new SarvamTtsProvider({ apiKey: "sarvam-key", fetchFn: fetchFallback });
+    const fallbackRes = await ttsFallback.synthesize({
+      text: "Hello everyone",
+      targetLanguage: "en",
+      voiceProfile: {
+        kind: "cloned",
+        refAudioWav: rawWav,
+        sampleDurationMs: 11_000,
+        speakerNameFallback: "shubh_enhi_ads",
+      },
+    });
+    expect(fallbackRes.usedClonedVoice).toBe(false);
+    expect(fallbackRes.fallbackNotice).toContain("neutral voice");
+  });
 });

@@ -5,7 +5,6 @@ import {
   ProviderError,
   interpretSegmentWithFallback,
   resolveEffectiveMeetingOutput,
-  selectNeutralSpeakerForSlot,
   summarizeMeetingWithFallback,
   transcribeWithFallback,
   type AppSettings,
@@ -20,6 +19,7 @@ import {
 } from "@flow/core";
 import type { MeetingPlayAudioEvent, MeetingViewState } from "../../shared/ipc.js";
 import type { NativeLoopbackAdapter } from "./audio-loopback.js";
+import { SessionVoiceLifecycleManager } from "./voice-lifecycle.js";
 
 export function decodeInt16PcmToFloat32(bytes: Uint8Array): Float32Array {
   const sampleCount = Math.floor(bytes.byteLength / 2);
@@ -75,12 +75,14 @@ export class MeetingController {
   private readonly meSegmenter = new MeetingAudioSegmenter({ track: "me" });
   private readonly othersSegmenter = new MeetingAudioSegmenter({ track: "others" });
   private readonly diarizer = new AcousticSpeakerDiarizer();
+  private readonly voiceLifecycle: SessionVoiceLifecycleManager;
   private collapsed = false;
   private loopbackMode: "native-pid-excluded" | "renderer-display-media" =
     "renderer-display-media";
   private voiceMuted = false;
   private voiceVolume = 0.9;
   private voiceStatusNote: string | undefined;
+  private voiceDeletionStatus: string | undefined;
   private catchingUpCount = 0;
   private savedRecordId: string | undefined;
   private queue: Promise<void> = Promise.resolve();
@@ -88,6 +90,14 @@ export class MeetingController {
 
   constructor(private readonly deps: MeetingControllerDeps) {
     this.settings = { ...deps.initialSettings };
+    this.voiceLifecycle = new SessionVoiceLifecycleManager({
+      onPurged: (msg) => {
+        if (!this.disposed) {
+          this.voiceDeletionStatus = msg;
+          this.emit();
+        }
+      },
+    });
   }
 
   private refreshVoiceAvailability(mode: MeetingMode, targetLanguage: string): void {
@@ -117,7 +127,12 @@ export class MeetingController {
       loopbackMode: this.loopbackMode,
       voiceMuted: this.voiceMuted,
       voiceVolume: this.voiceVolume,
+      cloningConsentAccepted: this.voiceLifecycle.isConsentAccepted(),
+      cloningActiveCount: this.voiceLifecycle.getActiveClonedSpeakerCount(),
       ...(this.voiceStatusNote ? { voiceStatusNote: this.voiceStatusNote } : {}),
+      ...(this.voiceDeletionStatus
+        ? { voiceDeletionStatus: this.voiceDeletionStatus }
+        : {}),
       catchingUpCount: this.catchingUpCount,
       ...(this.savedRecordId ? { savedRecordId: this.savedRecordId } : {}),
       theme: this.settings.theme,
@@ -147,9 +162,11 @@ export class MeetingController {
     this.meSegmenter.reset();
     this.othersSegmenter.reset();
     this.diarizer.reset();
+    this.voiceLifecycle.destroyAll();
     this.collapsed = false;
     this.savedRecordId = undefined;
     this.voiceMuted = false;
+    this.voiceDeletionStatus = undefined;
     this.catchingUpCount = 0;
     this.refreshVoiceAvailability(chosenMode, resolved.outputLanguage);
 
@@ -187,6 +204,7 @@ export class MeetingController {
     if (current.status === "live") {
       this.flushSegmenter(this.meSegmenter);
       this.flushSegmenter(this.othersSegmenter);
+      this.voiceLifecycle.onPauseStarted();
       this.session.setStatus("paused");
       return this.emit();
     }
@@ -196,6 +214,7 @@ export class MeetingController {
   resume(): MeetingViewState {
     const current = this.session.getSnapshot();
     if (current.status === "paused") {
+      this.voiceLifecycle.onResume();
       this.session.setStatus("live");
       return this.emit();
     }
@@ -267,6 +286,21 @@ export class MeetingController {
         phrase.track === "me"
           ? "me"
           : this.diarizer.identifySpeaker(phrase.pcmSamples);
+
+      if (
+        latestSnap.mode === "interpret-voice" &&
+        phrase.track === "others" &&
+        this.voiceLifecycle.isConsentAccepted()
+      ) {
+        const ingest = this.voiceLifecycle.ingestSample(speakerId, phrase.pcmSamples);
+        if (
+          ingest.status === "rejected-quality" &&
+          this.voiceLifecycle.hasQualityWarning(speakerId)
+        ) {
+          this.voiceStatusNote =
+            "Audio noisy or unclear for cloning — using neutral voice.";
+        }
+      }
 
       let translatedText: string | undefined;
       let skippedTranslation = false;
@@ -352,17 +386,21 @@ export class MeetingController {
     );
 
     try {
+      const voiceProfile = this.voiceLifecycle.getProfileForSpeaker(
+        params.speakerId,
+        slotIndex
+      );
       const synthesized = await provider.synthesize({
         text: params.text,
         targetLanguage: params.targetLanguage,
         outputScript: params.outputScript,
-        voiceProfile: {
-          kind: "neutral",
-          speakerName: selectNeutralSpeakerForSlot(slotIndex, "bulbul:v4-flash"),
-          v3FallbackSpeaker: selectNeutralSpeakerForSlot(slotIndex, "bulbul:v3"),
-          model: "bulbul:v4-flash",
-        },
+        voiceProfile,
       });
+
+      if (synthesized.fallbackNotice) {
+        this.voiceStatusNote = synthesized.fallbackNotice;
+        this.emit();
+      }
 
       if (this.disposed || this.voiceMuted || this.session.getSnapshot().status !== "live") {
         synthesized.audioBytes.fill(0);
@@ -403,6 +441,11 @@ export class MeetingController {
     this.emit();
 
     await this.queue;
+
+    const destroyed = this.voiceLifecycle.destroyAll();
+    if (destroyed.message) {
+      this.voiceDeletionStatus = destroyed.message;
+    }
 
     const readySnap = this.session.getSnapshot();
     const summaryRes = await summarizeMeetingWithFallback(
@@ -450,6 +493,19 @@ export class MeetingController {
     return this.emit();
   }
 
+  setCloningConsent(accepted: boolean): MeetingViewState {
+    this.voiceLifecycle.setConsentAccepted(accepted);
+    if (accepted) {
+      this.voiceDeletionStatus = undefined;
+      this.voiceStatusNote =
+        "Session voice cloning enabled (collecting 10–15 s clean speech per speaker).";
+    } else {
+      this.voiceStatusNote =
+        "Using neutral voices — temporary cloning buffers cleared.";
+    }
+    return this.emit();
+  }
+
   reportCatchingUp(droppedCount: number): void {
     this.catchingUpCount += droppedCount;
     this.voiceStatusNote = `Catching up — skipped ${this.catchingUpCount} older voice ${this.catchingUpCount === 1 ? "phrase" : "phrases"}.`;
@@ -475,9 +531,11 @@ export class MeetingController {
     this.meSegmenter.reset();
     this.othersSegmenter.reset();
     this.diarizer.reset();
+    const destroyed = this.voiceLifecycle.destroyAll();
     this.savedRecordId = undefined;
     this.collapsed = false;
     this.voiceStatusNote = undefined;
+    this.voiceDeletionStatus = destroyed.message;
     this.catchingUpCount = 0;
     this.session.clear();
     this.deps.host.hide();
@@ -487,6 +545,7 @@ export class MeetingController {
   dispose(): void {
     this.disposed = true;
     this.deps.loopbackAdapter?.stop();
+    this.voiceLifecycle.destroyAll();
     this.meSegmenter.reset();
     this.othersSegmenter.reset();
     this.diarizer.reset();

@@ -30,6 +30,8 @@ const INITIAL_OVERLAY_STATE: MeetingViewState = {
   loopbackMode: "renderer-display-media",
   voiceMuted: false,
   voiceVolume: 0.9,
+  cloningConsentAccepted: false,
+  cloningActiveCount: 0,
   catchingUpCount: 0,
   theme: DEFAULT_APP_SETTINGS.theme,
   fontStyle: DEFAULT_APP_SETTINGS.fontStyle,
@@ -207,6 +209,21 @@ export function MeetingOverlay() {
                   }}
                 >
                   delay: {delaySec} s
+                </span>
+              )}
+              {state.mode === "interpret-voice" && !state.voiceMuted && (
+                <span
+                  className="rounded px-1.5 py-0.5 text-[10px]"
+                  style={{
+                    backgroundColor: state.cloningConsentAccepted
+                      ? "var(--accent-soft)"
+                      : "var(--surface-2)",
+                    color: state.cloningConsentAccepted ? "var(--text)" : "var(--muted)",
+                  }}
+                >
+                  {state.cloningConsentAccepted && state.cloningActiveCount > 0
+                    ? "Interpreted voice (AI)"
+                    : "Neutral voice"}
                 </span>
               )}
             </div>

@@ -24,6 +24,8 @@ const INITIAL_MEETING_STATE: MeetingViewState = {
   loopbackMode: "renderer-display-media",
   voiceMuted: false,
   voiceVolume: 0.9,
+  cloningConsentAccepted: false,
+  cloningActiveCount: 0,
   catchingUpCount: 0,
   theme: DEFAULT_APP_SETTINGS.theme,
   fontStyle: DEFAULT_APP_SETTINGS.fontStyle,
@@ -44,6 +46,7 @@ export interface MeetingSessionHandle {
   toggleImportant: (segmentId?: string) => Promise<void>;
   renameSpeaker: (speakerId: string, name: string) => Promise<void>;
   setVoiceControls: (controls: { muted?: boolean; volume?: number }) => Promise<void>;
+  setCloningConsent: (accepted: boolean) => Promise<void>;
   saveNotes: () => Promise<SavedMeetingRecord | undefined>;
   deleteSavedNote: (id: string) => Promise<void>;
   refreshSavedMeetings: () => Promise<void>;
@@ -224,6 +227,10 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
     []
   );
 
+  const setCloningConsent = useCallback(async (accepted: boolean) => {
+    await window.flowApi.setMeetingCloningConsent(accepted);
+  }, []);
+
   const saveNotes = useCallback(async () => {
     const saved = await window.flowApi.saveMeetingRecord();
     if (saved) {
@@ -253,6 +260,7 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
     toggleImportant,
     renameSpeaker,
     setVoiceControls,
+    setCloningConsent,
     saveNotes,
     deleteSavedNote,
     refreshSavedMeetings,

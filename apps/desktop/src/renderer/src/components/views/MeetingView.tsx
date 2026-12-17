@@ -12,6 +12,7 @@ import {
   Play,
   Radio,
   Search,
+  ShieldCheck,
   Square,
   Star,
   Trash2,
@@ -56,6 +57,7 @@ export function MeetingView({
   const [speakerDraft, setSpeakerDraft] = useState("");
   const [exportStatus, setExportStatus] = useState("");
   const [openedSaved, setOpenedSaved] = useState<SavedMeetingRecord | null>(null);
+  const [consentPromptOpen, setConsentPromptOpen] = useState(false);
 
   const selectedLang = findLanguageByCode(settings.meetingOutputLanguage);
   const canUseRoman =
@@ -192,6 +194,30 @@ export function MeetingView({
                   }
                   className="h-1 w-16 cursor-pointer accent-[var(--accent)]"
                 />
+                <span className="text-[10px]" style={{ color: "var(--muted)" }}>
+                  {state.cloningConsentAccepted && state.cloningActiveCount > 0
+                    ? "Interpreted voice (AI)"
+                    : "Neutral voice"}
+                </span>
+                {state.cloningConsentAccepted ? (
+                  <button
+                    type="button"
+                    onClick={() => void meeting.setCloningConsent(false)}
+                    className="cursor-pointer rounded px-1.5 py-0.5 text-[10px] hover:bg-[var(--surface-2)]"
+                    style={{ color: "var(--accent)" }}
+                  >
+                    Use neutral
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConsentPromptOpen(true)}
+                    className="cursor-pointer rounded px-1.5 py-0.5 text-[10px] hover:bg-[var(--surface-2)]"
+                    style={{ color: "var(--accent)" }}
+                  >
+                    AI clone...
+                  </button>
+                )}
               </div>
             )}
 
@@ -219,7 +245,7 @@ export function MeetingView({
         )}
       </div>
 
-      {(captureWarning || captureError || state.errorMessage || state.voiceStatusNote || exportStatus) && (
+      {(captureWarning || captureError || state.errorMessage || state.voiceStatusNote || state.voiceDeletionStatus || exportStatus) && (
         <div
           className="vaani-glass flex items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs"
           style={{ borderColor: captureError || state.errorMessage ? "var(--danger)" : "var(--border-subtle)" }}
@@ -227,7 +253,7 @@ export function MeetingView({
           <span className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" style={{ color: "var(--accent)" }} />
             <span>
-              {captureError || state.errorMessage || state.voiceStatusNote || captureWarning || exportStatus}
+              {captureError || state.errorMessage || state.voiceDeletionStatus || state.voiceStatusNote || captureWarning || exportStatus}
             </span>
           </span>
           {exportStatus && (
@@ -239,6 +265,53 @@ export function MeetingView({
               Dismiss
             </button>
           )}
+        </div>
+      )}
+
+      {consentPromptOpen && (
+        <div
+          role="dialog"
+          aria-label="Session voice cloning consent"
+          className="vaani-glass space-y-3 rounded-2xl border p-4 text-xs"
+          style={{
+            borderColor: "var(--accent)",
+            backgroundColor: "var(--surface-2)",
+          }}
+        >
+          <div className="flex items-start gap-2.5">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" style={{ color: "var(--accent)" }} />
+            <p className="leading-relaxed">
+              Dusre participants ki awaaz is meeting ke liye temporarily clone hogi, sirf aapke headphones mein sunai degi, kuch save nahi hoga. Kya unhe pata hai / unki sahmati hai?
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              autoFocus
+              variant="outline"
+              size="xs"
+              onClick={() => {
+                setConsentPromptOpen(false);
+                void meeting.setCloningConsent(false);
+              }}
+            >
+              Nahi, bina clone ke chalao
+            </Button>
+            <Button
+              size="xs"
+              onClick={() => {
+                setConsentPromptOpen(false);
+                if (state.status === "idle") {
+                  void meeting.startMeeting("interpret-voice").then(() =>
+                    meeting.setCloningConsent(true)
+                  );
+                } else {
+                  void meeting.setCloningConsent(true);
+                }
+              }}
+            >
+              Haan, aage badho
+            </Button>
+          </div>
         </div>
       )}
 
@@ -324,13 +397,23 @@ export function MeetingView({
 
             {settings.meetingMode === "interpret-voice" && (
               <div
-                className="flex items-center gap-2 rounded-xl border px-3.5 py-2 text-[11px]"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-[11px]"
                 style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--surface-2)", color: "var(--muted)" }}
               >
-                <Headphones className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--accent)" }} />
-                <span>
-                  Headphones recommended in voice mode. Interpreted audio plays strictly to your local output device (neutral speaker voices).
+                <span className="flex items-center gap-2">
+                  <Headphones className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--accent)" }} />
+                  <span>
+                    Headphones recommended in voice mode. Plays locally to your device only (neutral voices by default).
+                  </span>
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setConsentPromptOpen(true)}
+                  className="cursor-pointer rounded-md border px-2 py-1 text-[10px] font-medium hover:border-[var(--accent)]"
+                  style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
+                >
+                  Temporary AI voice...
+                </button>
               </div>
             )}
 

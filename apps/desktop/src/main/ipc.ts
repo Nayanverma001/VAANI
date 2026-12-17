@@ -699,6 +699,16 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
     }
   );
 
+  ipcMain.handle(
+    IPC_CHANNELS.MEETING_SET_CLONING_CONSENT,
+    (_event, accepted: unknown): MeetingViewState => {
+      if (typeof accepted !== "boolean") {
+        throw new Error("Invalid cloning consent payload.");
+      }
+      return deps.meetingController.setCloningConsent(accepted);
+    }
+  );
+
   ipcMain.on(
     IPC_CHANNELS.MEETING_NOTIFY_CATCHING_UP,
     (_event, droppedCount: unknown) => {

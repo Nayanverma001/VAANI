@@ -26,6 +26,7 @@ import {
 import type { TextInserterService } from "./inserter-service.js";
 import { NativeLoopbackAdapter } from "./meeting/audio-loopback.js";
 import { MeetingController } from "./meeting/meeting-controller.js";
+import { MeetingMarkHotkeyService } from "./meeting/meeting-mark-hotkey.js";
 import { SamjhaoController } from "./samjhao-controller.js";
 import { SamjhaoHotkeyService } from "./samjhao-hotkey-service.js";
 import { SelectionReader } from "./selection-reader.js";
@@ -77,6 +78,7 @@ let samjhaoWindow: SamjhaoWindowController | null = null;
 let meetingOverlayWindow: MeetingOverlayWindowController | null = null;
 let hotkeyService: HotkeyService | null = null;
 let samjhaoHotkeyService: SamjhaoHotkeyService | null = null;
+let meetingMarkHotkeyService: MeetingMarkHotkeyService | null = null;
 let inserter: TextInserterService | null = null;
 let pillController: PillStateController | null = null;
 let samjhaoController: SamjhaoController | null = null;
@@ -310,10 +312,24 @@ if (!hasSingleInstanceLock) {
       },
     });
 
+    meetingMarkHotkeyService = new MeetingMarkHotkeyService(
+      initialSettings,
+      sharedHook.createConsumerAdapter(),
+      {
+        isMeetingActive,
+        getLiveModifiers: createWin32LiveModifiersReader(),
+        onMarkTriggered: () => {
+          meetingController?.toggleImportant();
+        },
+      }
+    );
+    meetingMarkHotkeyService.start();
+
     const syncAfterSettingsChange = (nextSettings: AppSettings): void => {
       tray?.refresh(nextSettings, isMeetingActive());
       hotkeyService?.applySettings(nextSettings);
       samjhaoHotkeyService?.applySettings(nextSettings);
+      meetingMarkHotkeyService?.applySettings(nextSettings);
       pillController?.syncSettings(nextSettings);
       samjhaoController?.syncSettings(nextSettings);
       meetingController?.syncSettings(nextSettings);
@@ -417,6 +433,7 @@ if (!hasSingleInstanceLock) {
     samjhaoController?.dispose();
     pillController?.dispose();
     inserter?.dispose();
+    meetingMarkHotkeyService?.stop();
     samjhaoHotkeyService?.stop();
     hotkeyService?.stop();
     tray?.destroy();

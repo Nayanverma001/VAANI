@@ -165,13 +165,13 @@ export function MeetingOverlay() {
           className="overflow-hidden rounded-2xl border backdrop-blur-2xl"
           style={{
             backgroundColor: isDark
-              ? "rgba(11, 14, 22, 0.94)"
-              : "rgba(255, 255, 255, 0.96)",
+              ? "rgba(13, 17, 26, 0.97)"
+              : "rgba(255, 255, 255, 0.97)",
             borderColor: "var(--border-subtle)",
             boxShadow: isDark
               ? "0 18px 40px -12px rgba(0,0,0,0.72)"
               : "0 16px 36px -12px rgba(15,23,42,0.22)",
-            color: "var(--text)",
+            color: appearance.meta.textHex,
           }}
         >
           {/* Header & Drag Strip */}
@@ -197,33 +197,18 @@ export function MeetingOverlay() {
                       : "var(--muted)",
                 }}
               />
-              <span className="truncate">
-                {isPaused ? "Paused" : "Recording"}
+              <span className="shrink-0 whitespace-nowrap">
+                {isPaused ? "Paused" : "Live"}
               </span>
               {delaySec && (
                 <span
-                  className="font-mono-key rounded px-1.5 py-0.5 text-[10px]"
+                  className="font-mono-key shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px]"
                   style={{
                     backgroundColor: "var(--surface-2)",
                     color: "var(--muted)",
                   }}
                 >
-                  delay: {delaySec} s
-                </span>
-              )}
-              {state.mode === "interpret-voice" && !state.voiceMuted && (
-                <span
-                  className="rounded px-1.5 py-0.5 text-[10px]"
-                  style={{
-                    backgroundColor: state.cloningConsentAccepted
-                      ? "var(--accent-soft)"
-                      : "var(--surface-2)",
-                    color: state.cloningConsentAccepted ? "var(--text)" : "var(--muted)",
-                  }}
-                >
-                  {state.cloningConsentAccepted && state.cloningActiveCount > 0
-                    ? "Interpreted voice (AI)"
-                    : "Neutral voice"}
+                  {delaySec}s
                 </span>
               )}
             </div>
@@ -455,12 +440,32 @@ export function MeetingOverlay() {
             </div>
           )}
 
-          {!state.collapsed && state.voiceStatusNote && (
+          {!state.collapsed && (state.voiceStatusNote || state.mode === "interpret-voice") && (
             <div
-              className="border-t px-3.5 py-1.5 text-[10px]"
+              className="flex items-center justify-between gap-2 border-t px-3.5 py-1.5 text-[10px]"
               style={{ borderColor: "var(--border-subtle)", color: "var(--muted)" }}
             >
-              {state.voiceStatusNote}
+              <span className="truncate">
+                {state.voiceStatusNote ?? "Headphones recommended · Local audio only"}
+              </span>
+              {state.mode === "interpret-voice" && (
+                <span
+                  className="shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-medium"
+                  style={{
+                    backgroundColor:
+                      state.cloningConsentAccepted && state.cloningActiveCount > 0
+                        ? "var(--accent-soft)"
+                        : "var(--surface-2)",
+                    color: state.voiceMuted ? "var(--danger)" : appearance.meta.textHex,
+                  }}
+                >
+                  {state.voiceMuted
+                    ? "Muted"
+                    : state.cloningConsentAccepted && state.cloningActiveCount > 0
+                      ? "Interpreted voice (AI)"
+                      : "Neutral voice"}
+                </span>
+              )}
             </div>
           )}
         </motion.div>

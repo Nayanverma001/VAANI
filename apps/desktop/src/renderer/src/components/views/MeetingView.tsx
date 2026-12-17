@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   BookmarkCheck,
@@ -58,6 +58,12 @@ export function MeetingView({
   const [exportStatus, setExportStatus] = useState("");
   const [openedSaved, setOpenedSaved] = useState<SavedMeetingRecord | null>(null);
   const [consentPromptOpen, setConsentPromptOpen] = useState(false);
+
+  useEffect(() => {
+    if (state.status === "summarizing" || state.status === "summary") {
+      setConsentPromptOpen(false);
+    }
+  }, [state.status]);
 
   const selectedLang = findLanguageByCode(settings.meetingOutputLanguage);
   const canUseRoman =
@@ -453,7 +459,8 @@ export function MeetingView({
                     >
                       <div className="font-medium">{rec.title}</div>
                       <div className="text-[11px]" style={{ color: "var(--muted)" }}>
-                        {new Date(rec.startedAt).toLocaleString()} · {rec.segments.length} segments
+                        {new Date(rec.startedAt).toLocaleString()} · {rec.segments.length}{" "}
+                        {rec.segments.length === 1 ? "segment" : "segments"}
                       </div>
                     </button>
                     <Button
@@ -480,7 +487,7 @@ export function MeetingView({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-display text-xl font-normal tracking-wider">
+              <h2 className="text-lg font-semibold tracking-tight">
                 {openedSaved?.title ?? state.title}
               </h2>
               {state.status === "summarizing" && (

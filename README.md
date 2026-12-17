@@ -83,6 +83,7 @@ Most dictation tools lock Indian and multilingual speakers behind tight word cap
 
 - **System-Wide Dictation Anywhere:** Global push-to-talk or tap-to-toggle hotkeys (`Right Alt`, `Any Alt`, `Left Alt`, `F8`–`F10`, `Right Ctrl`, `Caps Lock`) powered by `uiohook-napi`, plus `Ctrl+Alt+Z` (`Cmd+Alt+Z`) clipboard-safe paste undo.
 - **Samjhao Mode (`Alt+Q` Global Plain-Language Explainer):** Highlight any confusing legalese, email, jargon, or technical text in any desktop app and press `Alt+Q` (configurable) to pop up a non-focusing card explaining it cleanly in **Hinglish**, **Saral Hindi**, **Simple English**, or **Bachche ko samjhao** (`ELI5`), with streaming answers, word breakdowns, instant cached level-switching, and text/voice follow-ups.
+- **Meeting Interpreter (`Transcribe` · `Interpret Captions` · `Interpret + Voice`):** Real-time dual-track capture (`Me` microphone + `Others` WASAPI/PipeWire loopback with Vaani PID echo exclusion), context-aware translation into your target language/script, live non-focusing captions overlay with speaker clustering, `Alt+M` important-phrase tagging, local headphone playback (`bulbul:v4-flash` / opt-in session-only temporary cloning), structured summaries, and opt-in Save/Markdown/PDF export.
 - **Floating Bottom Capsule (Wispr-Flow Style):** A sleek click-through bottom dock (`showFloatingDock`) wakes into a live acoustic waveform capsule with quick script & tone chips while speaking.
 - **20 Built-In Languages + Same-as-Spoken Mode:** 11 Indian languages (Hindi, Marathi, Tamil, Telugu, Gujarati, Bengali, Kannada, Malayalam, Punjabi, Odia, English) with native & Roman/Hinglish script output, alongside Spanish, French, German, Portuguese, Italian, Arabic, Japanese, Korean, and Chinese.
 - **Per-App Styles & Smart Cleanup:** Four built-in tones (`Casual`, `Formal`, `Professional`, `Exact words`), plain-language custom styles, automatic per-app rules (e.g., Casual Hinglish in WhatsApp, Professional English in Gmail), URL/email/number formatting, and `Raw` / `Light` / `Polished` cleanup levels.
@@ -105,6 +106,16 @@ Most dictation tools lock Indian and multilingual speakers behind tight word cap
 
 ---
 
+## Meeting Interpreter (Dual-Track Translation & Voice)
+
+- **Three Clear Modes:** **Transcribe only** (dual-track captions + notes), **Interpret (captions)** (live translation into any supported language/script including Hinglish Roman, skipping redundant phrases already in your chosen language), and **Interpret + voice** (live captions + local headphone speech synthesis).
+- **Zero-Echo Loopback & Headphone Advice:** On Windows 11 (`build >= 20348`) and Linux PipeWire, Vaani uses `loopback-capture` (`PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE`) to exclude Vaani's own audio playback from remote speech detection. Wearing **headphones** is still strongly recommended in **Interpret + voice** mode so speakers do not bleed into your microphone.
+- **Strict Consent & RAM-Only Voice Privacy:** Voice cloning is **never** enabled by default. Choosing **Temporary AI voice** requires an explicit per-session consent confirmation, buffers only 10–15 s of clean speech in RAM using stateless inline requests (`POST /voices/clone/stream`, creating zero saved cloud voice IDs), zeroes every buffer immediately on Stop, Quit, or after 5 minutes paused, and displays `"Interpreted voice (AI)"` clearly during playback.
+- **Tip for Zero Cloud Retention (Sarvam):** In your Sarvam Studio Dashboard under Organization/Workspace Data Retention settings, set log retention to **0 days** so STT/TTS audio is never stored for logging.
+- **Nothing Saved Automatically:** Meeting audio and transcripts live strictly in RAM (`<= 30 s` audio ring buffer) and are wiped on **Discard** or app quit unless you explicitly click **Save Notes** or **Export (.md / PDF)**.
+
+---
+
 ## Future Ideas
 
 Planned out-of-scope enhancements for future versions of **Vaani**:
@@ -123,7 +134,8 @@ Planned out-of-scope enhancements for future versions of **Vaani**:
 - **Unsigned Windows Binary (SmartScreen):** Releases are currently unsigned (`no code signing certificate`), triggering Windows SmartScreen warnings until an Authenticode certificate is configured.
 - **Cloud API Keys Required (BYOK):** Live transcription and LLM cleanup currently require your own `SARVAM_API_KEY`, `GROQ_API_KEY`, or `GEMINI_API_KEY` (no local offline Whisper runtime bundled yet).
 - **Network Dependency During Live Processing:** While offline recordings queue automatically in memory for later retry, speech transcription requires network access when processing runs.
-- **Windows x64 Verified Only:** macOS `.dmg` packaging configuration exists in [`apps/desktop/package.json`](apps/desktop/package.json), but macOS builds and Apple Input Monitoring permissions have not been tested on Apple hardware yet.
+- **Windows x64 Verified Only:** macOS `.dmg` packaging configuration exists in [`apps/desktop/package.json`](apps/desktop/package.json), but macOS builds and Apple Input Monitoring permissions have not been tested on Apple hardware yet. On macOS, native PID-excluded system loopback (`loopback-capture`) is not supported and falls back to browser loopback capture.
+- **Sarvam TTS Language Scope:** Live spoken voice output currently supports Indian languages and English (`en`, `hi`, `mr`, `ta`, `te`, `gu`, `bn`, `kn`, `ml`, `pa`, `od`); European/East Asian target languages stay in live interpreted caption mode automatically.
 - **`Caps Lock` OS State Behavior:** Using `Caps Lock` as the push-to-talk hotkey does not yet suppress OS capitalization state toggling.
 - **Legacy GPU Fallback:** Systems without WebGPU (`navigator.gpu`) automatically fall back to Vaani's built-in 2D canvas wave renderer and can enable **Low-power visuals** in Settings.
 
@@ -196,6 +208,7 @@ Output installer: `apps/desktop/release/Vaani-Setup-0.2.0-x64.exe`
 | --- | --- |
 | `Right Alt` / `Any Alt` *(configurable)* | Hold to speak or tap to toggle listening |
 | `Alt+Q` *(configurable)* | Open Samjhao Mode to explain currently selected text |
+| `Alt+M` *(configurable, during active meeting)* | Mark latest live meeting phrase as Important |
 | `Esc` *(while Samjhao card is open)* | Dismiss the floating Samjhao overlay |
 | `Ctrl+Alt+Z` *(Win)* / `Cmd+Alt+Z` *(Mac)* | Undo the most recent auto-pasted dictation |
 | `Ctrl+B` / `Cmd+B` | Expand or collapse the vertical Arc navigation sidebar |

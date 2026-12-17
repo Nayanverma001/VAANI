@@ -42,3 +42,4 @@ This file tracks every UI, animation, 3D, font, and desktop runtime library used
 - **electron-builder** (`26.18.0`) — MIT License *(Windows NSIS `.exe` & macOS `.dmg` desktop packaging)*
 - **uiohook-napi** (`1.5.5`) — MIT License *(global hotkey capture & paste key taps)*
 - **koffi** (`3.5.0`) — MIT License *(fast Win32 foreground app detection)*
+- **loopback-capture** (`5.0.0`, by Matin Tat / `WerdoxDev/loopback-capture`) — MIT License *(Rust N-API Windows WASAPI build `20348+` & Linux PipeWire system audio loopback with PID-tree exclusion)*

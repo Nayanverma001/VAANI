@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -8,24 +8,28 @@ import {
   KeyRound,
   Orbit,
   Palette,
+  Radio,
   RefreshCw,
   RotateCcw,
   Sparkles,
   Type,
 } from "lucide-react";
 import {
+  SUPPORTED_MEETING_MARK_HOTKEYS,
   normalizeHexColor,
   type AppSettings,
   type BackgroundStyle,
   type ExplainLevel,
   type FontStyle,
   type HotkeyMode,
+  type MeetingMode,
   type OrbStyle,
   type ProviderPreference,
   type ThemeMode,
 } from "@flow/core";
 import {
   EXPLAIN_LEVEL_OPTIONS,
+  MEETING_MODE_OPTIONS,
   SUPPORTED_HOTKEY_OPTIONS,
   SUPPORTED_SAMJHAO_HOTKEY_OPTIONS,
   type OsReadinessStatus,
@@ -85,6 +89,27 @@ export function SettingsView({
 }: SettingsViewProps) {
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [importingKeys, setImportingKeys] = useState(false);
+  const [outputDevices, setOutputDevices] = useState<Array<{ deviceId: string; label: string }>>([]);
+
+  const refreshOutputDevices = useCallback(async () => {
+    try {
+      const devices = await navigator.mediaDevices?.enumerateDevices();
+      if (!devices) return;
+      const outputs = devices
+        .filter((d) => d.kind === "audiooutput" && d.deviceId !== "default")
+        .map((d, idx) => ({
+          deviceId: d.deviceId,
+          label: d.label.trim() || `Playback device ${idx + 1}`,
+        }));
+      setOutputDevices(outputs);
+    } catch {
+      // Ignore if enumerateDevices unavailable cleanly
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshOutputDevices();
+  }, [refreshOutputDevices]);
 
   async function handleImportKeysClick() {
     setImportingKeys(true);
@@ -640,6 +665,88 @@ export function SettingsView({
               value: opt.id,
               label: opt.shortLabel,
             }))}
+          />
+        </div>
+      </section>
+
+      {/* Meeting Interpreter */}
+      <section
+        className="vaani-glass space-y-4 rounded-2xl border p-5 text-xs"
+        style={{ borderColor: "var(--border-subtle)" }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-[17px] font-normal tracking-wider">Meeting interpreter</h2>
+            <p className="mt-0.5 text-xs" style={{ color: "var(--muted)" }}>
+              RAM-only live captions &amp; local headphone voice interpretation
+            </p>
+          </div>
+          <Radio className="h-4 w-4 shrink-0" style={{ color: "var(--accent)" }} />
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <span className="block text-xs" style={{ color: "var(--muted)" }}>
+              Default meeting mode
+            </span>
+            <VaaniSelect
+              ariaLabel="Default meeting mode"
+              className="w-full"
+              value={settings.meetingMode}
+              onValueChange={(val) =>
+                void onUpdateSettings({ meetingMode: val as MeetingMode })
+              }
+              options={MEETING_MODE_OPTIONS.map((opt) => ({
+                value: opt.id,
+                label: opt.label,
+              }))}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="block text-xs" style={{ color: "var(--muted)" }}>
+              Mark important phrase shortcut
+            </span>
+            <VaaniSelect
+              ariaLabel="Meeting mark important hotkey"
+              className="w-full"
+              value={settings.meetingMarkHotkey}
+              onValueChange={(val) =>
+                void onUpdateSettings({ meetingMarkHotkey: val }, "Meeting shortcut updated.")
+              }
+              options={SUPPORTED_MEETING_MARK_HOTKEYS.map((hk) => ({
+                value: hk,
+                label: hk,
+              }))}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <span className="flex items-center justify-between text-xs" style={{ color: "var(--muted)" }}>
+            <span>Local playback speaker / headphones</span>
+            <button
+              type="button"
+              onClick={() => void refreshOutputDevices()}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 [transition:background-color_150ms_ease,color_150ms_ease] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} /> Refresh outputs
+            </button>
+          </span>
+          <VaaniSelect
+            ariaLabel="Meeting output speaker device"
+            className="w-full"
+            value={settings.meetingOutputDeviceId}
+            onValueChange={(val) =>
+              void onUpdateSettings({ meetingOutputDeviceId: val }, "Playback device updated.")
+            }
+            options={[
+              { value: "default", label: "System default headphones / speakers" },
+              ...outputDevices.map((d) => ({
+                value: d.deviceId,
+                label: d.label,
+              })),
+            ]}
           />
         </div>
       </section>

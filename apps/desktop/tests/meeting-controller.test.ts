@@ -6,6 +6,7 @@ import {
   type TtsProvider,
 } from "@flow/core";
 import { FlowDatabase } from "../src/main/db.js";
+import type { GlobalHookAdapter, HookModifierFlags } from "../src/main/hotkey-service.js";
 import {
   NativeLoopbackAdapter,
   Stereo48kToMono16kResampler,
@@ -15,6 +16,10 @@ import {
   decodeInt16PcmToFloat32,
   type MeetingOverlayHost,
 } from "../src/main/meeting/meeting-controller.js";
+import {
+  MeetingMarkHotkeyService,
+  parseMeetingMarkHotkey,
+} from "../src/main/meeting/meeting-mark-hotkey.js";
 import {
   SessionVoiceLifecycleManager,
   assessVoiceSampleQuality,
@@ -614,5 +619,55 @@ describe("MeetingController & opt-in persistence", () => {
     } finally {
       db.close();
     }
+  });
+
+  it("triggers global MeetingMarkHotkeyService cleanly only when a meeting is active", () => {
+    let downCb: ((k: number, m?: HookModifierFlags) => void) | null = null;
+    let upCb: ((k: number, m?: HookModifierFlags) => void) | null = null;
+    const hook: GlobalHookAdapter = {
+      onKeyDown: (cb) => {
+        downCb = cb;
+      },
+      onKeyUp: (cb) => {
+        upCb = cb;
+      },
+      start: () => {},
+      stop: () => {},
+    };
+
+    let active = false;
+    let triggered = 0;
+    const svc = new MeetingMarkHotkeyService(
+      { meetingMarkHotkey: "Alt+M" },
+      hook,
+      {
+        isMeetingActive: () => active,
+        onMarkTriggered: () => {
+          triggered += 1;
+        },
+      }
+    );
+    svc.start();
+
+    const specAltM = parseMeetingMarkHotkey("Alt+M")!;
+    // Idle -> ignored cleanly
+    downCb!(specAltM.triggerKeycode, { alt: true, ctrl: false, shift: false, meta: false });
+    upCb!(specAltM.triggerKeycode, { alt: false, ctrl: false, shift: false, meta: false });
+    expect(triggered).toBe(0);
+
+    // Active -> fires once per press even across OS key repeats
+    active = true;
+    downCb!(specAltM.triggerKeycode, { alt: true, ctrl: false, shift: false, meta: false });
+    downCb!(specAltM.triggerKeycode, { alt: true, ctrl: false, shift: false, meta: false });
+    upCb!(specAltM.triggerKeycode, { alt: false, ctrl: false, shift: false, meta: false });
+    expect(triggered).toBe(1);
+
+    // Switch hotkey live to F6
+    svc.applySettings({ meetingMarkHotkey: "F6" });
+    const specF6 = parseMeetingMarkHotkey("F6")!;
+    downCb!(specF6.triggerKeycode, { alt: false, ctrl: false, shift: false, meta: false });
+    expect(triggered).toBe(2);
+
+    svc.stop();
   });
 });

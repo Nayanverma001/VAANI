@@ -14,17 +14,23 @@
 
 ## Download & Install (Windows x64)
 
-- **Latest Release (`v0.2.0`):** Download `Vaani-Setup-0.2.0-x64.exe` from [GitHub Releases](https://github.com/Nayanverma001/VAANI/releases).
+- **Latest Release (`v0.3.0`):** Download `Vaani-Setup-0.3.0-x64.exe` from [GitHub Releases](https://github.com/Nayanverma001/VAANI/releases).
 - **Zero-Quota BYOK Setup:** Launch **Vaani**, open **Setup guide** (or **Settings -> Privacy and startup**), and click **Import .env keys** to encrypt your own `SARVAM_API_KEY`, `GROQ_API_KEY`, and `GEMINI_API_KEY` directly into the Windows Credential Manager / OS Keychain.
 
 > [!WARNING]
 > **Windows SmartScreen Notice (Unsigned `.exe`)**  
-> `Vaani-Setup-0.2.0-x64.exe` is currently an **unsigned installer** (no commercial Authenticode certificate yet). Windows Defender SmartScreen will show *"Windows protected your PC"* on first launch:
+> `Vaani-Setup-0.3.0-x64.exe` is currently an **unsigned installer** (no commercial Authenticode certificate yet). Windows Defender SmartScreen will show *"Windows protected your PC"* on first launch:
 > 1. Click **More info**
 > 2. Click **Run anyway**  
 > You can also inspect and build the installer directly from source via [`pnpm package:win`](#packaging-a-windows-installer-exe).
 
 ---
+
+## What's New in `v0.3.0`
+
+- **Vaani Samjhao Mode (`Alt+Q` Global Explainer):** Highlight confusing English, legal clauses, emails, or jargon in any app and press `Alt+Q` for a sleek non-focusing card explaining it clearly in **Hinglish**, **Saral Hindi**, **Simple English**, or **ELI5**, with streaming answers, voice/text follow-ups, sensitive-app guard, and clipboard-safe restore.
+- **Vaani Meeting Interpreter (`Transcribe` · `Interpret Captions` · `Interpret + Voice`):** Real-time dual-track capture (`Me` mic + `Others` WASAPI/PipeWire loopback with Vaani PID echo exclusion), live bilingual captions overlay, `Alt+M` important-phrase bookmarking, consent-gated session temporary voice cloning, and strict RAM-only audio cleanup unless you explicitly save/export notes.
+- **Hover-Only Minimal Sidebar & Expanded Typography:** Middle-left vertical arc capsule expands smoothly on hover without persistent toggle clutter, paired with widened hero spacing and 3 new offline display fonts (`Jim Nightshade`, `Edu VIC WA NT Hand`, `Story Script`).
 
 ## What's New in `v0.2.0`
 
@@ -177,7 +183,7 @@ pnpm dev
 ```bash
 pnpm typecheck   # Strict TypeScript checks across @flow/core and @flow/desktop
 pnpm lint        # ESLint across all workspace packages
-pnpm test        # Vitest unit & integration suite (core + desktop: 105 tests)
+pnpm test        # Vitest unit & integration suite (core + desktop: 123 tests)
 pnpm build       # Production tsc + electron-vite build
 pnpm eval        # Run local provider benchmark (uses real keys in .env if present)
 ```
@@ -193,10 +199,10 @@ Packaged builds automatically exclude `.env`, `design/`, `tests/`, and `scripts/
 pnpm package:win
 ```
 
-Output installer: `apps/desktop/release/Vaani-Setup-0.2.0-x64.exe`
+Output installer: `apps/desktop/release/Vaani-Setup-0.3.0-x64.exe`
 
 **Sharing with testers / friends:**
-1. Send `Vaani-Setup-0.2.0-x64.exe` (and mention the SmartScreen *More info -> Run anyway* prompt since it is unsigned).
+1. Send `Vaani-Setup-0.3.0-x64.exe` (and mention the SmartScreen *More info -> Run anyway* prompt since it is unsigned).
 2. Share a test `.env` file privately (or have testers use their own Sarvam/Groq/Gemini keys).
 3. In Vaani (**Onboarding** or **Settings -> Privacy and startup**), click **Import .env keys** and select the `.env` file. Vaani encrypts keys straight into Windows Credential Manager / OS Keychain.
 

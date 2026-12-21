@@ -1,0 +1,30 @@
+{
+  "bed": {
+    "src": "music/bed.mp3",
+    "title": "Better Times are Coming",
+    "artist": "Alejandro Magaña (A. M.)",
+    "url": "https://assets.mixkit.co/music/173/173.mp3",
+    "page": "https://mixkit.co/free-stock-music/discover/better-times-are-coming-173/",
+    "licence": "mixkit-music-free",
+    "licenceUrl": "https://mixkit.co/license/#musicFree",
+    "credit": "",
+    "bpm": 120,
+    "startFrom": 2.13,
+    "firstBeat": 0.13,
+    "fetched": "2026-12-21"
+  },
+  "bed2": {
+    "src": "music/bed2.mp3",
+    "title": "South Waves",
+    "artist": "Eugenio Mininni",
+    "url": "https://assets.mixkit.co/music/555/555.mp3",
+    "page": "https://mixkit.co/free-stock-music/discover/south-waves-555/",
+    "licence": "mixkit-music-free",
+    "licenceUrl": "https://mixkit.co/license/#musicFree",
+    "credit": "",
+    "bpm": 115,
+    "startFrom": 2.61,
+    "firstBeat": 0.52,
+    "fetched": "2026-12-21"
+  }
+}

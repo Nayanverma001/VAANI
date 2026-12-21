@@ -1,0 +1,62 @@
+{
+  "mixkit-3124": {
+    "src": "sfx/mixkit-3124.wav",
+    "leadMs": 0,
+    "align": "onset",
+    "durS": 0.5,
+    "title": "Modern technology select",
+    "role": "click.soft",
+    "licence": "mixkit-sfx",
+    "page": "https://mixkit.co/free-sound-effects/click/"
+  },
+  "mixkit-2997": {
+    "src": "sfx/mixkit-2997.wav",
+    "leadMs": 0,
+    "align": "onset",
+    "durS": 1.045,
+    "title": "Clear mouse clicks",
+    "role": "click.hard",
+    "licence": "mixkit-sfx",
+    "page": "https://mixkit.co/free-sound-effects/click/"
+  },
+  "mixkit-2070": {
+    "src": "sfx/mixkit-2070.wav",
+    "leadMs": 1,
+    "align": "onset",
+    "durS": 1.017,
+    "title": "Light impact on the ground",
+    "role": "impact",
+    "licence": "mixkit-sfx",
+    "page": "https://mixkit.co/free-sound-effects/impact/?page=2"
+  },
+  "mixkit-1125": {
+    "src": "sfx/mixkit-1125.wav",
+    "leadMs": 6,
+    "align": "onset",
+    "durS": 0.219,
+    "title": "Typewriter soft click",
+    "role": "key",
+    "licence": "mixkit-sfx",
+    "page": "https://mixkit.co/free-sound-effects/click/"
+  },
+  "mixkit-1386": {
+    "src": "sfx/mixkit-1386.wav",
+    "leadMs": 193,
+    "align": "onset",
+    "durS": 26.313,
+    "title": "Keyboard typing",
+    "role": "typing",
+    "licence": "mixkit-sfx",
+    "page": "https://mixkit.co/free-sound-effects/keyboard/"
+  },
+  "kenney-rpg-cloth1": {
+    "src": "sfx/kenney-rpg-cloth1.ogg",
+    "leadMs": 131,
+    "align": "peak",
+    "durS": 0.661,
+    "title": "RPG Audio: cloth1",
+    "role": "whoosh.short",
+    "licence": "kenney-cc0",
+    "page": "https://opengameart.org/content/50-rpg-sound-effects"
+  }
+}

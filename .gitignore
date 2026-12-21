@@ -43,3 +43,4 @@ promo/public/captures/*.mp4
 promo/public/captures/*.mov
 promo/public/captures/*.webm
 promo/public/captures/*.mkv
+promo/public/audio/*/_tmp/

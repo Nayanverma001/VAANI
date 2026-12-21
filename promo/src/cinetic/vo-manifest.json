@@ -1,0 +1,101 @@
+{
+  "voice": "en-US-AriaNeural",
+  "rate": "+6%",
+  "pitch": "+3Hz",
+  "bpm": 120,
+  "fps": 30,
+  "totalFrames": 2145,
+  "totalSeconds": 71.5,
+  "scenes": [
+    {
+      "id": "c1-hook",
+      "file": "audio/launch-v2/c1-hook.wav",
+      "text": "Ugh \u2014 typing is way too slow! Especially when you think in Hindi, and write in English.",
+      "audioMs": 5437,
+      "padAfterMs": 220,
+      "totalMs": 5657,
+      "startFrame": 0,
+      "durationFrames": 180
+    },
+    {
+      "id": "c2-reveal",
+      "file": "audio/launch-v2/c2-reveal.wav",
+      "text": "Meet Vaani! Your AI voice workspace for Windows \u2014 and trust me, it feels like magic!",
+      "audioMs": 5879,
+      "padAfterMs": 260,
+      "totalMs": 6139,
+      "startFrame": 180,
+      "durationFrames": 195
+    },
+    {
+      "id": "c3-dictation",
+      "file": "audio/launch-v2/c3-dictation.wav",
+      "text": "Just hold Right Alt and talk naturally \u2014 in Hindi, Tamil, Marathi, or Hinglish. Let go, and crisp English types straight into any app!",
+      "audioMs": 8649,
+      "padAfterMs": 240,
+      "totalMs": 8889,
+      "startFrame": 375,
+      "durationFrames": 270
+    },
+    {
+      "id": "c4-languages",
+      "file": "audio/launch-v2/c4-languages.wav",
+      "text": "Switch scripts and tones in one tap! Native or Hinglish \u2014 casual, formal, or totally polished!",
+      "audioMs": 6379,
+      "padAfterMs": 220,
+      "totalMs": 6599,
+      "startFrame": 645,
+      "durationFrames": 210
+    },
+    {
+      "id": "c5-clarity",
+      "file": "audio/launch-v2/c5-clarity.wav",
+      "text": "Hit a confusing clause or error log? Highlight it, tap Alt Q, and boom \u2014 Clarity breaks it down right on your screen!",
+      "audioMs": 7293,
+      "padAfterMs": 240,
+      "totalMs": 7533,
+      "startFrame": 855,
+      "durationFrames": 240
+    },
+    {
+      "id": "c6-meeting",
+      "file": "audio/launch-v2/c6-meeting.wav",
+      "text": "And inside live meetings? I translate both sides in real time, match male and female voices, and kill echoes completely!",
+      "audioMs": 7892,
+      "padAfterMs": 240,
+      "totalMs": 8132,
+      "startFrame": 1095,
+      "durationFrames": 255
+    },
+    {
+      "id": "c7-notes",
+      "file": "audio/launch-v2/c7-notes.wav",
+      "text": "The moment your call wraps, your summary and action items are ready! Oh, and I even fix typos as you type \u2014 zero hotkeys needed.",
+      "audioMs": 7978,
+      "padAfterMs": 260,
+      "totalMs": 8238,
+      "startFrame": 1350,
+      "durationFrames": 255
+    },
+    {
+      "id": "c8-constellation",
+      "file": "audio/launch-v2/c8-constellation.wav",
+      "text": "No word limits. Zero audio saved. Bring free API keys \u2014 or run completely offline with local Whisper and Ollama!",
+      "audioMs": 8932,
+      "padAfterMs": 260,
+      "totalMs": 9192,
+      "startFrame": 1605,
+      "durationFrames": 285
+    },
+    {
+      "id": "c9-outro",
+      "file": "audio/launch-v2/c9-outro.wav",
+      "text": "Stop typing everything. Speak once \u2014 write everywhere! Vaani is launching soon!",
+      "audioMs": 6275,
+      "padAfterMs": 1800,
+      "totalMs": 8075,
+      "startFrame": 1890,
+      "durationFrames": 255
+    }
+  ]
+}

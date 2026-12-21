@@ -1,0 +1,75 @@
+{
+  "voice": "en-US-AriaNeural",
+  "rate": "+11%",
+  "pitch": "+4Hz",
+  "bpm": 120,
+  "fps": 30,
+  "totalFrames": 1425,
+  "totalSeconds": 47.5,
+  "peakBeforeNorm": 0.925,
+  "scenes": [
+    {
+      "id": "o1-hook",
+      "text": "Still typing everything? Stop.",
+      "audioMs": 2564,
+      "startFrame": 0,
+      "durationFrames": 90
+    },
+    {
+      "id": "o2-reveal",
+      "text": "Meet Vaani. Your voice \u2014 upgraded for Windows.",
+      "audioMs": 3446,
+      "startFrame": 90,
+      "durationFrames": 120
+    },
+    {
+      "id": "o3-autotype",
+      "text": "Hold Right Alt, talk naturally, and watch clean text auto-type straight into any app.",
+      "audioMs": 4681,
+      "startFrame": 210,
+      "durationFrames": 150
+    },
+    {
+      "id": "o4-langs",
+      "text": "Over twenty languages. Speak and type in Japanese, French, English, Hindi, or Marathi \u2014 instantly.",
+      "audioMs": 6586,
+      "startFrame": 360,
+      "durationFrames": 210
+    },
+    {
+      "id": "o5-dict",
+      "text": "Add your own names and jargon to your custom dictionary \u2014 spelled right, every time.",
+      "audioMs": 4282,
+      "startFrame": 570,
+      "durationFrames": 150
+    },
+    {
+      "id": "o6-custom",
+      "text": "Make it yours. Customize your voice, tone, themes, fonts, and living 3D orb.",
+      "audioMs": 5935,
+      "startFrame": 720,
+      "durationFrames": 195
+    },
+    {
+      "id": "o7-meeting",
+      "text": "In live meetings, clone your voice and translate both sides \u2014 with zero echo.",
+      "audioMs": 4261,
+      "startFrame": 915,
+      "durationFrames": 150
+    },
+    {
+      "id": "o8-more",
+      "text": "Plus Alt Q Clarity, zero-hotkey autocorrect, and full offline privacy with Whisper.",
+      "audioMs": 4910,
+      "startFrame": 1065,
+      "durationFrames": 165
+    },
+    {
+      "id": "o9-outro",
+      "text": "Speak once. Write everywhere. Vaani \u2014 launching now.",
+      "audioMs": 4697,
+      "startFrame": 1230,
+      "durationFrames": 195
+    }
+  ]
+}

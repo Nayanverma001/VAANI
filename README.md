@@ -3,79 +3,69 @@
 > **System-wide multilingual voice dictation for desktop** (`Electron + React 19 + WebGPU + Three.js`) — hold **Alt** in any app (WhatsApp, Gmail, VS Code, Word), speak naturally in Hindi, Hinglish, Tamil, Marathi, English, or any of 20 built-in languages, and clean formatted text lands straight at your cursor.
 
 <p align="center">
-  <img src="docs/media/vaani-demo.gif" alt="Vaani v0.2.0 Interactive Tour — ShapeWaves Backdrop, Middle-Left Vertical Arc Scroll Sidebar, Frosted Menus, History, Dictionary, Styles, Settings, and Theme Switching" width="840" />
+  <img src="docs/media/vaani-demo.gif" alt="Vaani v0.4.0 Launch Showcase — Dark Aurora UI, Real-Time Shaders, Live Dictation, 20 Languages, Clarity Explain & Meeting Interpreter" width="860" />
 </p>
 
 <p align="center">
-  <img src="docs/media/vaani-themes-orbs.gif" alt="Vaani Live Visual Customizer — 4 Color Themes, 6 Animated Shaders, Interactive Wireframe & Fog Orbs, and 5 Offline Font Presets" width="840" />
+  <img src="docs/media/vaani-themes-orbs.gif" alt="Vaani Studio Dark Shaders & Customizer — Shape Waves, Lightfall Warp, Soft Aurora, Glyph Orb, Custom Wallpapers & 3D Orbs" width="860" />
 </p>
 
 ---
 
 ## Download & Install (Windows x64)
 
-- **Latest Release (`v0.3.0`):** Download `Vaani-Setup-0.3.0-x64.exe` from [GitHub Releases](https://github.com/Nayanverma001/VAANI/releases).
-- **Zero-Quota BYOK Setup:** Launch **Vaani**, open **Setup guide** (or **Settings -> Privacy and startup**), and click **Import .env keys** to encrypt your own `SARVAM_API_KEY`, `GROQ_API_KEY`, and `GEMINI_API_KEY` directly into the Windows Credential Manager / OS Keychain.
+- **Latest Release (`v0.4.0`):** Download `Vaani-Setup-0.4.0-x64.exe` from [GitHub Releases](https://github.com/Nayanverma001/VAANI/releases).
+- **Zero-Quota BYOK Setup:** Launch **Vaani**, open **Settings -> Privacy and startup**, and click **Import .env keys** to encrypt your own `SARVAM_API_KEY`, `GROQ_API_KEY`, and `GEMINI_API_KEY` directly into the Windows Credential Manager / OS Keychain. Or switch to **Offline (Local)** routing to run with your local Whisper + Ollama server (zero API key required).
 
 > [!WARNING]
 > **Windows SmartScreen Notice (Unsigned `.exe`)**  
-> `Vaani-Setup-0.3.0-x64.exe` is currently an **unsigned installer** (no commercial Authenticode certificate yet). Windows Defender SmartScreen will show *"Windows protected your PC"* on first launch:
+> `Vaani-Setup-0.4.0-x64.exe` is currently an **unsigned installer** (no commercial Authenticode certificate yet). Windows Defender SmartScreen will show *"Windows protected your PC"* on first launch:
 > 1. Click **More info**
 > 2. Click **Run anyway**  
 > You can also inspect and build the installer directly from source via [`pnpm package:win`](#packaging-a-windows-installer-exe).
 
 ---
 
-## What's New in `v0.3.0`
+## What's New in `v0.4.0`
 
-- **Vaani Samjhao Mode (`Alt+Q` Global Explainer):** Highlight confusing English, legal clauses, emails, or jargon in any app and press `Alt+Q` for a sleek non-focusing card explaining it clearly in **Hinglish**, **Saral Hindi**, **Simple English**, or **ELI5**, with streaming answers, voice/text follow-ups, sensitive-app guard, and clipboard-safe restore.
-- **Vaani Meeting Interpreter (`Transcribe` · `Interpret Captions` · `Interpret + Voice`):** Real-time dual-track capture (`Me` mic + `Others` WASAPI/PipeWire loopback with Vaani PID echo exclusion), live bilingual captions overlay, `Alt+M` important-phrase bookmarking, consent-gated session temporary voice cloning, and strict RAM-only audio cleanup unless you explicitly save/export notes.
-- **Hover-Only Minimal Sidebar & Expanded Typography:** Middle-left vertical arc capsule expands smoothly on hover without persistent toggle clutter, paired with widened hero spacing and 3 new offline display fonts (`Jim Nightshade`, `Edu VIC WA NT Hand`, `Story Script`).
-
-## What's New in `v0.2.0`
-
-- **Hover-to-Open Middle-Left Vertical Arc Scroll Sidebar (`Ctrl+B`):** Rests unobtrusively as a sleek 5-dot capsule on the left viewport center, expands smoothly on hover into orbital navigation (`Studio`, `History`, `Dictionary`, `Styles`, `Settings`), and supports optional pinning.
-- **4 Hand-Crafted Themes + Accent Color Studio:** `Arctic Daylight`, `Warm Cream`, `Ocean Mist`, `Obsidian Night`, `Follow OS`, 7 curated accent swatches, and a custom hex color picker.
-- **6 Real-Time Animated Backdrops:** WebGPU **Shape Waves** (`Vaani` carved typography with cursor splashes + automatic 2D fallback), **Soft Aurora**, **Lightfall Warp**, **Star Burst**, **Glyph Orb**, and matte **Clean Canvas**.
-- **3 Interactive Voice Orb Styles:** Switch between the harmonic **Aura Ring**, drag-to-spin 3D **Wireframe Ball**, and WebGL2 volumetric **Fog Sphere** directly from Studio or Settings.
-- **8 Bundled Offline Typography Presets:** `Eleven & Lobster`, `Instrument Studio`, `Playfair Serif`, `Space Grotesk`, `Syne Kinetic`, `Jim Nightshade`, `Edu Hand`, and `Story Script` (plus offline Devanagari, Tamil, and monospace fonts).
-- **Elevated Studio Centerpiece:** Borderless gradient `Vaani` wordmark over a soft ambient radial aura with instant quick-switch pills along the top Studio bar.
+- **Clarity Explainer (`Ctrl+Shift+E`):** Highlight confusing English, legal clauses, emails, or jargon in any app and press `Ctrl+Shift+E` for a sleek non-focusing card explaining it clearly in **Hinglish**, **Hindi**, **Plain**, or **Simple** mode — plus a built-in **Quick Explain** scratchpad that clears automatically when closed.
+- **Live Autocorrect (100% Local in RAM):** Fixes common English typos and contractions (`dont` -> `don't`, `cant` -> `can't`) automatically as you type with zero API calls. Auto-skips IDEs, terminals, and Hinglish, and lets you press `Backspace` right after a fix to restore your original word.
+- **Speech Engine Routing:** Switch instantly between **Smart Default**, **India-First (Sarvam)**, **Speed-First (Groq)**, and **Offline (Local)** (local Whisper + Ollama — zero API key needed).
+- **Meeting Interpreter Upgrades:** Echo bleed suppression, isolated outgoing virtual mic device, pitch-based speaker gender detection with gender-matched voices, low-latency streaming playback fixes, and RAM-only live captions.
+- **Custom Wallpaper & Custom Font Uploads:** Drop any wallpaper image with live blur/dim sliders, upload your own `.ttf` / `.otf` / `.woff` / `.woff2` font (max 8 MB), and pick from **4 themes**, **7 accents**, **6 animated shaders**, **3 interactive Voice Orbs**, and **8 built-in typography presets**.
+- **High-Quality Dark UI Overhaul:** Crisp obsidian glass surfaces, widened Studio hero layout, hover-only vertical arc navigation bar, and refined frosted dropdowns across every view.
 
 ---
 
 ## Screenshots Showcase
 
-### Studio Themes, Shaders & Interactive Voice Orbs
+### Studio Shaders, Orbs & Custom Wallpapers
 
-| **Arctic Daylight · Shape Waves · Aura Ring** | **Warm Cream · Soft Aurora · Wireframe Ball (`Playfair Serif`)** |
+| **Shape Waves (`Vaani` Cutout)** | **Lightfall Warp** |
 | :---: | :---: |
-| ![Studio Arctic Daylight](docs/media/studio-daylight.png) | ![Studio Warm Cream Wireframe](docs/media/studio-paper-wireframe.png) |
+| ![Vaani Shape Waves](docs/media/s10-shapewaves.jpg) | ![Vaani Lightfall Warp](docs/media/s11-lightfall.jpg) |
 
-| **Ocean Mist · Star Burst · Fog Sphere (`Space Grotesk`)** | **Obsidian Night · Lightfall Warp (`Syne Kinetic`)** |
+| **Soft Aurora** | **Glyph Orb (ASCII Eclipse)** |
 | :---: | :---: |
-| ![Studio Ocean Mist Fog](docs/media/studio-ocean-fog.png) | ![Studio Obsidian Night Lightfall](docs/media/studio-dark-lightfall.png) |
+| ![Vaani Soft Aurora](docs/media/s09-aurora.jpg) | ![Vaani Glyph Orb](docs/media/s08-glyph-orb.jpg) |
 
-| **Glyph Orb ASCII Backdrop · Fog Sphere** | **Collapsed Vertical Arc Pill (`Ctrl+B`)** |
+| **Custom Wallpaper Studio (F40)** | **Clarity Explainer (`Ctrl+Shift+E`)** |
 | :---: | :---: |
-| ![Studio Glyph Orb](docs/media/studio-glyph-orb.png) | ![Collapsed Vertical Arc Pill](docs/media/studio-sidebar-collapsed.png) |
+| ![Vaani Custom Wallpaper](docs/media/s07-studio-f40.jpg) | ![Vaani Clarity Explainer](docs/media/s05-clarity.jpg) |
 
 ### Controls, Customization & Workspace Views
 
-| **Studio Language Selector (`VaaniSelect`)** | **Frosted Global Hotkey Menu** |
+| **Shortcut, Routing & Live Autocorrect** | **Appearance, Themes, Shaders & Wallpaper** |
 | :---: | :---: |
-| ![Studio Language Selector](docs/media/studio-language-dropdown.png) | ![Settings Frosted Dropdown](docs/media/dropdown-glass.png) |
+| ![Shortcut and Routing](docs/media/s01-routing.jpg) | ![Appearance Settings](docs/media/s03-appearance.jpg) |
 
-| **Themes, Accents & Shader Picker** | **Typography (`8` Fonts) & Orb (`3` Styles) Picker** |
+| **Fonts, Voice Orbs & Clarity Settings** | **Meeting Interpreter & Privacy Keychain** |
 | :---: | :---: |
-| ![Appearance Settings](docs/media/settings-appearance.png) | ![Fonts and Orbs Settings](docs/media/settings-fonts-orbs.png) |
+| ![Fonts and Orbs](docs/media/s02-fonts-orbs.jpg) | ![Meeting and Privacy](docs/media/s04-privacy.jpg) |
 
-| **Side-by-Side Multilingual History** | **Personal Dictionary & Auto-Learning** |
+| **Styles & Automatic App Rules** | **Personal Dictionary & History** |
 | :---: | :---: |
-| ![History Side by Side](docs/media/history.png) | ![Personal Dictionary](docs/media/dictionary.png) |
-
-| **Custom Styles & Per-App Auto-Rules** | **First-Run Setup & Live Floating Pill** |
-| :---: | :---: |
-| ![Styles and App Rules](docs/media/styles.png) | ![Onboarding Setup Guide](docs/media/onboarding.png)<br/><br/>![Wispr-Flow Floating Pill](docs/media/floating-pill.png) |
+| ![Styles and App Rules](docs/media/s06-styles.jpg) | ![Dictionary](docs/media/dictionary.png)<br/><br/>![History](docs/media/history.png) |
 
 ---
 
@@ -88,58 +78,22 @@ Most dictation tools lock Indian and multilingual speakers behind tight word cap
 ## Core Features
 
 - **System-Wide Dictation Anywhere:** Global push-to-talk or tap-to-toggle hotkeys (`Right Alt`, `Any Alt`, `Left Alt`, `F8`–`F10`, `Right Ctrl`, `Caps Lock`) powered by `uiohook-napi`, plus `Ctrl+Alt+Z` (`Cmd+Alt+Z`) clipboard-safe paste undo.
-- **Samjhao Mode (`Alt+Q` Global Plain-Language Explainer):** Highlight any confusing legalese, email, jargon, or technical text in any desktop app and press `Alt+Q` (configurable) to pop up a non-focusing card explaining it cleanly in **Hinglish**, **Saral Hindi**, **Simple English**, or **Bachche ko samjhao** (`ELI5`), with streaming answers, word breakdowns, instant cached level-switching, and text/voice follow-ups.
-- **Meeting Interpreter (`Transcribe` · `Interpret Captions` · `Interpret + Voice`):** Real-time dual-track capture (`Me` microphone + `Others` WASAPI/PipeWire loopback with Vaani PID echo exclusion), context-aware translation into your target language/script, live non-focusing captions overlay with speaker clustering, `Alt+M` important-phrase tagging, local headphone playback (`bulbul:v4-flash` / opt-in session-only temporary cloning), structured summaries, and opt-in Save/Markdown/PDF export.
-- **Floating Bottom Capsule (Wispr-Flow Style):** A sleek click-through bottom dock (`showFloatingDock`) wakes into a live acoustic waveform capsule with quick script & tone chips while speaking.
+- **Clarity Explainer (`Ctrl+Shift+E`):** Highlight confusing text anywhere on your desktop and get an instant plain-language breakdown in **Hinglish**, **Hindi**, **Plain**, or **Simple** tone — memory-only, sensitive-app guarded, clipboard restored automatically.
+- **Live Autocorrect (Zero API):** Local RAM-only typo and contraction correction with IDE/terminal/Hinglish exclusion and one-key `Backspace` undo.
+- **Meeting Interpreter (`Transcribe` · `Interpret Captions` · `Interpret + Voice`):** Real-time dual-track capture (`Me` mic + `Others` WASAPI/PipeWire loopback with PID echo exclusion), live bilingual captions, `Alt+M` important-phrase tagging, gender-matched voices, and RAM-only cleanup.
+- **Speech Engine Routing:** **Smart Default** (Sarvam + Gemini/Groq fallback), **India-First (Sarvam)**, **Speed-First (Groq)**, and **Offline (Local)** (Whisper + Ollama).
 - **20 Built-In Languages + Same-as-Spoken Mode:** 11 Indian languages (Hindi, Marathi, Tamil, Telugu, Gujarati, Bengali, Kannada, Malayalam, Punjabi, Odia, English) with native & Roman/Hinglish script output, alongside Spanish, French, German, Portuguese, Italian, Arabic, Japanese, Korean, and Chinese.
-- **Per-App Styles & Smart Cleanup:** Four built-in tones (`Casual`, `Formal`, `Professional`, `Exact words`), plain-language custom styles, automatic per-app rules (e.g., Casual Hinglish in WhatsApp, Professional English in Gmail), URL/email/number formatting, and `Raw` / `Light` / `Polished` cleanup levels.
-- **Silence-Aware Long Speech Chunking:** Recordings longer than 24 seconds split automatically at quiet pauses (`splitWavIntoChunks`) and transcribe without clipping words.
-- **Personal Dictionary & Inline Learning:** Add names, brands, and spellings manually, or edit past transcripts in History and save suggested corrections to your dictionary in one click.
-- **Reliable Clipboard Paste & Offline Recovery:** App-aware clipboard settle/restore timings for Word, WhatsApp Web, Chrome, Gmail, and VS Code (`resolveAppPasteTimings`), backed by an in-memory offline retry queue (`retry-queue.ts`).
-- **GPU & Accessibility Comfort:** Hardware-accelerated WebGPU `<ShapeWaves />` + WebGL2 `<FogSphereOrb />` / Three.js orb with automatic 2D fallbacks and a **Low-power visuals** switch in Settings.
-- **Private & Local-First Credentials:** Audio stays strictly in memory while recording/transcribing and is never saved to disk; history, custom styles, and settings live locally in SQLite (`flow.sqlite`); API keys stay encrypted inside OS Credential Manager (`safeStorage`).
-
----
-
-## Samjhao Mode (`Alt+Q`)
-
-> *(Demo GIF placeholder — select text anywhere on your desktop and press `Alt+Q` for instant plain-language explanations without losing window focus.)*
-
-- **Non-Focusing Floating Overlay (`384px`):** Opens near your cursor via `Alt+Q` without stealing focus from VS Code, Chrome, Gmail, or PDFs; pauses its 60 s inactivity auto-hide on hover or while recording voice follow-ups, and drags smoothly from its subtle top handle.
-- **Four Instant Explanation Modes:** Switch live between **Hinglish**, **Saral Hindi**, **Simple English**, and **Bachche ko samjhao** (`ELI5`) with a `50`-entry in-memory LRU cache.
-- **Follow-Up By Voice Or Text:** Tap **Ask** on the floating card (or use the in-app **Samjhao** tab right below **Studio**) for multi-turn clarification.
-- **Privacy & Clipboard Safety:** Selected text is never logged or persisted to SQLite, sensitive password apps (`1Password`, `Bitwarden`, `KeePass`) are automatically skipped, and your prior clipboard (including HTML and images) is restored in `finally`.
-
----
-
-## Meeting Interpreter (Dual-Track Translation & Voice)
-
-- **Three Clear Modes:** **Transcribe only** (dual-track captions + notes), **Interpret (captions)** (live translation into any supported language/script including Hinglish Roman, skipping redundant phrases already in your chosen language), and **Interpret + voice** (live captions + local headphone speech synthesis).
-- **Zero-Echo Loopback & Headphone Advice:** On Windows 11 (`build >= 20348`) and Linux PipeWire, Vaani uses `loopback-capture` (`PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE`) to exclude Vaani's own audio playback from remote speech detection. Wearing **headphones** is still strongly recommended in **Interpret + voice** mode so speakers do not bleed into your microphone.
-- **Strict Consent & RAM-Only Voice Privacy:** Voice cloning is **never** enabled by default. Choosing **Temporary AI voice** requires an explicit per-session consent confirmation, buffers only 10–15 s of clean speech in RAM using stateless inline requests (`POST /voices/clone/stream`, creating zero saved cloud voice IDs), zeroes every buffer immediately on Stop, Quit, or after 5 minutes paused, and displays `"Interpreted voice (AI)"` clearly during playback.
-- **Tip for Zero Cloud Retention (Sarvam):** In your Sarvam Studio Dashboard under Organization/Workspace Data Retention settings, set log retention to **0 days** so STT/TTS audio is never stored for logging.
-- **Nothing Saved Automatically:** Meeting audio and transcripts live strictly in RAM (`<= 30 s` audio ring buffer) and are wiped on **Discard** or app quit unless you explicitly click **Save Notes** or **Export (.md / PDF)**.
-
----
-
-## Future Ideas
-
-Planned out-of-scope enhancements for future versions of **Vaani**:
-
-- **Selection Auto-Popup Toggle:** Optional floating trigger icon beside highlighted text (alongside the current explicit hotkey-only trigger).
-- **Screenshot / Image OCR Explanations:** Capture and explain text inside images, charts, or scanned PDFs.
-- **Browser Extension & Mobile Companion:** Native Chrome/Edge text-range inspection and mobile share-sheet integration.
-- **Local / Offline LLM Explanations:** Bundled small open-weights runtime alongside BYOK cloud streaming.
-- **Opt-In Samjhao History Vault:** Optional toggle to save past explanations locally alongside dictation history.
-- **Windows UI Automation Direct Read:** Direct accessibility text-range extraction where supported to avoid synthetic clipboard reads altogether.
+- **Per-App Styles & Smart Cleanup:** Four built-in tones (`Casual`, `Formal`, `Professional`, `Exact words`), plain-language custom styles, automatic per-app rules (e.g., Casual Hinglish in WhatsApp, Professional English in Gmail), and `Raw` / `Light` / `Polished` cleanup levels.
+- **Personal Dictionary & Auto-Learning:** Add names, brands, and spellings manually, or edit past transcripts in History and save suggested corrections in one click.
+- **Private & Local-First Credentials:** Audio stays strictly in memory while recording/transcribing; history, custom styles, and settings live locally in SQLite (`flow.sqlite`); API keys stay encrypted inside OS Credential Manager (`safeStorage`).
 
 ---
 
 ## Known Limitations
 
 - **Unsigned Windows Binary (SmartScreen):** Releases are currently unsigned (`no code signing certificate`), triggering Windows SmartScreen warnings until an Authenticode certificate is configured.
-- **Cloud API Keys Required (BYOK):** Live transcription and LLM cleanup currently require your own `SARVAM_API_KEY`, `GROQ_API_KEY`, or `GEMINI_API_KEY` (no local offline Whisper runtime bundled yet).
-- **Network Dependency During Live Processing:** While offline recordings queue automatically in memory for later retry, speech transcription requires network access when processing runs.
+- **Cloud API Keys for Hosted Routes (BYOK):** Cloud routes (`Smart`, `Sarvam`, `Groq`) require your own `SARVAM_API_KEY`, `GROQ_API_KEY`, or `GEMINI_API_KEY`. Use **Offline (Local)** routing if you already run a local Whisper + Ollama server.
+- **Network Dependency for Cloud Routes:** While offline recordings queue automatically in memory for later retry, cloud speech transcription requires network access when processing runs.
 - **Windows x64 Verified Only:** macOS `.dmg` packaging configuration exists in [`apps/desktop/package.json`](apps/desktop/package.json), but macOS builds and Apple Input Monitoring permissions have not been tested on Apple hardware yet. On macOS, native PID-excluded system loopback (`loopback-capture`) is not supported and falls back to browser loopback capture.
 - **Sarvam TTS Language Scope:** Live spoken voice output currently supports Indian languages and English (`en`, `hi`, `mr`, `ta`, `te`, `gu`, `bn`, `kn`, `ml`, `pa`, `od`); European/East Asian target languages stay in live interpreted caption mode automatically.
 - **`Caps Lock` OS State Behavior:** Using `Caps Lock` as the push-to-talk hotkey does not yet suppress OS capitalization state toggling.
@@ -149,22 +103,15 @@ Planned out-of-scope enhancements for future versions of **Vaani**:
 
 ## Workspace Architecture
 
-- [`packages/core`](packages/core) (`@flow/core`): Pure TypeScript domain engine — language registry, WAV encoder & silence chunker, hotkey state machine, dictionary replacements & learning, prompt builder, Sarvam/Groq/Gemini provider adapters & fallbacks, pipeline orchestrator, settings normalization (`ThemeMode`, `BackgroundStyle`, `FontStyle`, `OrbStyle`), and eval harness.
-- [`apps/desktop`](apps/desktop) (`@flow/desktop`): Electron + React 19 + Tailwind CSS v4 desktop application — SQLite storage (`node:sqlite`), encrypted secret store, global hotkeys (`uiohook-napi`), active window inspection (`koffi` on Windows / AppleScript on macOS), clipboard-safe insertion, tray controls, main Studio window, and floating capsule window.
+- [`packages/core`](packages/core) (`@flow/core`): Pure TypeScript domain engine — language registry, WAV encoder & silence chunker, hotkey state machine, dictionary replacements & learning, prompt builder, Sarvam/Groq/Gemini provider adapters & fallbacks, pipeline orchestrator, settings normalization, and eval harness.
+- [`apps/desktop`](apps/desktop) (`@flow/desktop`): Electron + React 19 + Tailwind CSS v4 desktop application — SQLite storage (`node:sqlite`), encrypted secret store, global hotkeys (`uiohook-napi`), active window inspection (`koffi` on Windows / AppleScript on macOS), loopback capture, clipboard-safe insertion, tray controls, main Studio window, and floating capsule window.
+- [`promo`](promo): Remotion launch film compositions (`VaaniUserLaunch`, `VaaniAuroraLaunch`, `VaaniCinetic16x9`, `VaaniOfficial16x9`, `VaaniJustSpeak`).
 - [`scripts/eval`](scripts/eval): Automated 5-case multilingual accuracy, latency, and cost benchmark (`pnpm eval`).
-- [`design`](design): Brand architecture and UI brief ([`DESIGN-BRIEF.md`](DESIGN-BRIEF.md)).
-- [`docs/media`](docs/media): Verified walkthrough GIFs and high-resolution screenshots captured directly from the Electron desktop build.
+- [`docs/media`](docs/media): Dark showcase GIFs and high-resolution screenshots captured directly from the Electron desktop build.
 
 ---
 
 ## Quick Start (Development)
-
-### Prerequisites
-
-- **Node.js** `22+` (verified on `v24.18.1`)
-- **pnpm** `10+`
-
-### Setup
 
 ```bash
 # 1. Install workspace dependencies
@@ -172,7 +119,6 @@ pnpm install
 
 # 2. Create your local .env from the template and add your keys
 cp .env.example .env
-# Fill in SARVAM_API_KEY, GROQ_API_KEY, and GEMINI_API_KEY
 
 # 3. Launch the Vaani desktop app
 pnpm dev
@@ -183,7 +129,7 @@ pnpm dev
 ```bash
 pnpm typecheck   # Strict TypeScript checks across @flow/core and @flow/desktop
 pnpm lint        # ESLint across all workspace packages
-pnpm test        # Vitest unit & integration suite (core + desktop: 123 tests)
+pnpm test        # Vitest unit & integration suite (core + desktop: 139 tests)
 pnpm build       # Production tsc + electron-vite build
 pnpm eval        # Run local provider benchmark (uses real keys in .env if present)
 ```
@@ -195,16 +141,10 @@ pnpm eval        # Run local provider benchmark (uses real keys in .env if prese
 Packaged builds automatically exclude `.env`, `design/`, `tests/`, and `scripts/`, and never auto-load a `.env` file (`!app.isPackaged`).
 
 ```bash
-# Build native NSIS Windows installer inside apps/desktop/release/
 pnpm package:win
 ```
 
-Output installer: `apps/desktop/release/Vaani-Setup-0.3.0-x64.exe`
-
-**Sharing with testers / friends:**
-1. Send `Vaani-Setup-0.3.0-x64.exe` (and mention the SmartScreen *More info -> Run anyway* prompt since it is unsigned).
-2. Share a test `.env` file privately (or have testers use their own Sarvam/Groq/Gemini keys).
-3. In Vaani (**Onboarding** or **Settings -> Privacy and startup**), click **Import .env keys** and select the `.env` file. Vaani encrypts keys straight into Windows Credential Manager / OS Keychain.
+Output installer: `apps/desktop/release/Vaani-Setup-0.4.0-x64.exe`
 
 ---
 
@@ -213,23 +153,11 @@ Output installer: `apps/desktop/release/Vaani-Setup-0.3.0-x64.exe`
 | Shortcut | Action |
 | --- | --- |
 | `Right Alt` / `Any Alt` *(configurable)* | Hold to speak or tap to toggle listening |
-| `Alt+Q` *(configurable)* | Open Samjhao Mode to explain currently selected text |
+| `Ctrl+Shift+E` *(configurable)* | Open Clarity Explainer on currently selected text |
 | `Alt+M` *(configurable, during active meeting)* | Mark latest live meeting phrase as Important |
-| `Esc` *(while Samjhao card is open)* | Dismiss the floating Samjhao overlay |
+| `Esc` *(while Clarity card is open)* | Dismiss the floating Clarity overlay |
 | `Ctrl+Alt+Z` *(Win)* / `Cmd+Alt+Z` *(Mac)* | Undo the most recent auto-pasted dictation |
 | `Ctrl+B` / `Cmd+B` | Expand or collapse the vertical Arc navigation sidebar |
-
----
-
-## Provider Evaluation Snapshot
-
-Results from [`scripts/eval/last-report.md`](scripts/eval/last-report.md) across the 5 built-in multilingual prompts (`Hindi->English`, `English filler removal`, `Tamil->Hinglish`, `Marathi->English`, `Hinglish cleanup`):
-
-| Route | Runs OK | Avg Similarity | Avg Latency | Est. Cost / 100 Clips |
-| --- | ---: | ---: | ---: | ---: |
-| Route A (`Sarvam` STT + `Gemini 3.5 Flash-Lite`) | 5/5 | 87% | 3317 ms | $0.0118 (~Rs.1.00) |
-| Route A/B Hybrid (`Sarvam` STT + `Groq Qwen`) | 5/5 | 61% | 481 ms | $0.0269 (~Rs.2.28) |
-| Route B (`Groq Whisper` + `Groq Qwen`) | 5/5 | 62% | 331 ms | $0.0269 (~Rs.2.28) |
 
 ---
 

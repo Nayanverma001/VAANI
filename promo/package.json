@@ -13,6 +13,7 @@
     "render:16x9": "remotion render Promo16x9 out/vaani-promo-16x9.mp4 --codec=h264 --pixel-format=yuv420p --crf=17",
     "render:loop": "remotion render PromoLoop10s out/vaani-loop-10s.mp4 --codec=h264 --pixel-format=yuv420p --crf=20 --muted",
     "render:launch": "remotion render VaaniLaunch16x9 out/vaani-launch-16x9.mp4 --codec=h264 --pixel-format=yuv420p --crf=18",
+    "render:cinetic": "remotion render VaaniCinetic16x9 out/vaani-cinetic-launch-16x9.mp4 --codec=h264 --pixel-format=yuv420p --crf=17 --image-format=jpeg --jpeg-quality=93 --gl=angle",
     "render:poster": "remotion still Promo9x16 out/vaani-poster.png --frame=764 --image-format=png --overwrite"
   },
   "dependencies": {
@@ -20,9 +21,11 @@
     "@remotion/fonts": "4.0.550",
     "@remotion/renderer": "4.0.550",
     "@remotion/transitions": "4.0.550",
+    "@types/three": "^0.187.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "remotion": "4.0.550"
+    "remotion": "4.0.550",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/react": "19.3.3",

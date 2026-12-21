@@ -2,20 +2,31 @@ import { describe, expect, it } from "vitest";
 import {
   AcousticSpeakerDiarizer,
   DEFAULT_APP_SETTINGS,
+  FEMALE_FLASH_SPEAKERS,
+  FEMALE_V3_SPEAKERS,
+  MALE_FLASH_SPEAKERS,
+  MALE_V3_SPEAKERS,
   MeetingAudioSegmenter,
   MeetingSessionModel,
   MeetingSpeechPlaybackQueue,
   ProviderError,
+  SarvamStreamingTtsClient,
   SarvamTtsProvider,
+  SpeakerGenderTracker,
   buildInterpretPrompt,
+  classifyGenderFromPitchHz,
+  createSarvamClonedVoice,
+  estimateVoicePitchHz,
   interpretSegmentWithFallback,
   parseAndValidateSummaryJson,
   resolveEffectiveMeetingOutput,
   selectNeutralSpeakerForSlot,
+  selectSpeakerByGender,
   shouldSkipInterpretation,
   summarizeMeetingWithFallback,
   type SpeechPlaybackItem,
   type TextTransformProvider,
+  type WebSocketLike,
 } from "../src/index.js";
 
 function makeSineFrames(
@@ -491,58 +502,277 @@ describe("Phase 3 neutral TTS synthesis & FIFO playback queue", () => {
     expect(freshItem.audioBytes.every((b) => b === 0)).toBe(true);
   });
 
-  it("streams inline cloned voice via multipart/form-data without persistent ID and falls back cleanly on clone failure", async () => {
-    let seenUrl = "";
-    let seenText = "";
-    let seenHasRefAudio = false;
-    const rawWav = new Uint8Array(64);
-    rawWav.set([82, 73, 70, 70, 9, 9, 9, 9]);
-    const standardWavB64 = Buffer.from([82, 73, 70, 70, 1, 2]).toString("base64");
+  it("sorts out-of-order segments chronologically, merges same-speaker turns, and deduplicates boundary stutters", () => {
+    const session = new MeetingSessionModel();
+    session.startNewSession({
+      mode: "interpret-captions",
+      outputLanguage: "en",
+      outputScript: "native",
+    });
 
-    const fetchSuccess: typeof fetch = async (url, init) => {
-      seenUrl = String(url);
-      if (init?.body instanceof FormData) {
-        seenText = String(init.body.get("text") ?? "");
-        seenHasRefAudio = init.body.get("ref_audio") instanceof Blob;
-      }
-      return new Response(rawWav, { status: 200 });
-    };
+    // Insert later segment first (simulates parallel STT queues finishing out of order)
+    session.addSegment({
+      track: "me",
+      originalText: "Sure, I will share the deck.",
+      detectedLanguage: "en",
+      startedAtMs: 5_000,
+      endedAtMs: 6_500,
+      latencyMs: 300,
+    });
+    session.addSegment({
+      track: "others",
+      originalText: "Today we will finalize",
+      detectedLanguage: "en",
+      startedAtMs: 0,
+      endedAtMs: 2_000,
+      latencyMs: 350,
+    });
+    session.addSegment({
+      track: "others",
+      originalText: "will finalize the launch plan.",
+      detectedLanguage: "en",
+      startedAtMs: 2_100,
+      endedAtMs: 4_000,
+      latencyMs: 320,
+    });
 
-    const ttsOk = new SarvamTtsProvider({ apiKey: "sarvam-key", fetchFn: fetchSuccess });
-    const cloneRes = await ttsOk.synthesize({
-      text: "Namaste dosto",
-      targetLanguage: "hi",
-      voiceProfile: {
-        kind: "cloned",
-        refAudioWav: rawWav,
-        sampleDurationMs: 11_000,
-        speakerNameFallback: "shubh_enhi_ads",
+    const summaryInputs = session.getSummaryInputs();
+    expect(summaryInputs).toHaveLength(2);
+    expect(summaryInputs[0]!.speakerLabel).toBe("Speaker 1");
+    expect(summaryInputs[0]!.text).toBe("Today we will finalize the launch plan.");
+    expect(summaryInputs[1]!.speakerLabel).toBe("Me");
+  });
+});
+
+describe("Voice gender detection & persistent Sarvam voice cloning", () => {
+  it("classifies male vs female pitch locally and maps to gender-matched Bulbul speakers", () => {
+    const malePcm = makeSineFrames(400, 16_000, 0.25, 120);
+    const femalePcm = makeSineFrames(400, 16_000, 0.25, 225);
+    const femaleHighPcm = makeSineFrames(400, 16_000, 0.25, 255);
+    const silencePcm = makeSilenceFrames(400, 16_000);
+
+    const maleHz = estimateVoicePitchHz(malePcm);
+    const femaleHz = estimateVoicePitchHz(femalePcm);
+    const femaleHighHz = estimateVoicePitchHz(femaleHighPcm);
+    expect(maleHz).toBeGreaterThan(105);
+    expect(maleHz).toBeLessThan(135);
+    expect(femaleHz).toBeGreaterThan(205);
+    expect(femaleHz).toBeLessThan(245);
+    expect(femaleHighHz).toBeGreaterThan(235);
+    expect(femaleHighHz).toBeLessThan(275);
+    expect(estimateVoicePitchHz(silencePcm)).toBeUndefined();
+
+    expect(classifyGenderFromPitchHz(maleHz)).toBe("male");
+    expect(classifyGenderFromPitchHz(femaleHz)).toBe("female");
+    expect(classifyGenderFromPitchHz(femaleHighHz)).toBe("female");
+    expect(classifyGenderFromPitchHz(undefined)).toBe("unknown");
+
+    const tracker = new SpeakerGenderTracker();
+    expect(tracker.observe("s1", malePcm)).toBe("male");
+    expect(tracker.observe("s2", femalePcm)).toBe("female");
+    tracker.reset();
+    expect(tracker.getGender("s1")).toBe("unknown");
+
+    expect(MALE_FLASH_SPEAKERS).toContain(
+      selectSpeakerByGender("male", 0, "bulbul:v4-flash")
+    );
+    expect(FEMALE_FLASH_SPEAKERS).toContain(
+      selectSpeakerByGender("female", 0, "bulbul:v4-flash")
+    );
+    expect(MALE_V3_SPEAKERS).toContain(selectSpeakerByGender("male", 1, "bulbul:v3"));
+    expect(FEMALE_V3_SPEAKERS).toContain(selectSpeakerByGender("female", 1, "bulbul:v3"));
+  });
+
+  it("enrolls persistent voice_id via /voices/create and surfaces clear 403 entitlement errors", async () => {
+    const wav = new Uint8Array(2000).fill(7);
+    const okRes = await createSarvamClonedVoice({
+      apiKey: "secret-key-xyz",
+      wavBytes: wav,
+      name: "My Voice",
+      language: "en",
+      fetchFn: async (url, init) => {
+        expect(String(url)).toContain("/voices/create");
+        expect((init?.headers as Record<string, string>)["api-subscription-key"]).toBe(
+          "secret-key-xyz"
+        );
+        return new Response(JSON.stringify({ voice_id: "svc-abc-123", name: "My Voice" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
       },
     });
-    expect(seenUrl).toContain("/voices/clone/stream");
-    expect(seenHasRefAudio).toBe(true);
-    expect(seenText).toBe("Namaste dosto");
-    expect(cloneRes.usedClonedVoice).toBe(true);
-    expect(cloneRes.model).toBe("sarvam-clone-stream");
+    expect(okRes).toEqual({ voiceId: "svc-abc-123", name: "My Voice" });
 
-    const fetchFallback: typeof fetch = async (url) => {
-      if (String(url).includes("/voices/clone/stream")) {
-        return new Response("clone unavailable", { status: 403 });
-      }
-      return new Response(JSON.stringify({ audios: [standardWavB64] }), { status: 200 });
-    };
-    const ttsFallback = new SarvamTtsProvider({ apiKey: "sarvam-key", fetchFn: fetchFallback });
-    const fallbackRes = await ttsFallback.synthesize({
-      text: "Hello everyone",
+    await expect(
+      createSarvamClonedVoice({
+        apiKey: "secret-key-xyz",
+        wavBytes: wav,
+        name: "My Voice",
+        fetchFn: async () => new Response("forbidden", { status: 403 }),
+      })
+    ).rejects.toThrow(/Voice cloning isn't enabled/i);
+  });
+
+  it("routes SarvamStreamingTtsClient to /voices/clone/ws with config frame and linear16 when voiceId is passed", async () => {
+    let connectedUrl = "";
+    const sentFrames: string[] = [];
+    const chunkB64 = Buffer.from([82, 73, 70, 70, 9, 9]).toString("base64");
+
+    const client = new SarvamStreamingTtsClient({
+      apiKey: "test-key",
+      createWebSocket: (url) => {
+        connectedUrl = url;
+        const sock: WebSocketLike = {
+          readyState: 0,
+          onopen: null,
+          onmessage: null,
+          onerror: null,
+          onclose: null,
+          send(data: string) {
+            sentFrames.push(data);
+            if (data.includes('"type":"flush"')) {
+              queueMicrotask(() => {
+                sock.onmessage?.({
+                  data: JSON.stringify({ type: "audio", data: { audio: chunkB64 } }),
+                });
+                sock.onmessage?.({
+                  data: JSON.stringify({ type: "event", data: { event_type: "final" } }),
+                });
+              });
+            }
+          },
+          close() {
+            (sock as { readyState: number }).readyState = 3;
+          },
+        };
+        queueMicrotask(() => {
+          (sock as { readyState: number }).readyState = 1;
+          sock.onopen?.({});
+        });
+        return sock;
+      },
+    });
+
+    const received: Uint8Array[] = [];
+    const ok = await client.stream({
+      text: "Hello from my voice",
       targetLanguage: "en",
-      voiceProfile: {
-        kind: "cloned",
-        refAudioWav: rawWav,
-        sampleDurationMs: 11_000,
-        speakerNameFallback: "shubh_enhi_ads",
+      speaker: "shubh_enhi_ads",
+      voiceId: "svc-clone-42",
+      onChunk: (bytes) => received.push(bytes),
+    });
+
+    expect(ok).toBe(true);
+    expect(connectedUrl).toContain("/voices/clone/ws");
+    expect(received).toHaveLength(1);
+
+    const configFrame = JSON.parse(sentFrames[0]!) as {
+      type: string;
+      data: { voice_id: string; audio_codec: string; speech_sample_rate: number };
+    };
+    expect(configFrame.type).toBe("config");
+    expect(configFrame.data.voice_id).toBe("svc-clone-42");
+    expect(configFrame.data.audio_codec).toBe("linear16");
+    expect(configFrame.data.speech_sample_rate).toBe(22050);
+
+    client.dispose();
+  });
+
+  it("sends type:'config' + output_audio_codec:'linear16' on standard Bulbul WS, stops on event_type:'final', and aligns odd PCM chunks", async () => {
+    const sentFrames: string[] = [];
+    // Split 4 bytes (2 Int16 samples) across odd 3-byte + 1-byte frames
+    const part1 = Buffer.from([0x10, 0x20, 0x30]).toString("base64");
+    const part2 = Buffer.from([0x40]).toString("base64");
+
+    const client = new SarvamStreamingTtsClient({
+      apiKey: "test-key",
+      createWebSocket: () => {
+        const sock: WebSocketLike = {
+          readyState: 0,
+          onopen: null,
+          onmessage: null,
+          onerror: null,
+          onclose: null,
+          send(data: string) {
+            sentFrames.push(data);
+            if (data.includes('"type":"flush"')) {
+              queueMicrotask(() => {
+                sock.onmessage?.({
+                  data: JSON.stringify({ type: "audio", data: { audio: part1 } }),
+                });
+                sock.onmessage?.({
+                  data: JSON.stringify({ type: "audio", data: { audio: part2 } }),
+                });
+                sock.onmessage?.({
+                  data: JSON.stringify({ type: "event", data: { event_type: "final" } }),
+                });
+              });
+            }
+          },
+          close() {
+            (sock as { readyState: number }).readyState = 3;
+          },
+        };
+        queueMicrotask(() => {
+          (sock as { readyState: number }).readyState = 1;
+          sock.onopen?.({});
+        });
+        return sock;
       },
     });
-    expect(fallbackRes.usedClonedVoice).toBe(false);
-    expect(fallbackRes.fallbackNotice).toContain("neutral voice");
+
+    const received: Uint8Array[] = [];
+    const ok = await client.stream({
+      text: "Namaste",
+      targetLanguage: "hi",
+      speaker: "kavya_hi_conversational",
+      onChunk: (bytes) => received.push(Uint8Array.from(bytes)),
+    });
+
+    expect(ok).toBe(true);
+    const configFrame = JSON.parse(sentFrames[0]!) as {
+      type: string;
+      data: { output_audio_codec: string; speech_sample_rate: number; speaker: string };
+    };
+    expect(configFrame.type).toBe("config");
+    expect(configFrame.data.output_audio_codec).toBe("linear16");
+    expect(configFrame.data.speech_sample_rate).toBe(22050);
+    expect(configFrame.data.speaker).toBe("kavya_hi_conversational");
+
+    // Odd trailing byte 0x30 carried cleanly into next chunk -> two 2-byte aligned samples
+    expect(received).toHaveLength(2);
+    expect([...received[0]!]).toEqual([0x10, 0x20]);
+    expect([...received[1]!]).toEqual([0x30, 0x40]);
+
+    client.dispose();
+  });
+
+  it("excludes current segment ID from MeetingSessionModel.getRecentContext", () => {
+    const session = new MeetingSessionModel();
+    session.startNewSession({
+      mode: "interpret-captions",
+      outputLanguage: "en",
+      outputScript: "native",
+    });
+    const first = session.addSegment({
+      track: "others",
+      originalText: "Hello everyone",
+      detectedLanguage: "en",
+      startedAtMs: 0,
+      endedAtMs: 1000,
+      latencyMs: 100,
+    });
+    const second = session.addSegment({
+      track: "me",
+      originalText: "Let us begin",
+      detectedLanguage: "en",
+      startedAtMs: 1200,
+      endedAtMs: 2200,
+      latencyMs: 100,
+    });
+
+    const ctx = session.getRecentContext(3, second.id);
+    expect(ctx).toHaveLength(1);
+    expect(ctx[0]!.text).toBe(first.originalText);
   });
 });

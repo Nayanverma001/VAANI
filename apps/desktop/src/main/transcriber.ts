@@ -3,13 +3,17 @@ import {
   GeminiTextProvider,
   GroqSpeechProvider,
   GroqTextProvider,
+  LocalWhisperSpeechProvider,
+  OllamaTextProvider,
   ProviderError,
   SarvamSpeechProvider,
+  SarvamStreamingTtsClient,
   SarvamTtsProvider,
   resolveEffectiveDictationConfig,
   runDictationPipeline,
   transcribeWithFallback,
   type ActiveWindowInfo,
+  type AppSettings,
   type DictationHistoryEntry,
   type SpeechProvider,
   type TextTransformProvider,
@@ -19,15 +23,20 @@ import type {
   DictateAudioPayload,
   DictateIpcResult,
   InsertionOutcome,
+  LocalEngineStatus,
 } from "../shared/ipc.js";
 import type { FlowDatabase } from "./db.js";
 import type { TextInserterService } from "./inserter-service.js";
 import type { EncryptedSecretStore } from "./secret-store.js";
 
 export function buildSpeechProviders(
-  secrets: EncryptedSecretStore
+  secrets: EncryptedSecretStore,
+  settings?: Pick<AppSettings, "providerPreference" | "localSttUrl">
 ): SpeechProvider[] {
   const providers: SpeechProvider[] = [];
+  if (settings?.providerPreference === "local" && settings.localSttUrl) {
+    providers.push(new LocalWhisperSpeechProvider({ endpoint: settings.localSttUrl }));
+  }
   const sarvamKey = secrets.getDecryptedKey("sarvam");
   if (sarvamKey) {
     providers.push(new SarvamSpeechProvider({ apiKey: sarvamKey }));
@@ -40,9 +49,18 @@ export function buildSpeechProviders(
 }
 
 export function buildTextTransformProviders(
-  secrets: EncryptedSecretStore
+  secrets: EncryptedSecretStore,
+  settings?: Pick<AppSettings, "providerPreference" | "localLlmUrl" | "localLlmModel">
 ): TextTransformProvider[] {
   const providers: TextTransformProvider[] = [];
+  if (settings?.providerPreference === "local" && settings.localLlmUrl) {
+    providers.push(
+      new OllamaTextProvider({
+        baseUrl: settings.localLlmUrl,
+        model: settings.localLlmModel,
+      })
+    );
+  }
   const geminiKey = secrets.getDecryptedKey("gemini");
   if (geminiKey) {
     providers.push(new GeminiTextProvider({ apiKey: geminiKey }));
@@ -54,6 +72,70 @@ export function buildTextTransformProviders(
   return providers;
 }
 
+export async function probeLocalEngines(
+  settings: Pick<AppSettings, "localSttUrl" | "localLlmUrl">
+): Promise<LocalEngineStatus> {
+  const result: LocalEngineStatus = {
+    ollamaConnected: false,
+    ollamaModels: [],
+    whisperConnected: false,
+  };
+
+  const checkOllama = (async () => {
+    try {
+      const base = settings.localLlmUrl.trim().replace(/\/+$/, "");
+      const url = new URL(base);
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        result.ollamaError = "Use http:// or https:// for Ollama URL.";
+        return;
+      }
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1600);
+      try {
+        const res = await fetch(`${base}/api/tags`, { signal: ctrl.signal });
+        if (!res.ok) {
+          result.ollamaError = `HTTP ${res.status}`;
+          return;
+        }
+        const data = (await res.json()) as { models?: Array<{ name?: string }> };
+        result.ollamaConnected = true;
+        result.ollamaModels = (data.models ?? [])
+          .map((m) => m.name)
+          .filter((n): n is string => typeof n === "string" && n.length > 0);
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch {
+      result.ollamaError = "Not running on local URL";
+    }
+  })();
+
+  const checkWhisper = (async () => {
+    try {
+      const raw = settings.localSttUrl.trim();
+      const parsed = new URL(raw);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        result.whisperError = "Use http:// or https:// for Whisper URL.";
+        return;
+      }
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1600);
+      try {
+        // Any HTTP response (including 405 Method Not Allowed on GET) proves server is listening
+        await fetch(parsed.origin, { method: "GET", signal: ctrl.signal });
+        result.whisperConnected = true;
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch {
+      result.whisperError = "Not running on local URL";
+    }
+  })();
+
+  await Promise.all([checkOllama, checkWhisper]);
+  return result;
+}
+
 export function buildTtsProviders(secrets: EncryptedSecretStore): TtsProvider[] {
   const providers: TtsProvider[] = [];
   const sarvamKey = secrets.getDecryptedKey("sarvam");
@@ -61,6 +143,14 @@ export function buildTtsProviders(secrets: EncryptedSecretStore): TtsProvider[] 
     providers.push(new SarvamTtsProvider({ apiKey: sarvamKey }));
   }
   return providers;
+}
+
+export function buildStreamingTtsClient(
+  secrets: EncryptedSecretStore
+): SarvamStreamingTtsClient | undefined {
+  const sarvamKey = secrets.getDecryptedKey("sarvam");
+  if (!sarvamKey) return undefined;
+  return new SarvamStreamingTtsClient({ apiKey: sarvamKey });
 }
 
 /**
@@ -73,7 +163,7 @@ export async function transcribeFollowUpQuestion(
   durationMs: number
 ): Promise<string> {
   const settings = db.getSettings();
-  const providers = buildSpeechProviders(secrets);
+  const providers = buildSpeechProviders(secrets, settings);
   const output = await transcribeWithFallback(
     providers,
     {
@@ -110,17 +200,8 @@ export async function runDesktopDictation(
   });
   const settings = resolved.effectiveSettings;
 
-  const speechProviders = buildSpeechProviders(secrets);
-  const groqKey = secrets.getDecryptedKey("groq");
-
-  const textProviders: TextTransformProvider[] = [];
-  const geminiKey = secrets.getDecryptedKey("gemini");
-  if (geminiKey) {
-    textProviders.push(new GeminiTextProvider({ apiKey: geminiKey }));
-  }
-  if (groqKey) {
-    textProviders.push(new GroqTextProvider({ apiKey: groqKey }));
-  }
+  const speechProviders = buildSpeechProviders(secrets, settings);
+  const textProviders = buildTextTransformProviders(secrets, settings);
 
   const wavBytes =
     payload.wavBytes instanceof Uint8Array

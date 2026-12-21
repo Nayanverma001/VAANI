@@ -60,7 +60,7 @@ export class MeetingAudioCapture {
   setSuppressOthers(suppressed: boolean): void {
     this.suppressOthersUntilMs = suppressed
       ? Number.POSITIVE_INFINITY
-      : Date.now() + 350;
+      : Date.now() + 80;
   }
 
   async start(params: {
@@ -146,7 +146,7 @@ export class MeetingAudioCapture {
     const sinkGain = context.createGain();
     sinkGain.gain.value = 0;
 
-    const batchSize = Math.floor((TARGET_AUDIO_SAMPLE_RATE * 200) / 1000);
+    const batchSize = Math.floor((TARGET_AUDIO_SAMPLE_RATE * 100) / 1000);
     const pipeline: TrackPipeline = {
       track,
       context,

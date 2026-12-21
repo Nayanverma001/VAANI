@@ -1,0 +1,32 @@
+{
+  "name": "@vaani/promo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Vaani promotional videos rendered with Remotion",
+  "scripts": {
+    "dev": "remotion studio",
+    "typecheck": "tsc --noEmit",
+    "audio:gen": "node scripts/generate-audio.mjs",
+    "render:phase1": "remotion render Phase1StyleTest out/phase1-style-test.mp4 --is-production=false",
+    "render:9x16": "remotion render Promo9x16 out/vaani-promo-9x16.mp4 --codec=h264 --pixel-format=yuv420p --crf=17",
+    "render:16x9": "remotion render Promo16x9 out/vaani-promo-16x9.mp4 --codec=h264 --pixel-format=yuv420p --crf=17",
+    "render:loop": "remotion render PromoLoop10s out/vaani-loop-10s.mp4 --codec=h264 --pixel-format=yuv420p --crf=20 --muted",
+    "render:launch": "remotion render VaaniLaunch16x9 out/vaani-launch-16x9.mp4 --codec=h264 --pixel-format=yuv420p --crf=18",
+    "render:poster": "remotion still Promo9x16 out/vaani-poster.png --frame=764 --image-format=png --overwrite"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.550",
+    "@remotion/fonts": "4.0.550",
+    "@remotion/renderer": "4.0.550",
+    "@remotion/transitions": "4.0.550",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.8.2"
+  }
+}

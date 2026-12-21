@@ -155,12 +155,14 @@ export function SamjhaoCard() {
 
   async function handleCopy() {
     if (!activeAnswer.trim()) return;
-    try {
-      await navigator.clipboard.writeText(activeAnswer);
-      setCopied(true);
-    } catch {
-      // Ignore if clipboard focus is blocked in transient state
+    let ok = await window.flowApi.copyText(activeAnswer).catch(() => false);
+    if (!ok) {
+      ok = await navigator.clipboard
+        .writeText(activeAnswer)
+        .then(() => true)
+        .catch(() => false);
     }
+    if (ok) setCopied(true);
   }
 
   const isNoticeOnly = state.status === "empty" || state.status === "blocked";
@@ -200,7 +202,7 @@ export function SamjhaoCard() {
                 strokeWidth={1.7}
                 style={{ color: "var(--accent)" }}
               />
-              <span>Vaani Samjhao</span>
+              <span>Vaani Clarity</span>
               {!isNoticeOnly && (
                 <span
                   className="rounded px-1.5 py-0.5 text-[10px] uppercase"
@@ -222,7 +224,7 @@ export function SamjhaoCard() {
               />
               <button
                 type="button"
-                aria-label="Close Samjhao"
+                aria-label="Close Clarity"
                 onClick={() => void window.flowApi.closeSamjhaoCard()}
                 className="flex h-5.5 w-5.5 cursor-pointer items-center justify-center rounded-md opacity-70 [transition:background-color_130ms_ease,opacity_130ms_ease] hover:bg-[var(--surface-2)] hover:opacity-100"
                 style={{ color: "var(--muted)" }}

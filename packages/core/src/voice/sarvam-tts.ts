@@ -13,7 +13,6 @@ import {
 } from "./tts-types.js";
 
 const SARVAM_TTS_ENDPOINT = "https://api.sarvam.ai/text-to-speech";
-const SARVAM_CLONE_STREAM_ENDPOINT = "https://api.sarvam.ai/voices/clone/stream";
 const MAX_TTS_CHARS = 2400;
 
 export function resolveSarvamTtsLanguageCode(targetLanguage: string): string | undefined {
@@ -48,16 +47,15 @@ export class SarvamTtsProvider implements TtsProvider {
 
   private readonly apiKey: string;
   private readonly endpoint: string;
-  private readonly cloneEndpoint: string;
   private readonly fetchFn: typeof fetch;
   private readonly defaultTimeoutMs: number;
 
   constructor(options: SarvamTtsOptions) {
     this.apiKey = options.apiKey.trim();
     this.endpoint = options.endpoint ?? SARVAM_TTS_ENDPOINT;
-    this.cloneEndpoint = options.cloneEndpoint ?? SARVAM_CLONE_STREAM_ENDPOINT;
     this.fetchFn = options.fetchFn ?? fetch;
-    this.defaultTimeoutMs = options.timeoutMs ?? 12_000;
+    this.defaultTimeoutMs = options.timeoutMs ?? 8_000;
+    void options.cloneEndpoint;
   }
 
   supportsLanguage(targetLanguage: string): boolean {
@@ -109,33 +107,6 @@ export class SarvamTtsProvider implements TtsProvider {
       request.voiceProfile.v3FallbackSpeaker ?? NEUTRAL_V3_SPEAKERS[0]!;
 
     const startedAt = Date.now();
-    let fallbackNotice: string | undefined;
-
-    if (
-      request.voiceProfile.kind === "cloned" &&
-      request.voiceProfile.refAudioWav.byteLength > 44
-    ) {
-      try {
-        const clonedBytes = await this.callCloneStream({
-          text,
-          langCode,
-          refAudioWav: request.voiceProfile.refAudioWav,
-          timeoutMs: request.timeoutMs ?? this.defaultTimeoutMs,
-        });
-        return {
-          audioBytes: clonedBytes,
-          mimeType: "audio/wav",
-          latencyMs: Date.now() - startedAt,
-          usedClonedVoice: true,
-          providerId: this.id,
-          model: "sarvam-clone-stream",
-        };
-      } catch {
-        // Fallback smoothly to neutral persona if inline cloning fails or entitlement absent
-        fallbackNotice =
-          "Temporary voice clone unavailable — continuing with neutral voice.";
-      }
-    }
 
     try {
       const audioBytes = await this.callStandardTts({
@@ -143,7 +114,7 @@ export class SarvamTtsProvider implements TtsProvider {
         langCode,
         model: primaryModel,
         speaker: primarySpeaker,
-        pace: request.pace ?? 1.0,
+        pace: request.pace ?? 1.05,
         timeoutMs: request.timeoutMs ?? this.defaultTimeoutMs,
       });
       return {
@@ -153,7 +124,6 @@ export class SarvamTtsProvider implements TtsProvider {
         usedClonedVoice: false,
         providerId: this.id,
         model: primaryModel,
-        ...(fallbackNotice ? { fallbackNotice } : {}),
       };
     } catch (err) {
       // Automatically retry with bulbul:v3 flat speakers if v4-flash rejects speaker/language combo
@@ -167,7 +137,7 @@ export class SarvamTtsProvider implements TtsProvider {
           langCode,
           model: "bulbul:v3",
           speaker: v3Speaker,
-          pace: request.pace ?? 1.0,
+          pace: request.pace ?? 1.05,
           timeoutMs: request.timeoutMs ?? this.defaultTimeoutMs,
         });
         return {
@@ -177,62 +147,9 @@ export class SarvamTtsProvider implements TtsProvider {
           usedClonedVoice: false,
           providerId: this.id,
           model: "bulbul:v3",
-          ...(fallbackNotice ? { fallbackNotice } : {}),
         };
       }
       throw err;
-    }
-  }
-
-  private async callCloneStream(params: {
-    text: string;
-    langCode: string;
-    refAudioWav: Uint8Array;
-    timeoutMs: number;
-  }): Promise<Uint8Array> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), params.timeoutMs);
-
-    try {
-      const wavCopy = new ArrayBuffer(params.refAudioWav.byteLength);
-      new Uint8Array(wavCopy).set(params.refAudioWav);
-
-      const form = new FormData();
-      form.append("ref_audio", new Blob([wavCopy], { type: "audio/wav" }), "sample.wav");
-      form.append("text", params.text);
-      form.append("language_code", params.langCode);
-      form.append("audio_codec", "wav");
-
-      const response = await this.fetchFn(this.cloneEndpoint, {
-        method: "POST",
-        headers: {
-          "api-subscription-key": this.apiKey,
-        },
-        body: form,
-        signal: controller.signal,
-      });
-
-      if (!response.ok) {
-        const detail = await response.text().catch(() => "");
-        throw normalizeHttpError(this.id, this.displayName, response.status, detail.slice(0, 180));
-      }
-
-      const buf = new Uint8Array(await response.arrayBuffer());
-      if (buf.byteLength === 0) {
-        throw new ProviderError({
-          message: "Sarvam clone stream returned empty audio",
-          code: "invalid_response",
-          providerId: this.id,
-          retryable: true,
-          userMessage: "Cloned voice stream returned empty audio.",
-        });
-      }
-      return buf;
-    } catch (error) {
-      if (error instanceof ProviderError) throw error;
-      throw normalizeFetchFailure(this.id, this.displayName, error);
-    } finally {
-      clearTimeout(timer);
     }
   }
 

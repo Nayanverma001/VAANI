@@ -145,7 +145,7 @@ export class SessionVoiceLifecycleManager {
   constructor(options?: VoiceLifecycleOptions) {
     this.sampleRate = options?.sampleRate ?? TARGET_AUDIO_SAMPLE_RATE;
     this.minSamples = Math.floor(
-      ((options?.minSampleMs ?? 10_000) * this.sampleRate) / 1000
+      ((options?.minSampleMs ?? 6_000) * this.sampleRate) / 1000
     );
     this.maxSamples = Math.floor(
       ((options?.maxSampleMs ?? 15_000) * this.sampleRate) / 1000
@@ -278,6 +278,17 @@ export class SessionVoiceLifecycleManager {
       if (s.refAudioWav) count += 1;
     }
     return count;
+  }
+
+  getMaxCollectionProgressPct(): number {
+    if (!this.consentAccepted) return 0;
+    let best = 0;
+    for (const s of this.speakers.values()) {
+      if (s.refAudioWav) return 100;
+      const pct = Math.min(99, Math.round((s.collectedSamples / this.minSamples) * 100));
+      if (pct > best) best = pct;
+    }
+    return best;
   }
 
   getBufferedSpeakerCount(): number {

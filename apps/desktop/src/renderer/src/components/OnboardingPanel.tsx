@@ -197,7 +197,7 @@ export function OnboardingPanel({
           </p>
           <p className="text-[11px]" style={{ color: "var(--muted)" }}>
             Tip: Select confusing text anywhere and press{" "}
-            <code className="font-mono-key">{settings.samjhaoHotkey}</code> for instant Samjhao explanations.
+            <code className="font-mono-key">{settings.samjhaoHotkey}</code> for instant Clarity explanations.
           </p>
           {readiness?.accessibilityRequired && (
             <Button

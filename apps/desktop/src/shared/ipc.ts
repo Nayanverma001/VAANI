@@ -35,6 +35,15 @@ import type {
  */
 export const IPC_CHANNELS = {
   APP_GET_INFO: "flow:app:get-info",
+  CLIPBOARD_WRITE_TEXT: "flow:clipboard:write-text",
+  LOCAL_ENGINE_CHECK: "flow:local-engine:check",
+  AUTOCORRECT_GET_STATS: "flow:autocorrect:get-stats",
+  AUTOCORRECT_STATS_CHANGED: "flow:autocorrect:stats-changed",
+  ASSETS_GET_CUSTOM: "flow:assets:get-custom",
+  ASSETS_UPLOAD_BACKGROUND: "flow:assets:upload-background",
+  ASSETS_CLEAR_BACKGROUND: "flow:assets:clear-background",
+  ASSETS_UPLOAD_FONT: "flow:assets:upload-font",
+  ASSETS_CLEAR_FONT: "flow:assets:clear-font",
   SETTINGS_GET: "flow:settings:get",
   SETTINGS_UPDATE: "flow:settings:update",
   SETTINGS_RESET: "flow:settings:reset",
@@ -106,6 +115,8 @@ export const IPC_CHANNELS = {
   MEETING_SET_OUTPUT_LANGUAGE: "flow:meeting:set-output-language",
   MEETING_SET_VOICE_CONTROLS: "flow:meeting:set-voice-controls",
   MEETING_SET_CLONING_CONSENT: "flow:meeting:set-cloning-consent",
+  MEETING_ENROLL_VOICE: "flow:meeting:enroll-voice",
+  MEETING_CLEAR_VOICE: "flow:meeting:clear-voice",
   MEETING_NOTIFY_CATCHING_UP: "flow:meeting:notify-catching-up",
   MEETING_PLAY_AUDIO: "flow:meeting:play-audio",
   MEETING_SAVE_RECORD: "flow:meeting:save-record",
@@ -197,6 +208,9 @@ export interface MeetingViewState {
   voiceVolume: number;
   cloningConsentAccepted: boolean;
   cloningActiveCount: number;
+  cloningProgressPct: number;
+  twoWayEnabled: boolean;
+  peerLanguage: string;
   voiceStatusNote?: string;
   voiceDeletionStatus?: string;
   catchingUpCount: number;
@@ -216,6 +230,41 @@ export interface MeetingPlayAudioEvent {
   mimeType: string;
   enqueuedAtMs: number;
   usedClonedVoice: boolean;
+  target?: "local" | "outgoing";
+}
+
+export interface LocalEngineStatus {
+  ollamaConnected: boolean;
+  ollamaModels: string[];
+  ollamaError?: string;
+  whisperConnected: boolean;
+  whisperError?: string;
+}
+
+export interface AutocorrectStats {
+  enabled: boolean;
+  fixedCount: number;
+  pausedForApp?: string;
+}
+
+export interface CustomAssetsInfo {
+  backgroundUrl?: string;
+  backgroundName?: string;
+  fontUrl?: string;
+  fontName?: string;
+}
+
+export interface CustomAssetUploadResult {
+  canceled: boolean;
+  assets?: CustomAssetsInfo;
+  error?: string;
+}
+
+export interface VoiceEnrollmentResult {
+  ok: boolean;
+  voiceId?: string;
+  name?: string;
+  error?: string;
 }
 
 export interface MeetingExportResult {
@@ -381,25 +430,25 @@ export const EXPLAIN_LEVEL_OPTIONS: ReadonlyArray<{
     id: "hinglish",
     label: "Hinglish",
     shortLabel: "Hinglish",
-    desc: "Everyday Roman Hindi with simple English words",
+    desc: "Natural conversational mix, zero jargon",
   },
   {
     id: "hindi",
-    label: "Saral Hindi",
+    label: "Hindi",
     shortLabel: "Hindi",
-    desc: "Plain Devanagari Hindi without heavy vocabulary",
+    desc: "Clear, everyday Devanagari phrasing",
   },
   {
     id: "simple-english",
-    label: "Simple English",
-    shortLabel: "Simple EN",
-    desc: "Crystal-clear everyday English with zero jargon",
+    label: "Plain",
+    shortLabel: "Plain",
+    desc: "Crisp, effortless English clarity",
   },
   {
     id: "eli5",
-    label: "Bachche ko samjhao",
-    shortLabel: "ELI5",
-    desc: "Short sentences and one relatable real-life analogy",
+    label: "Simple",
+    shortLabel: "Simple",
+    desc: "Short lines with a relatable analogy",
   },
 ];
 
@@ -408,6 +457,15 @@ export const EXPLAIN_LEVEL_OPTIONS: ReadonlyArray<{
  */
 export interface FlowDesktopApi {
   getAppInfo(): Promise<DesktopAppInfo>;
+  copyText(text: string): Promise<boolean>;
+  checkLocalEngines(): Promise<LocalEngineStatus>;
+  getAutocorrectStats(): Promise<AutocorrectStats>;
+  onAutocorrectStatsChanged(listener: (stats: AutocorrectStats) => void): () => void;
+  getCustomAssets(): Promise<CustomAssetsInfo>;
+  uploadCustomBackground(): Promise<CustomAssetUploadResult>;
+  clearCustomBackground(): Promise<CustomAssetsInfo>;
+  uploadCustomFont(): Promise<CustomAssetUploadResult>;
+  clearCustomFont(): Promise<CustomAssetsInfo>;
   getSettings(): Promise<AppSettings>;
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
   resetSettings(): Promise<AppSettings>;
@@ -477,6 +535,8 @@ export interface FlowDesktopApi {
   setMeetingOutputTarget(outputLanguage: string, outputScript: OutputScript): Promise<MeetingViewState>;
   setMeetingVoiceControls(controls: { muted?: boolean; volume?: number }): Promise<MeetingViewState>;
   setMeetingCloningConsent(accepted: boolean): Promise<MeetingViewState>;
+  enrollMyVoice(wavBytes: Uint8Array, name: string, language?: string): Promise<VoiceEnrollmentResult>;
+  clearMyVoice(): Promise<AppSettings>;
   reportMeetingCatchingUp(droppedCount: number): void;
   saveMeetingRecord(): Promise<SavedMeetingRecord | undefined>;
   listSavedMeetings(limit?: number): Promise<SavedMeetingRecord[]>;

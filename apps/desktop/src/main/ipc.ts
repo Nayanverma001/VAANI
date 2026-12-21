@@ -5,6 +5,7 @@ import {
   APP_VERSION,
   VALID_EXPLAIN_LEVELS,
   VALID_MEETING_MODES,
+  createSarvamClonedVoice,
   resolveEffectiveMeetingOutput,
   type ActiveWindowInfo,
   type ApiKeyProvider,
@@ -24,11 +25,15 @@ import {
 import {
   IPC_CHANNELS,
   type ApiKeySourceMap,
+  type AutocorrectStats,
+  type CustomAssetUploadResult,
+  type CustomAssetsInfo,
   type DesktopAppInfo,
   type DictateAudioPayload,
   type DictateIpcResult,
   type HotkeyStatus,
   type ImportEnvKeysResult,
+  type LocalEngineStatus,
   type MeetingCommand,
   type MeetingExportResult,
   type MeetingPlayAudioEvent,
@@ -42,8 +47,10 @@ import {
   type SamjhaoStreamChunkEvent,
   type SamjhaoViewState,
   type UndoInsertionResult,
+  type VoiceEnrollmentResult,
 } from "../shared/ipc.js";
 import type { ActiveWindowService } from "./active-window.js";
+import type { CustomAssetsStore } from "./custom-assets.js";
 import { parseEnvApiKeys } from "./env.js";
 import type { FlowDatabase } from "./db.js";
 import type { HotkeyService } from "./hotkey-service.js";
@@ -60,13 +67,13 @@ import {
 import type { MeetingController } from "./meeting/meeting-controller.js";
 import type { SamjhaoController } from "./samjhao-controller.js";
 import type { EncryptedSecretStore } from "./secret-store.js";
-import { runDesktopDictation } from "./transcriber.js";
+import { probeLocalEngines, runDesktopDictation } from "./transcriber.js";
 import type {
   MeetingOverlayWindowController,
   SamjhaoWindowController,
 } from "./windows.js";
 
-const { app, BrowserWindow: ElectronBrowserWindow, dialog, ipcMain, shell, systemPreferences } = electron;
+const { app, BrowserWindow: ElectronBrowserWindow, clipboard, dialog, ipcMain, shell, systemPreferences } = electron;
 
 const isExplainLevel = (value: unknown): value is ExplainLevel =>
   typeof value === "string" &&
@@ -81,6 +88,7 @@ const isTrackRole = (value: unknown): value is MeetingTrackRole =>
 
 interface IpcDependencies {
   db: FlowDatabase;
+  customAssets?: CustomAssetsStore;
   secrets: EncryptedSecretStore;
   hotkeyService: HotkeyService;
   inserter: TextInserterService;
@@ -97,6 +105,7 @@ interface IpcDependencies {
   getCapturedRecordingWindow: () => Promise<ActiveWindowInfo | undefined>;
   getMainWindow: () => BrowserWindow;
   showMainWindow: () => void;
+  getAutocorrectStats?: () => AutocorrectStats;
   onSettingsUpdated: (settings: AppSettings) => void;
 }
 
@@ -118,6 +127,159 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
       version: APP_VERSION,
       platform: process.platform,
     })
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.CLIPBOARD_WRITE_TEXT,
+    (_event, text: unknown): boolean => {
+      if (typeof text !== "string") return false;
+      try {
+        clipboard.writeText(text);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.LOCAL_ENGINE_CHECK,
+    async (): Promise<LocalEngineStatus> => {
+      return probeLocalEngines(deps.db.getSettings());
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.AUTOCORRECT_GET_STATS,
+    (): AutocorrectStats => {
+      if (deps.getAutocorrectStats) {
+        return deps.getAutocorrectStats();
+      }
+      return {
+        enabled: deps.db.getSettings().autocorrectEnabled,
+        fixedCount: 0,
+      };
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.ASSETS_GET_CUSTOM,
+    async (): Promise<CustomAssetsInfo> => {
+      if (!deps.customAssets) return {};
+      const s = deps.db.getSettings();
+      return deps.customAssets.getInfo({
+        backgroundName: s.customBackgroundName,
+        fontName: s.customFontName,
+      });
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.ASSETS_UPLOAD_BACKGROUND,
+    async (): Promise<CustomAssetUploadResult> => {
+      if (!deps.customAssets) {
+        return { canceled: false, error: "Custom assets store unavailable." };
+      }
+      try {
+        const picker = await dialog.showOpenDialog(deps.getMainWindow(), {
+          title: "Choose Custom Wallpaper / Background",
+          buttonLabel: "Use Wallpaper",
+          properties: ["openFile"],
+          filters: [
+            { name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "gif"] },
+          ],
+        });
+        if (picker.canceled || picker.filePaths.length === 0 || !picker.filePaths[0]) {
+          return { canceled: true };
+        }
+        const saved = await deps.customAssets.saveWallpaper(picker.filePaths[0]);
+        applySettingsUpdate({
+          backgroundStyle: "custom",
+          customBackgroundName: saved.displayName,
+        });
+        const s = deps.db.getSettings();
+        return {
+          canceled: false,
+          assets: await deps.customAssets.getInfo({
+            backgroundName: s.customBackgroundName,
+            fontName: s.customFontName,
+          }),
+        };
+      } catch (error) {
+        return {
+          canceled: false,
+          error: error instanceof Error ? error.message : "Could not load wallpaper.",
+        };
+      }
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.ASSETS_CLEAR_BACKGROUND,
+    async (): Promise<CustomAssetsInfo> => {
+      if (!deps.customAssets) return {};
+      await deps.customAssets.clearWallpaper();
+      const s = deps.db.getSettings();
+      applySettingsUpdate({
+        customBackgroundName: undefined,
+        ...(s.backgroundStyle === "custom" ? { backgroundStyle: "shape-waves" } : {}),
+      });
+      return deps.customAssets.getInfo({ fontName: s.customFontName });
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.ASSETS_UPLOAD_FONT,
+    async (): Promise<CustomAssetUploadResult> => {
+      if (!deps.customAssets) {
+        return { canceled: false, error: "Custom assets store unavailable." };
+      }
+      try {
+        const picker = await dialog.showOpenDialog(deps.getMainWindow(), {
+          title: "Choose Custom Font (.ttf, .otf, .woff, .woff2)",
+          buttonLabel: "Use Font",
+          properties: ["openFile"],
+          filters: [
+            { name: "Fonts", extensions: ["ttf", "otf", "woff", "woff2"] },
+          ],
+        });
+        if (picker.canceled || picker.filePaths.length === 0 || !picker.filePaths[0]) {
+          return { canceled: true };
+        }
+        const saved = await deps.customAssets.saveFont(picker.filePaths[0]);
+        applySettingsUpdate({
+          fontStyle: "custom",
+          customFontName: saved.displayName,
+        });
+        const s = deps.db.getSettings();
+        return {
+          canceled: false,
+          assets: await deps.customAssets.getInfo({
+            backgroundName: s.customBackgroundName,
+            fontName: s.customFontName,
+          }),
+        };
+      } catch (error) {
+        return {
+          canceled: false,
+          error: error instanceof Error ? error.message : "Could not load font.",
+        };
+      }
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.ASSETS_CLEAR_FONT,
+    async (): Promise<CustomAssetsInfo> => {
+      if (!deps.customAssets) return {};
+      await deps.customAssets.clearFont();
+      const s = deps.db.getSettings();
+      applySettingsUpdate({
+        customFontName: undefined,
+        ...(s.fontStyle === "custom" ? { fontStyle: "modern" } : {}),
+      });
+      return deps.customAssets.getInfo({ backgroundName: s.customBackgroundName });
+    }
   );
 
   ipcMain.handle(IPC_CHANNELS.SETTINGS_GET, (): AppSettings => {
@@ -709,6 +871,81 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
     }
   );
 
+  ipcMain.handle(
+    IPC_CHANNELS.MEETING_ENROLL_VOICE,
+    async (
+      _event,
+      wavBytes: unknown,
+      name: unknown,
+      language?: unknown
+    ): Promise<VoiceEnrollmentResult> => {
+      if (
+        !(wavBytes instanceof Uint8Array || ArrayBuffer.isView(wavBytes)) ||
+        wavBytes.byteLength < 1600 ||
+        wavBytes.byteLength > 25 * 1024 * 1024
+      ) {
+        return {
+          ok: false,
+          error: "Record at least 8–10 seconds of clear speech first.",
+        };
+      }
+      const safeName =
+        typeof name === "string" && name.trim()
+          ? name.trim().slice(0, 60)
+          : "My Voice";
+      const safeLang =
+        typeof language === "string" && language.trim()
+          ? language.trim().toLowerCase()
+          : "en";
+      const sarvamKey = deps.secrets.getDecryptedKey("sarvam");
+      if (!sarvamKey) {
+        return {
+          ok: false,
+          error: "Add your Sarvam API key in Settings first.",
+        };
+      }
+      try {
+        const bytes =
+          wavBytes instanceof Uint8Array
+            ? wavBytes
+            : new Uint8Array(wavBytes.buffer, wavBytes.byteOffset, wavBytes.byteLength);
+        const created = await createSarvamClonedVoice({
+          apiKey: sarvamKey,
+          wavBytes: bytes,
+          name: safeName,
+          language: safeLang,
+        });
+        applySettingsUpdate({
+          myVoiceId: created.voiceId,
+          myVoiceName: created.name,
+        });
+        return {
+          ok: true,
+          voiceId: created.voiceId,
+          name: created.name,
+        };
+      } catch (error) {
+        return {
+          ok: false,
+          error:
+            error instanceof Error
+              ? error.message
+              : "Could not enroll cloned voice.",
+        };
+      }
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.MEETING_CLEAR_VOICE,
+    (): AppSettings => {
+      return applySettingsUpdate({
+        myVoiceId: undefined,
+        myVoiceName: undefined,
+      });
+    }
+  );
+
   ipcMain.on(
     IPC_CHANNELS.MEETING_NOTIFY_CATCHING_UP,
     (_event, droppedCount: unknown) => {
@@ -1001,5 +1238,14 @@ export function broadcastMeetingPlayAudio(
 ): void {
   if (!win.isDestroyed()) {
     win.webContents.send(IPC_CHANNELS.MEETING_PLAY_AUDIO, payload);
+  }
+}
+
+export function broadcastAutocorrectStats(
+  win: BrowserWindow,
+  stats: AutocorrectStats
+): void {
+  if (!win.isDestroyed()) {
+    win.webContents.send(IPC_CHANNELS.AUTOCORRECT_STATS_CHANGED, stats);
   }
 }

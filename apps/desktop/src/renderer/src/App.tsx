@@ -11,11 +11,12 @@ import {
   type NewCustomStyle,
   type NewDictionaryEntry,
 } from "@flow/core";
-import type { HotkeyStatus, OsReadinessStatus } from "../../shared/ipc.js";
+import type { CustomAssetsInfo, HotkeyStatus, OsReadinessStatus } from "../../shared/ipc.js";
 import { TAB_VARIANTS } from "./design/motion.js";
 import {
   applyDocumentAppearance,
   getThemePresetMeta,
+  loadCustomFontFace,
   resolveThemePreset,
 } from "./design/theme.js";
 import { useDictationSession } from "./hooks/useDictationSession.js";
@@ -79,6 +80,7 @@ export function App() {
     capsLockWarning: false,
   });
   const [osReadiness, setOsReadiness] = useState<OsReadinessStatus | null>(null);
+  const [customAssets, setCustomAssets] = useState<CustomAssetsInfo>({});
   const [showSetupGuide, setShowSetupGuide] = useState(false);
   const [bannerNote, setBannerNote] = useState<string>("");
   const [loading, setLoading] = useState(true);
@@ -114,6 +116,7 @@ export function App() {
           loadedStyles,
           loadedRules,
           loadedReadiness,
+          loadedAssets,
         ] = await Promise.all([
           window.flowApi.getSettings(),
           window.flowApi.getHotkeyStatus(),
@@ -122,6 +125,7 @@ export function App() {
           window.flowApi.listCustomStyles(),
           window.flowApi.listAppRules(),
           window.flowApi.getOsReadiness(),
+          window.flowApi.getCustomAssets(),
         ]);
         if (!active) return;
         setSettings(loadedSettings);
@@ -131,6 +135,7 @@ export function App() {
         setCustomStyles(loadedStyles);
         setAppRules(loadedRules);
         setOsReadiness(loadedReadiness);
+        setCustomAssets(loadedAssets);
       } finally {
         if (active) setLoading(false);
       }
@@ -199,8 +204,17 @@ export function App() {
   );
 
   useEffect(() => {
-    applyDocumentAppearance(resolvedPreset, settings.accentColor, settings.fontStyle);
-  }, [resolvedPreset, settings.accentColor, settings.fontStyle]);
+    void loadCustomFontFace(customAssets.fontUrl);
+  }, [customAssets.fontUrl]);
+
+  useEffect(() => {
+    applyDocumentAppearance(
+      resolvedPreset,
+      settings.accentColor,
+      settings.fontStyle,
+      settings.customFontTarget
+    );
+  }, [resolvedPreset, settings.accentColor, settings.fontStyle, settings.customFontTarget]);
 
   async function patchSettings(patch: Partial<AppSettings>, feedback?: string) {
     const next = await window.flowApi.updateSettings(patch);
@@ -333,6 +347,9 @@ export function App() {
             audioLevel={session.audioLevel}
             lowPower={settings.lowPowerVisuals}
             isHome={activeTab === "home"}
+            customBackgroundUrl={customAssets.backgroundUrl}
+            customBackgroundBlur={settings.customBackgroundBlur}
+            customBackgroundDim={settings.customBackgroundDim}
           />
         </div>
 
@@ -446,6 +463,8 @@ export function App() {
                     settings={settings}
                     osReadiness={osReadiness}
                     session={session}
+                    customAssets={customAssets}
+                    onCustomAssetsChange={setCustomAssets}
                     onUpdateSettings={patchSettings}
                     onResetDefaults={handleReset}
                     onImportEnvFile={handleImportEnvFile}

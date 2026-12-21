@@ -63,27 +63,27 @@ export class MeetingAudioSegmenter {
     const maxBufferMs = Math.min(30_000, Math.max(2_000, options.maxBufferMs ?? 30_000));
     this.maxBufferSamples = Math.floor((this.sampleRate * maxBufferMs) / 1000);
 
-    this.speechRmsThreshold = options.speechRmsThreshold ?? 0.015;
+    this.speechRmsThreshold = options.speechRmsThreshold ?? 0.01;
     this.minSpeechSamples = Math.floor(
-      (this.sampleRate * (options.minSpeechMs ?? 450)) / 1000
+      (this.sampleRate * (options.minSpeechMs ?? 420)) / 1000
     );
     this.minVoicedSamples = Math.floor(
-      (this.sampleRate * (options.minVoicedMs ?? 240)) / 1000
+      (this.sampleRate * (options.minVoicedMs ?? 220)) / 1000
     );
     this.silenceCommitSamples = Math.floor(
-      (this.sampleRate * (options.silenceCommitMs ?? 650)) / 1000
+      (this.sampleRate * (options.silenceCommitMs ?? 580)) / 1000
     );
     this.softSplitMinSamples = Math.floor(
-      (this.sampleRate * (options.softSplitMs ?? 4_500)) / 1000
+      (this.sampleRate * (options.softSplitMs ?? 5_200)) / 1000
     );
     this.maxPhraseSamples = Math.min(
       this.maxBufferSamples,
-      Math.floor((this.sampleRate * (options.maxPhraseMs ?? 7_500)) / 1000)
+      Math.floor((this.sampleRate * (options.maxPhraseMs ?? 9_000)) / 1000)
     );
     this.preRollSamples = Math.floor(
-      (this.sampleRate * (options.preRollMs ?? 200)) / 1000
+      (this.sampleRate * (options.preRollMs ?? 240)) / 1000
     );
-    this.trailingKeepSamples = Math.floor((this.sampleRate * 120) / 1000);
+    this.trailingKeepSamples = Math.floor((this.sampleRate * 240) / 1000);
     this.frameSamples = Math.max(160, Math.floor((this.sampleRate * 40) / 1000));
   }
 
@@ -196,7 +196,7 @@ export class MeetingAudioSegmenter {
     }
 
     const pauseSamples = this.silenceCommitSamples;
-    const softPauseSamples = Math.floor((this.sampleRate * 220) / 1000);
+    const softPauseSamples = Math.floor((this.sampleRate * 360) / 1000);
 
     const naturalEnd =
       this.trailingSilenceSamples >= pauseSamples &&
@@ -219,7 +219,37 @@ export class MeetingAudioSegmenter {
     }
 
     const trimSilence = Math.max(0, this.trailingSilenceSamples - this.trailingKeepSamples);
-    const keepLength = Math.max(1, this.active.length - trimSilence);
+    let keepLength = Math.max(1, this.active.length - trimSilence);
+
+    // On hard maxPhraseMs splits, find the quietest 40ms valley in the last 500ms
+    // so continuous speech cuts between words instead of chopping mid-syllable.
+    if (hardCap && !naturalEnd && !softSplit && this.active.length > this.frameSamples * 14) {
+      const scanWindow = Math.min(
+        Math.floor(this.sampleRate * 0.8),
+        this.active.length - this.minSpeechSamples
+      );
+      let bestPos = this.active.length;
+      let bestRms = Number.POSITIVE_INFINITY;
+      for (
+        let end = this.active.length;
+        end >= this.active.length - scanWindow;
+        end -= this.frameSamples
+      ) {
+        const start = Math.max(0, end - this.frameSamples);
+        let sumSq = 0;
+        for (let i = start; i < end; i++) {
+          const s = this.active[i] ?? 0;
+          sumSq += s * s;
+        }
+        const rms = Math.sqrt(sumSq / Math.max(1, end - start));
+        if (rms < bestRms) {
+          bestRms = rms;
+          bestPos = end;
+        }
+      }
+      keepLength = Math.max(1, bestPos);
+    }
+
     return this.commitActivePhrase(keepLength);
   }
 

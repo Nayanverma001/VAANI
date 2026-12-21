@@ -14,6 +14,9 @@ interface BackgroundStageProps {
   audioLevel: number;
   lowPower?: boolean;
   isHome: boolean;
+  customBackgroundUrl?: string;
+  customBackgroundBlur?: number;
+  customBackgroundDim?: number;
 }
 
 /**
@@ -27,12 +30,40 @@ export function BackgroundStage({
   audioLevel,
   lowPower = false,
   isHome,
+  customBackgroundUrl,
+  customBackgroundBlur = 0,
+  customBackgroundDim = 0.2,
 }: BackgroundStageProps) {
   const appearance = useResolvedAppearance();
   const isDark = appearance.base === "dark";
   const { meta, accentColor, accentLight, accent2 } = appearance;
   const speedScale = state === "listening" ? 1.6 + audioLevel * 1.1 : isHome ? 1 : 0.65;
   const heroFontFamily = getFontDisplayFamily(fontStyle);
+
+  if (backgroundStyle === "custom" && customBackgroundUrl) {
+    return (
+      <div className="relative h-full w-full overflow-hidden" style={{ backgroundColor: meta.bgHex }}>
+        <img
+          src={customBackgroundUrl}
+          alt=""
+          aria-hidden="true"
+          className="h-full w-full object-cover"
+          style={{
+            filter: customBackgroundBlur > 0 ? `blur(${customBackgroundBlur}px)` : undefined,
+            transform: customBackgroundBlur > 0 ? "scale(1.06)" : undefined,
+          }}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundColor: isDark
+              ? `rgba(7, 10, 18, ${customBackgroundDim})`
+              : `rgba(255, 255, 255, ${customBackgroundDim})`,
+          }}
+        />
+      </div>
+    );
+  }
 
   if (backgroundStyle === "shape-waves") {
     return (

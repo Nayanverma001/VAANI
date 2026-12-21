@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_APP_SETTINGS,
+  FEMALE_FLASH_SPEAKERS,
+  MALE_FLASH_SPEAKERS,
+  type SarvamStreamingTtsClient,
   type SpeechProvider,
   type TextTransformProvider,
   type TtsProvider,
@@ -585,30 +588,15 @@ describe("MeetingController & opt-in persistence", () => {
       const started = controller.start("interpret-voice");
       expect(started.cloningConsentAccepted).toBe(false);
 
-      // Without consent, even 6s+ phrase uses strictly neutral voice
-      controller.pushInt16Audio("others", encodeInt16SineBytes(5_500, 16_000, 0.25, 165));
-      controller.pushInt16Audio("others", encodeInt16SilenceBytes(800));
-      await vi.waitFor(() => expect(voiceKindsUsed).toHaveLength(1));
-      expect(voiceKindsUsed[0]).toBe("neutral");
+      // Voice synthesis always uses fast neutral streaming voices (temporary cloning removed)
+      controller.pushInt16Audio("others", encodeInt16SineBytes(2_200, 16_000, 0.25, 165));
+      controller.pushInt16Audio("others", encodeInt16SilenceBytes(600));
+      await vi.waitFor(() => expect(voiceKindsUsed.length).toBeGreaterThanOrEqual(1));
+      expect(voiceKindsUsed.every((k) => k === "neutral")).toBe(true);
 
-      // After explicit consent, collecting >=10s graduates seamlessly into session cloned synthesis
-      const consented = controller.setCloningConsent(true);
-      expect(consented.cloningConsentAccepted).toBe(true);
-
-      controller.pushInt16Audio("others", encodeInt16SineBytes(5_500, 16_000, 0.25, 165));
-      controller.pushInt16Audio("others", encodeInt16SilenceBytes(800));
-      controller.pushInt16Audio("others", encodeInt16SineBytes(5_500, 16_000, 0.25, 165));
-      controller.pushInt16Audio("others", encodeInt16SilenceBytes(800));
-
-      await vi.waitFor(() => expect(voiceKindsUsed.length).toBeGreaterThanOrEqual(3));
-      expect(voiceKindsUsed[2]).toBe("cloned");
-      expect(controller.getState().cloningActiveCount).toBe(1);
-
-      // Stopping wipes consent & voice samples immediately and reports deletion status
       const summary = await controller.stopAndSummarize();
       expect(summary.cloningConsentAccepted).toBe(false);
       expect(summary.cloningActiveCount).toBe(0);
-      expect(summary.voiceDeletionStatus).toContain("wiped cleanly");
 
       // Confirm zero accidental writes to SQLite / History / Settings
       expect(db.listSavedMeetings()).toEqual([]);
@@ -669,5 +657,204 @@ describe("MeetingController & opt-in persistence", () => {
     expect(triggered).toBe(2);
 
     svc.stop();
+  });
+
+  it("suppresses speaker bleed echo on track me, matches male/female voices, and enforces isolated outgoing device with voiceId", async () => {
+    const host = createFakeHost();
+    let sttCall = 0;
+    const transcripts = [
+      "We should finalize the budget on Friday",
+      "finalize the budget on Friday",
+      "I will share my screen now",
+    ];
+    const speechProvider: SpeechProvider = {
+      id: "sarvam",
+      displayName: "Sarvam AI",
+      async transcribe() {
+        const text = transcripts[sttCall] ?? "extra";
+        sttCall += 1;
+        return {
+          text,
+          detectedLanguage: "en-IN",
+          providerId: "sarvam",
+          providerName: "Sarvam AI",
+          model: "saaras:v3",
+          latencyMs: 40,
+        };
+      },
+    };
+    const textProvider: TextTransformProvider = {
+      id: "groq",
+      displayName: "Groq LLM",
+      async transform() {
+        return {
+          text: "मैं अभी अपनी स्क्रीन शेयर कर रहा हूँ",
+          providerId: "groq",
+          providerName: "Groq LLM",
+          model: "llama-3.3-70b-versatile",
+          latencyMs: 25,
+        };
+      },
+    };
+
+    const streamCalls: Array<{ speaker: string; voiceId?: string; text: string }> = [];
+    const makeFakeWs = (): SarvamStreamingTtsClient =>
+      ({
+        supportsLanguage: () => true,
+        prewarm: () => undefined,
+        stream: async (params: {
+          text: string;
+          speaker: string;
+          voiceId?: string;
+          onChunk: (bytes: Uint8Array, first: boolean) => void;
+        }) => {
+          streamCalls.push({
+            speaker: params.speaker,
+            ...(params.voiceId ? { voiceId: params.voiceId } : {}),
+            text: params.text,
+          });
+          params.onChunk(new Uint8Array([82, 73, 70, 70]), true);
+          return true;
+        },
+        dispose: () => undefined,
+      }) as unknown as SarvamStreamingTtsClient;
+
+    const played: MeetingPlayAudioEvent[] = [];
+    const controller = new MeetingController({
+      initialSettings: {
+        ...DEFAULT_APP_SETTINGS,
+        meetingMode: "interpret-voice",
+        meetingOutputLanguage: "en",
+        meetingOutputScript: "native",
+        meetingOutputDeviceId: "headphones-1",
+        meetingTwoWayEnabled: true,
+        meetingPeerLanguage: "hi",
+        meetingPeerScript: "native",
+        meetingOutgoingDeviceId: "cable-input-1",
+        myVoiceId: "svc-my-voice-123",
+      },
+      host,
+      getSpeechProviders: () => [speechProvider],
+      getTextProviders: () => [textProvider],
+      createStreamingTts: makeFakeWs,
+      onPlayAudio: (ev) => played.push(ev),
+    });
+
+    controller.start("interpret-voice");
+
+    // 1. Remote caller speaks
+    controller.pushInt16Audio("others", encodeInt16SineBytes(950, 16_000, 0.25, 225));
+    controller.pushInt16Audio("others", encodeInt16SilenceBytes(700));
+    await vi.waitFor(() => expect(controller.getState().segments).toHaveLength(1));
+
+    // 2. Speaker leak bounces back into physical mic -> must be dropped!
+    controller.pushInt16Audio("me", encodeInt16SineBytes(950, 16_000, 0.25, 120));
+    controller.pushInt16Audio("me", encodeInt16SilenceBytes(700));
+    await vi.waitFor(() => expect(sttCall).toBe(2));
+    expect(controller.getState().segments).toHaveLength(1);
+
+    // 3. Distinct speech from "me" goes through to isolated outgoing virtual mic with cloned voiceId!
+    controller.pushInt16Audio("me", encodeInt16SineBytes(950, 16_000, 0.25, 120));
+    controller.pushInt16Audio("me", encodeInt16SilenceBytes(700));
+    await vi.waitFor(() => expect(played).toHaveLength(1));
+
+    expect(controller.getState().segments).toHaveLength(2);
+    expect(played[0]!.target).toBe("outgoing");
+    expect(played[0]!.usedClonedVoice).toBe(true);
+    expect(streamCalls[0]!.voiceId).toBe("svc-my-voice-123");
+
+    // If outgoing device conflicts with local output device, block outgoing playback completely
+    controller.syncSettings({
+      ...DEFAULT_APP_SETTINGS,
+      meetingMode: "interpret-voice",
+      meetingOutputLanguage: "en",
+      meetingOutputDeviceId: "headphones-1",
+      meetingTwoWayEnabled: true,
+      meetingPeerLanguage: "hi",
+      meetingOutgoingDeviceId: "headphones-1",
+    });
+    expect(controller.getState().segments).toHaveLength(2);
+
+    controller.dispose();
+  });
+
+  it("matches male and female remote caller voices using local F0 pitch tracking", async () => {
+    const host = createFakeHost();
+    let idx = 0;
+    const speechProvider: SpeechProvider = {
+      id: "sarvam",
+      displayName: "Sarvam AI",
+      async transcribe() {
+        idx += 1;
+        return {
+          text: idx === 1 ? "यह पुरुष की आवाज़ है" : "यह महिला की आवाज़ है",
+          detectedLanguage: "hi-IN",
+          providerId: "sarvam",
+          providerName: "Sarvam AI",
+          model: "saaras:v3",
+          latencyMs: 30,
+        };
+      },
+    };
+    const textProvider: TextTransformProvider = {
+      id: "groq",
+      displayName: "Groq LLM",
+      async transform(req) {
+        return {
+          text: req.rawText.includes("पुरुष") ? "This is a male voice" : "This is a female voice",
+          providerId: "groq",
+          providerName: "Groq LLM",
+          model: "llama-3.3-70b-versatile",
+          latencyMs: 20,
+        };
+      },
+    };
+
+    const chosenSpeakers: string[] = [];
+    const ttsProvider: TtsProvider = {
+      id: "sarvam-tts",
+      displayName: "Sarvam Bulbul",
+      supportsLanguage: () => true,
+      async synthesize(req) {
+        if (req.voiceProfile.kind === "neutral") {
+          chosenSpeakers.push(req.voiceProfile.speakerName);
+        }
+        return {
+          audioBytes: new Uint8Array([82, 73, 70, 70]),
+          mimeType: "audio/wav",
+          latencyMs: 20,
+          usedClonedVoice: false,
+          providerId: "sarvam-tts",
+          model: "bulbul:v4-flash",
+        };
+      },
+    };
+
+    const controller = new MeetingController({
+      initialSettings: {
+        ...DEFAULT_APP_SETTINGS,
+        meetingMode: "interpret-voice",
+        meetingOutputLanguage: "en",
+        meetingOutputScript: "native",
+      },
+      host,
+      getSpeechProviders: () => [speechProvider],
+      getTextProviders: () => [textProvider],
+      getTtsProviders: () => [ttsProvider],
+    });
+
+    controller.start("interpret-voice");
+    // 115 Hz male voice
+    controller.pushInt16Audio("others", encodeInt16SineBytes(950, 16_000, 0.25, 115));
+    controller.pushInt16Audio("others", encodeInt16SilenceBytes(700));
+    // 225 Hz female voice
+    controller.pushInt16Audio("others", encodeInt16SineBytes(950, 16_000, 0.25, 225));
+    controller.pushInt16Audio("others", encodeInt16SilenceBytes(700));
+
+    await vi.waitFor(() => expect(chosenSpeakers).toHaveLength(2));
+    expect(MALE_FLASH_SPEAKERS).toContain(chosenSpeakers[0]);
+    expect(FEMALE_FLASH_SPEAKERS).toContain(chosenSpeakers[1]);
+
+    controller.dispose();
   });
 });

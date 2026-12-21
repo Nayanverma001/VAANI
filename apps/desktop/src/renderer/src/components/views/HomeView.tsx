@@ -112,9 +112,17 @@ export function HomeView({
 
   async function handleCopyWritten() {
     if (!latestOutput?.written) return;
-    await navigator.clipboard.writeText(latestOutput.written);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1400);
+    let ok = await window.flowApi.copyText(latestOutput.written).catch(() => false);
+    if (!ok) {
+      ok = await navigator.clipboard
+        .writeText(latestOutput.written)
+        .then(() => true)
+        .catch(() => false);
+    }
+    if (ok) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1400);
+    }
   }
 
   const isDark = appearance.base === "dark";
@@ -220,46 +228,62 @@ export function HomeView({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handleCycleThemePreset}
-            title="Switch visual theme palette"
-            className="vaani-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
-            style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="vaani-glass inline-flex items-center rounded-full border p-0.5"
+            style={{ borderColor: "var(--border-subtle)" }}
           >
-            <Palette className="h-3 w-3" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
-            <span>{appearance.meta.label}</span>
-          </button>
+            <button
+              type="button"
+              onClick={handleCycleThemePreset}
+              title={`Theme: ${appearance.meta.label}`}
+              aria-label="Switch visual theme palette"
+              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-2)]"
+              style={{ color: "var(--accent)" }}
+            >
+              <Palette className="h-3.5 w-3.5" strokeWidth={1.6} />
+            </button>
 
-          <button
-            type="button"
-            onClick={handleCycleBackgroundStyle}
-            title="Switch animated backdrop"
-            className="vaani-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
-            style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
-          >
-            <Sparkles className="h-3 w-3" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
-            <span>{currentBgMeta.label}</span>
-          </button>
+            <button
+              type="button"
+              onClick={handleCycleBackgroundStyle}
+              title={`Backdrop: ${currentBgMeta.label}`}
+              aria-label="Switch animated backdrop"
+              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-2)]"
+              style={{ color: "var(--muted)" }}
+            >
+              <Sparkles className="h-3.5 w-3.5" strokeWidth={1.6} />
+            </button>
 
-          <button
-            type="button"
-            onClick={handleCycleOrbStyle}
-            title="Switch Voice Orb geometry (Aura / Wireframe / Fog)"
-            className="vaani-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
-            style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
-          >
-            <Orbit className="h-3 w-3" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
-            <span>{currentOrbMeta.label}</span>
-          </button>
+            <button
+              type="button"
+              onClick={handleCycleOrbStyle}
+              title={`Orb: ${currentOrbMeta.label}`}
+              aria-label="Switch Voice Orb style"
+              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-2)]"
+              style={{ color: "var(--muted)" }}
+            >
+              <Orbit className="h-3.5 w-3.5" strokeWidth={1.6} />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCycleFontStyle}
+              title={`Font: ${currentFontMeta.label}`}
+              aria-label="Switch typography preset"
+              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-2)]"
+              style={{ color: "var(--muted)" }}
+            >
+              <Type className="h-3.5 w-3.5" strokeWidth={1.6} />
+            </button>
+          </div>
 
           {onOpenMeeting && (
             <button
               type="button"
               onClick={onOpenMeeting}
               title="Open Vaani Meeting Interpreter"
-              className="vaani-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
+              className="vaani-glass inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
               style={{
                 borderColor:
                   meetingStatus && meetingStatus !== "idle"
@@ -269,35 +293,33 @@ export function HomeView({
               }}
             >
               {meetingStatus === "live" ? (
-                <span className="h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-400" />
               ) : (
                 <Radio className="h-3 w-3" strokeWidth={1.6} />
               )}
               <span>
                 {meetingStatus === "live"
-                  ? "Meeting live"
+                  ? "Live"
                   : meetingStatus === "paused"
-                    ? "Meeting paused"
-                    : meetingStatus === "summary" || meetingStatus === "summarizing"
-                      ? "Summary ready"
-                      : "Meeting"}
+                    ? "Paused"
+                    : "Meeting"}
               </span>
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={handleCycleFontStyle}
-            title="Switch typography preset"
-            className="vaani-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium [transition:transform_150ms_ease,border-color_150ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]"
-            style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
-          >
-            <Type className="h-3 w-3" strokeWidth={1.6} style={{ color: "var(--accent)" }} />
-            <span>{currentFontMeta.label}</span>
-          </button>
+          {settings.autocorrectEnabled && (
+            <span
+              title="Live local autocorrect active (zero API)"
+              className="vaani-glass inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium"
+              style={{ borderColor: "var(--border-subtle)", color: "var(--accent-2)" }}
+            >
+              <Check className="h-3 w-3" strokeWidth={2.2} />
+              Auto-fix
+            </span>
+          )}
 
           <span
-            className="vaani-glass inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
+            className="vaani-glass inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium"
             style={{
               borderColor: session.isRecording
                 ? "var(--accent-2)"

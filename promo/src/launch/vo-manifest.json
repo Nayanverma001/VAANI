@@ -1,0 +1,99 @@
+{
+  "voice": "en-IN-NeerjaExpressiveNeural",
+  "rate": "+18%",
+  "fps": 30,
+  "totalFrames": 1852,
+  "totalSeconds": 61.73,
+  "scenes": [
+    {
+      "id": "s1-hook",
+      "file": "audio/launch/s1-hook.mp3",
+      "text": "Typing slows you down. We just fixed it.",
+      "audioMs": 3984,
+      "padAfterMs": 240,
+      "totalMs": 4224,
+      "startFrame": 0,
+      "durationFrames": 127
+    },
+    {
+      "id": "s2-reveal",
+      "file": "audio/launch/s2-reveal.mp3",
+      "text": "Hi, I'm Vaani. Your voice workspace for Windows.",
+      "audioMs": 4704,
+      "padAfterMs": 260,
+      "totalMs": 4964,
+      "startFrame": 127,
+      "durationFrames": 149
+    },
+    {
+      "id": "s3-dictation",
+      "file": "audio/launch/s3-dictation.mp3",
+      "text": "Hold Right Alt and speak in Hindi, Tamil, Marathi, or Hinglish. Clean text types into any app.",
+      "audioMs": 7392,
+      "padAfterMs": 280,
+      "totalMs": 7672,
+      "startFrame": 276,
+      "durationFrames": 230
+    },
+    {
+      "id": "s4-languages",
+      "file": "audio/launch/s4-languages.mp3",
+      "text": "Switch languages, scripts, and tones instantly. Native or Hinglish. Casual, formal, or polished.",
+      "audioMs": 8448,
+      "padAfterMs": 240,
+      "totalMs": 8688,
+      "startFrame": 506,
+      "durationFrames": 261
+    },
+    {
+      "id": "s5-clarity",
+      "file": "audio/launch/s5-clarity.mp3",
+      "text": "Stuck on a clause or error log? Highlight it, press Alt Q, and Clarity explains it on screen.",
+      "audioMs": 6984,
+      "padAfterMs": 260,
+      "totalMs": 7244,
+      "startFrame": 767,
+      "durationFrames": 217
+    },
+    {
+      "id": "s6-meeting",
+      "file": "audio/launch/s6-meeting.mp3",
+      "text": "In live meetings, translate both sides, match male and female voices, and keep echoes out.",
+      "audioMs": 6240,
+      "padAfterMs": 260,
+      "totalMs": 6500,
+      "startFrame": 984,
+      "durationFrames": 195
+    },
+    {
+      "id": "s7-notes",
+      "file": "audio/launch/s7-notes.mp3",
+      "text": "Get crisp summaries and action items after every call. Plus automatic spelling fixes as you type.",
+      "audioMs": 7008,
+      "padAfterMs": 260,
+      "totalMs": 7268,
+      "startFrame": 1179,
+      "durationFrames": 218
+    },
+    {
+      "id": "s8-privacy",
+      "file": "audio/launch/s8-privacy.mp3",
+      "text": "No word limits. Zero audio saved. Bring free keys, or run offline with Whisper and Ollama.",
+      "audioMs": 7968,
+      "padAfterMs": 280,
+      "totalMs": 8248,
+      "startFrame": 1397,
+      "durationFrames": 247
+    },
+    {
+      "id": "s9-outro",
+      "file": "audio/launch/s9-outro.mp3",
+      "text": "Speak once. Write everywhere. Vaani \u2014 launching soon.",
+      "audioMs": 5832,
+      "padAfterMs": 1100,
+      "totalMs": 6932,
+      "startFrame": 1644,
+      "durationFrames": 208
+    }
+  ]
+}

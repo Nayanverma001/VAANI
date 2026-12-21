@@ -32,6 +32,9 @@ const INITIAL_OVERLAY_STATE: MeetingViewState = {
   voiceVolume: 0.9,
   cloningConsentAccepted: false,
   cloningActiveCount: 0,
+  cloningProgressPct: 0,
+  twoWayEnabled: false,
+  peerLanguage: "en",
   catchingUpCount: 0,
   theme: DEFAULT_APP_SETTINGS.theme,
   fontStyle: DEFAULT_APP_SETTINGS.fontStyle,
@@ -452,18 +455,11 @@ export function MeetingOverlay() {
                 <span
                   className="shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-medium"
                   style={{
-                    backgroundColor:
-                      state.cloningConsentAccepted && state.cloningActiveCount > 0
-                        ? "var(--accent-soft)"
-                        : "var(--surface-2)",
+                    backgroundColor: "var(--surface-2)",
                     color: state.voiceMuted ? "var(--danger)" : appearance.meta.textHex,
                   }}
                 >
-                  {state.voiceMuted
-                    ? "Muted"
-                    : state.cloningConsentAccepted && state.cloningActiveCount > 0
-                      ? "Interpreted voice (AI)"
-                      : "Neutral voice"}
+                  {state.voiceMuted ? "Muted" : "Streaming WS"}
                 </span>
               )}
             </div>

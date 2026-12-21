@@ -36,7 +36,8 @@ export type BackgroundStyle =
   | "lightfall"
   | "galaxy"
   | "gradient-ascii"
-  | "minimal";
+  | "minimal"
+  | "custom";
 
 /**
  * Bundled typography personality presets across display headings and UI text.
@@ -49,7 +50,8 @@ export type FontStyle =
   | "expressive"
   | "nightshade"
   | "handwritten"
-  | "story";
+  | "story"
+  | "custom";
 
 /**
  * Interactive 3D/shader voice visualizer styles on the Studio console.
@@ -61,8 +63,9 @@ export type OrbStyle = "aura" | "wireframe" | "fog";
  * - "auto": India-first (Sarvam) for supported Indic languages, global fallback otherwise.
  * - "sarvam": Prefer Sarvam AI first.
  * - "global": Prefer global STT + fast LLM first.
+ * - "local": Prefer offline local Whisper + Ollama first (zero API key needed).
  */
-export type ProviderPreference = "auto" | "sarvam" | "global";
+export type ProviderPreference = "auto" | "sarvam" | "global" | "local";
 
 /**
  * Supported external API providers whose keys live in the OS keychain.
@@ -139,8 +142,42 @@ export interface AppSettings {
   meetingVoiceEnabled: boolean;
   /** Audio output device ID for local interpreted playback ("default" uses OS default). */
   meetingOutputDeviceId: string;
+  /** Enables two-way translation of my own voice into the other person's language. */
+  meetingTwoWayEnabled: boolean;
+  /** Target language for the other person when I speak in two-way meeting mode. */
+  meetingPeerLanguage: string;
+  /** Target script for the other person when I speak in two-way meeting mode. */
+  meetingPeerScript: OutputScript;
+  /** Outgoing audio device ID (e.g. VB-Cable Input) so Zoom/Meet hears my translated voice. */
+  meetingOutgoingDeviceId: string;
   /** Global hotkey combo to mark a live meeting phrase as important. */
   meetingMarkHotkey: string;
+  /** Enables local zero-hotkey English autocorrect on word boundaries. */
+  autocorrectEnabled: boolean;
+  /** Fixes missing apostrophes in common English contractions (e.g., dont -> don't). */
+  autocorrectFixContractions: boolean;
+  /** Extra process/app names excluded from global autocorrect. */
+  autocorrectBlockedApps: string[];
+  /** Local Whisper HTTP endpoint for offline STT (`/v1/audio/transcriptions` or `/inference`). */
+  localSttUrl: string;
+  /** Local Ollama base URL for offline LLM cleanup/translation. */
+  localLlmUrl: string;
+  /** Local Ollama model name (e.g., qwen2.5:3b). */
+  localLlmModel: string;
+  /** Original display name of the user-uploaded wallpaper image. */
+  customBackgroundName?: string;
+  /** Subtle blur radius (0–24 px) over custom wallpaper. */
+  customBackgroundBlur: number;
+  /** Scrim dim opacity (0–0.85) over custom wallpaper so foreground text stays readable. */
+  customBackgroundDim: number;
+  /** Original display name of the user-uploaded font file. */
+  customFontName?: string;
+  /** Whether custom uploaded font applies to headings only or whole app. */
+  customFontTarget: "display" | "all";
+  /** Saved Sarvam persistent voice_id for the user's own cloned voice in meetings. */
+  myVoiceId?: string;
+  /** Display label for the user's enrolled cloned voice. */
+  myVoiceName?: string;
 }
 
 export const SUPPORTED_SAMJHAO_HOTKEYS = [
@@ -186,7 +223,20 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   meetingOutputScript: "native",
   meetingVoiceEnabled: false,
   meetingOutputDeviceId: "default",
+  meetingTwoWayEnabled: false,
+  meetingPeerLanguage: "en",
+  meetingPeerScript: "native",
+  meetingOutgoingDeviceId: "none",
   meetingMarkHotkey: "Alt+M",
+  autocorrectEnabled: false,
+  autocorrectFixContractions: true,
+  autocorrectBlockedApps: [],
+  localSttUrl: "http://127.0.0.1:8000/v1/audio/transcriptions",
+  localLlmUrl: "http://127.0.0.1:11434",
+  localLlmModel: "qwen2.5:3b",
+  customBackgroundBlur: 0,
+  customBackgroundDim: 0.2,
+  customFontTarget: "display",
 };
 
 const VALID_SCRIPTS = new Set<OutputScript>(["native", "roman"]);
@@ -208,6 +258,7 @@ const VALID_BACKGROUNDS = new Set<BackgroundStyle>([
   "galaxy",
   "gradient-ascii",
   "minimal",
+  "custom",
 ]);
 const VALID_FONTS = new Set<FontStyle>([
   "signature",
@@ -218,6 +269,7 @@ const VALID_FONTS = new Set<FontStyle>([
   "nightshade",
   "handwritten",
   "story",
+  "custom",
 ]);
 const VALID_ORBS = new Set<OrbStyle>(["aura", "wireframe", "fog"]);
 const VALID_SAMJHAO_HOTKEYS = new Set<string>(SUPPORTED_SAMJHAO_HOTKEYS);
@@ -239,7 +291,7 @@ export function normalizeHexColor(
   }
   return `#${hex.toLowerCase()}`;
 }
-const VALID_PROVIDERS = new Set<ProviderPreference>(["auto", "sarvam", "global"]);
+const VALID_PROVIDERS = new Set<ProviderPreference>(["auto", "sarvam", "global", "local"]);
 
 /**
  * Merges a partial settings object onto safe defaults and normalizes invalid values.
@@ -338,6 +390,89 @@ export function normalizeSettings(input: Partial<AppSettings>): AppSettings {
       ? merged.meetingOutputDeviceId.trim()
       : DEFAULT_APP_SETTINGS.meetingOutputDeviceId;
 
+  const rawPeerLang =
+    typeof merged.meetingPeerLanguage === "string"
+      ? merged.meetingPeerLanguage.trim().toLowerCase()
+      : DEFAULT_APP_SETTINGS.meetingPeerLanguage;
+  const meetingPeerLanguage =
+    findLanguageByCode(rawPeerLang)?.code ?? DEFAULT_APP_SETTINGS.meetingPeerLanguage;
+
+  let meetingPeerScript: OutputScript = VALID_SCRIPTS.has(merged.meetingPeerScript)
+    ? merged.meetingPeerScript
+    : DEFAULT_APP_SETTINGS.meetingPeerScript;
+  if (meetingPeerLanguage === "en") {
+    meetingPeerScript = "native";
+  }
+
+  const meetingOutgoingDeviceId =
+    typeof merged.meetingOutgoingDeviceId === "string" &&
+    merged.meetingOutgoingDeviceId.trim().length > 0
+      ? merged.meetingOutgoingDeviceId.trim()
+      : DEFAULT_APP_SETTINGS.meetingOutgoingDeviceId;
+
+  const autocorrectBlockedApps = Array.isArray(merged.autocorrectBlockedApps)
+    ? [
+        ...new Set(
+          merged.autocorrectBlockedApps
+            .filter((item): item is string => typeof item === "string")
+            .map((item) => item.trim().toLowerCase())
+            .filter(Boolean)
+        ),
+      ]
+    : [];
+
+  const localSttUrl =
+    typeof merged.localSttUrl === "string" && merged.localSttUrl.trim().length > 0
+      ? merged.localSttUrl.trim()
+      : DEFAULT_APP_SETTINGS.localSttUrl;
+
+  const localLlmUrl =
+    typeof merged.localLlmUrl === "string" && merged.localLlmUrl.trim().length > 0
+      ? merged.localLlmUrl.trim()
+      : DEFAULT_APP_SETTINGS.localLlmUrl;
+
+  const localLlmModel =
+    typeof merged.localLlmModel === "string" && merged.localLlmModel.trim().length > 0
+      ? merged.localLlmModel.trim()
+      : DEFAULT_APP_SETTINGS.localLlmModel;
+
+  const customBackgroundName =
+    typeof merged.customBackgroundName === "string" &&
+    merged.customBackgroundName.trim().length > 0
+      ? merged.customBackgroundName.trim()
+      : undefined;
+
+  const customBackgroundBlur =
+    typeof merged.customBackgroundBlur === "number" &&
+    Number.isFinite(merged.customBackgroundBlur)
+      ? Math.max(0, Math.min(24, merged.customBackgroundBlur))
+      : DEFAULT_APP_SETTINGS.customBackgroundBlur;
+
+  const customBackgroundDim =
+    typeof merged.customBackgroundDim === "number" &&
+    Number.isFinite(merged.customBackgroundDim)
+      ? Math.max(0, Math.min(0.85, merged.customBackgroundDim))
+      : DEFAULT_APP_SETTINGS.customBackgroundDim;
+
+  const customFontName =
+    typeof merged.customFontName === "string" &&
+    merged.customFontName.trim().length > 0
+      ? merged.customFontName.trim()
+      : undefined;
+
+  const customFontTarget: "display" | "all" =
+    merged.customFontTarget === "all" ? "all" : "display";
+
+  const myVoiceId =
+    typeof merged.myVoiceId === "string" && merged.myVoiceId.trim().length > 0
+      ? merged.myVoiceId.trim()
+      : undefined;
+
+  const myVoiceName =
+    typeof merged.myVoiceName === "string" && merged.myVoiceName.trim().length > 0
+      ? merged.myVoiceName.trim()
+      : undefined;
+
   let meetingMarkHotkey =
     typeof merged.meetingMarkHotkey === "string" &&
     VALID_MEETING_MARK_HOTKEYS.has(merged.meetingMarkHotkey.trim())
@@ -402,7 +537,27 @@ export function normalizeSettings(input: Partial<AppSettings>): AppSettings {
     meetingOutputScript,
     meetingVoiceEnabled: Boolean(merged.meetingVoiceEnabled),
     meetingOutputDeviceId,
+    meetingTwoWayEnabled: Boolean(merged.meetingTwoWayEnabled),
+    meetingPeerLanguage,
+    meetingPeerScript,
+    meetingOutgoingDeviceId,
     meetingMarkHotkey,
+    autocorrectEnabled: Boolean(merged.autocorrectEnabled),
+    autocorrectFixContractions:
+      typeof merged.autocorrectFixContractions === "boolean"
+        ? merged.autocorrectFixContractions
+        : DEFAULT_APP_SETTINGS.autocorrectFixContractions,
+    autocorrectBlockedApps,
+    localSttUrl,
+    localLlmUrl,
+    localLlmModel,
+    customBackgroundBlur,
+    customBackgroundDim,
+    customFontTarget,
+    ...(customBackgroundName ? { customBackgroundName } : {}),
+    ...(customFontName ? { customFontName } : {}),
+    ...(myVoiceId ? { myVoiceId } : {}),
+    ...(myVoiceName ? { myVoiceName } : {}),
     ...(activeCustomStyleId ? { activeCustomStyleId } : {}),
   };
 }

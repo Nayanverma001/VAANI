@@ -20,14 +20,19 @@ export function orderTextProviders(
   providers: readonly TextTransformProvider[],
   preference: ProviderPreference
 ): TextTransformProvider[] {
+  const local = providers.filter((p) => p.id === "ollama");
   const gemini = providers.filter((p) => p.id === "gemini");
-  const others = providers.filter((p) => p.id !== "gemini");
+  const others = providers.filter((p) => p.id !== "gemini" && p.id !== "ollama");
 
-  if (preference === "global") {
-    return [...others, ...gemini];
+  if (preference === "local") {
+    return [...local, ...others, ...gemini];
   }
 
-  return [...gemini, ...others];
+  if (preference === "global") {
+    return [...others, ...gemini, ...local];
+  }
+
+  return [...gemini, ...others, ...local];
 }
 
 /**

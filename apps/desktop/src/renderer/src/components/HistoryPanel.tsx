@@ -35,9 +35,17 @@ export function HistoryPanel({
   const [learnedKeys, setLearnedKeys] = useState<Set<string>>(new Set());
 
   async function handleCopy(entry: DictationHistoryEntry) {
-    await navigator.clipboard.writeText(entry.finalText);
-    setCopiedId(entry.id);
-    window.setTimeout(() => setCopiedId((prev) => (prev === entry.id ? null : prev)), 1400);
+    let ok = await window.flowApi.copyText(entry.finalText).catch(() => false);
+    if (!ok) {
+      ok = await navigator.clipboard
+        .writeText(entry.finalText)
+        .then(() => true)
+        .catch(() => false);
+    }
+    if (ok) {
+      setCopiedId(entry.id);
+      window.setTimeout(() => setCopiedId((prev) => (prev === entry.id ? null : prev)), 1400);
+    }
   }
 
   function startEditing(entry: DictationHistoryEntry) {

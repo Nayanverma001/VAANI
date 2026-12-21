@@ -3,23 +3,26 @@ import {
   MeetingAudioSegmenter,
   MeetingSessionModel,
   ProviderError,
+  SpeakerGenderTracker,
   interpretSegmentWithFallback,
   resolveEffectiveMeetingOutput,
+  selectSpeakerByGender,
   summarizeMeetingWithFallback,
   transcribeWithFallback,
   type AppSettings,
   type MeetingMode,
   type MeetingTrackRole,
   type OutputScript,
+  type SarvamStreamingTtsClient,
   type SavedMeetingRecord,
   type SegmentedPhrase,
   type SpeechProvider,
   type TextTransformProvider,
   type TtsProvider,
+  type VoiceGender,
 } from "@flow/core";
 import type { MeetingPlayAudioEvent, MeetingViewState } from "../../shared/ipc.js";
 import type { NativeLoopbackAdapter } from "./audio-loopback.js";
-import { SessionVoiceLifecycleManager } from "./voice-lifecycle.js";
 
 export function decodeInt16PcmToFloat32(bytes: Uint8Array): Float32Array {
   const sampleCount = Math.floor(bytes.byteLength / 2);
@@ -40,6 +43,18 @@ export interface MeetingOverlayHost {
   sendState(state: MeetingViewState): void;
 }
 
+const ECHO_MEMORY_TTL_MS = 8_000;
+const ECHO_OVERLAP_THRESHOLD = 0.55;
+
+function tokenizeForEchoCheck(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length > 0);
+}
+
 type MeetingSettingsSlice = Pick<
   AppSettings,
   | "outputLanguage"
@@ -48,6 +63,13 @@ type MeetingSettingsSlice = Pick<
   | "meetingMode"
   | "meetingOutputLanguage"
   | "meetingOutputScript"
+  | "meetingOutputDeviceId"
+  | "meetingTwoWayEnabled"
+  | "meetingPeerLanguage"
+  | "meetingPeerScript"
+  | "meetingOutgoingDeviceId"
+  | "myVoiceId"
+  | "myVoiceName"
   | "theme"
   | "fontStyle"
   | "accentColor"
@@ -60,14 +82,16 @@ export interface MeetingControllerDeps {
   getSpeechProviders: () => readonly SpeechProvider[];
   getTextProviders: () => readonly TextTransformProvider[];
   getTtsProviders?: () => readonly TtsProvider[];
+  createStreamingTts?: () => SarvamStreamingTtsClient | undefined;
   loopbackAdapter?: NativeLoopbackAdapter;
   onPlayAudio?: (payload: MeetingPlayAudioEvent) => void;
   onStateBroadcast?: (state: MeetingViewState) => void;
 }
 
 /**
- * Coordinates dual-track live meeting transcription, memory-only phrase chunking,
- * the non-focusing live captions overlay, and post-meeting JSON summary generation.
+ * Coordinates dual-track live meeting transcription, parallel STT/LLM pipelines,
+ * warm Sarvam WebSocket streaming TTS (with automatic REST fallback),
+ * neutral distinct speaker voices, and clean chronologically merged post-meeting notes.
  */
 export class MeetingController {
   private settings: MeetingSettingsSlice;
@@ -75,29 +99,30 @@ export class MeetingController {
   private readonly meSegmenter = new MeetingAudioSegmenter({ track: "me" });
   private readonly othersSegmenter = new MeetingAudioSegmenter({ track: "others" });
   private readonly diarizer = new AcousticSpeakerDiarizer();
-  private readonly voiceLifecycle: SessionVoiceLifecycleManager;
+  private readonly genderTracker = new SpeakerGenderTracker();
+  private recentLocalUtterances: Array<{
+    tokens: Set<string>;
+    normalized: string;
+    atMs: number;
+  }> = [];
+  private streamingLocal: SarvamStreamingTtsClient | null = null;
+  private streamingOutgoing: SarvamStreamingTtsClient | null = null;
   private collapsed = false;
   private loopbackMode: "native-pid-excluded" | "renderer-display-media" =
     "renderer-display-media";
   private voiceMuted = false;
   private voiceVolume = 0.9;
   private voiceStatusNote: string | undefined;
-  private voiceDeletionStatus: string | undefined;
   private catchingUpCount = 0;
   private savedRecordId: string | undefined;
-  private queue: Promise<void> = Promise.resolve();
+  private meQueue: Promise<void> = Promise.resolve();
+  private othersQueue: Promise<void> = Promise.resolve();
+  private ttsLocalQueue: Promise<void> = Promise.resolve();
+  private ttsOutgoingQueue: Promise<void> = Promise.resolve();
   private disposed = false;
 
   constructor(private readonly deps: MeetingControllerDeps) {
     this.settings = { ...deps.initialSettings };
-    this.voiceLifecycle = new SessionVoiceLifecycleManager({
-      onPurged: (msg) => {
-        if (!this.disposed) {
-          this.voiceDeletionStatus = msg;
-          this.emit();
-        }
-      },
-    });
   }
 
   private refreshVoiceAvailability(mode: MeetingMode, targetLanguage: string): void {
@@ -119,6 +144,105 @@ export class MeetingController {
     this.voiceStatusNote = undefined;
   }
 
+  private ensureStreamingClients(mode: MeetingMode, targetLang: string): void {
+    this.disposeStreamingClients();
+    if (mode !== "interpret-voice" || !this.deps.createStreamingTts) {
+      return;
+    }
+    const localClient = this.deps.createStreamingTts();
+    if (localClient) {
+      this.streamingLocal = localClient;
+      localClient.prewarm(targetLang, selectSpeakerByGender("unknown", 0, "bulbul:v4-flash"));
+    }
+    if (this.hasIsolatedOutgoingDevice()) {
+      const outClient = this.deps.createStreamingTts();
+      if (outClient) {
+        this.streamingOutgoing = outClient;
+        // Only prewarm neutral socket; cloned-voice WS opens lazily with voice_id
+        if (!this.settings.myVoiceId?.trim()) {
+          outClient.prewarm(
+            this.settings.meetingPeerLanguage,
+            selectSpeakerByGender("unknown", 1, "bulbul:v4-flash")
+          );
+        }
+      }
+    }
+  }
+
+  private hasIsolatedOutgoingDevice(): boolean {
+    if (!this.settings.meetingTwoWayEnabled) return false;
+    const outDev = this.settings.meetingOutgoingDeviceId?.trim();
+    const localDev = this.settings.meetingOutputDeviceId?.trim() || "default";
+    return Boolean(
+      outDev &&
+        outDev !== "none" &&
+        outDev !== "default" &&
+        outDev !== localDev
+    );
+  }
+
+  private recordLocalPlaybackText(text: string): void {
+    const words = tokenizeForEchoCheck(text);
+    if (words.length === 0) return;
+    const now = Date.now();
+    this.pruneRecentLocalUtterances(now);
+    this.recentLocalUtterances.push({
+      tokens: new Set(words),
+      normalized: words.join(" "),
+      atMs: now,
+    });
+    if (this.recentLocalUtterances.length > 24) {
+      this.recentLocalUtterances.shift();
+    }
+  }
+
+  private pruneRecentLocalUtterances(now: number): void {
+    this.recentLocalUtterances = this.recentLocalUtterances.filter(
+      (entry) => now - entry.atMs <= ECHO_MEMORY_TTL_MS
+    );
+  }
+
+  private isLikelyEchoOfLocalPlayback(text: string): boolean {
+    const now = Date.now();
+    this.pruneRecentLocalUtterances(now);
+    if (this.recentLocalUtterances.length === 0) return false;
+
+    const words = tokenizeForEchoCheck(text);
+    if (words.length === 0) return false;
+    const normalized = words.join(" ");
+
+    for (const entry of this.recentLocalUtterances) {
+      if (words.length === 1) {
+        if (
+          normalized.length >= 5 &&
+          entry.normalized === normalized &&
+          now - entry.atMs <= 2_500
+        ) {
+          return true;
+        }
+        continue;
+      }
+
+      let overlapCount = 0;
+      for (const word of words) {
+        if (entry.tokens.has(word)) {
+          overlapCount += 1;
+        }
+      }
+      if (overlapCount / words.length >= ECHO_OVERLAP_THRESHOLD) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private disposeStreamingClients(): void {
+    this.streamingLocal?.dispose();
+    this.streamingLocal = null;
+    this.streamingOutgoing?.dispose();
+    this.streamingOutgoing = null;
+  }
+
   getState(): MeetingViewState {
     const snap = this.session.getSnapshot();
     return {
@@ -127,12 +251,12 @@ export class MeetingController {
       loopbackMode: this.loopbackMode,
       voiceMuted: this.voiceMuted,
       voiceVolume: this.voiceVolume,
-      cloningConsentAccepted: this.voiceLifecycle.isConsentAccepted(),
-      cloningActiveCount: this.voiceLifecycle.getActiveClonedSpeakerCount(),
+      cloningConsentAccepted: false,
+      cloningActiveCount: 0,
+      cloningProgressPct: 0,
+      twoWayEnabled: this.settings.meetingTwoWayEnabled,
+      peerLanguage: this.settings.meetingPeerLanguage,
       ...(this.voiceStatusNote ? { voiceStatusNote: this.voiceStatusNote } : {}),
-      ...(this.voiceDeletionStatus
-        ? { voiceDeletionStatus: this.voiceDeletionStatus }
-        : {}),
       catchingUpCount: this.catchingUpCount,
       ...(this.savedRecordId ? { savedRecordId: this.savedRecordId } : {}),
       theme: this.settings.theme,
@@ -162,13 +286,14 @@ export class MeetingController {
     this.meSegmenter.reset();
     this.othersSegmenter.reset();
     this.diarizer.reset();
-    this.voiceLifecycle.destroyAll();
+    this.genderTracker.reset();
+    this.recentLocalUtterances = [];
     this.collapsed = false;
     this.savedRecordId = undefined;
     this.voiceMuted = false;
-    this.voiceDeletionStatus = undefined;
     this.catchingUpCount = 0;
     this.refreshVoiceAvailability(chosenMode, resolved.outputLanguage);
+    this.ensureStreamingClients(chosenMode, resolved.outputLanguage);
 
     this.session.startNewSession({
       mode: chosenMode,
@@ -191,6 +316,9 @@ export class MeetingController {
         },
       });
       this.loopbackMode = res.mode;
+      if (!res.active && res.reason) {
+        this.session.setStatus(this.session.getSnapshot().status, res.reason);
+      }
     } else {
       this.loopbackMode = "renderer-display-media";
     }
@@ -204,7 +332,6 @@ export class MeetingController {
     if (current.status === "live") {
       this.flushSegmenter(this.meSegmenter);
       this.flushSegmenter(this.othersSegmenter);
-      this.voiceLifecycle.onPauseStarted();
       this.session.setStatus("paused");
       return this.emit();
     }
@@ -214,7 +341,6 @@ export class MeetingController {
   resume(): MeetingViewState {
     const current = this.session.getSnapshot();
     if (current.status === "paused") {
-      this.voiceLifecycle.onResume();
       this.session.setStatus("live");
       return this.emit();
     }
@@ -247,18 +373,34 @@ export class MeetingController {
   }
 
   private enqueuePhrase(phrase: SegmentedPhrase): void {
-    this.queue = this.queue
-      .then(async () => {
-        if (this.disposed) return;
-        const status = this.session.getSnapshot().status;
-        if (status !== "live" && status !== "paused" && status !== "summarizing") {
-          return;
-        }
-        await this.processPhrase(phrase);
-      })
-      .catch(() => {
-        // Keep queue alive cleanly across transient errors
-      });
+    const task = async () => {
+      if (this.disposed) return;
+      const status = this.session.getSnapshot().status;
+      if (status !== "live" && status !== "paused" && status !== "summarizing") {
+        return;
+      }
+      await this.processPhrase(phrase);
+    };
+
+    if (phrase.track === "me") {
+      this.meQueue = this.meQueue.then(task).catch(() => {});
+    } else {
+      this.othersQueue = this.othersQueue.then(task).catch(() => {});
+    }
+  }
+
+  private getLiveInterpretationPreference() {
+    return this.settings.providerPreference === "auto"
+      ? "global"
+      : this.settings.providerPreference;
+  }
+
+  private enqueueTts(target: "local" | "outgoing", task: () => Promise<void>): void {
+    if (target === "outgoing") {
+      this.ttsOutgoingQueue = this.ttsOutgoingQueue.then(task).catch(() => {});
+    } else {
+      this.ttsLocalQueue = this.ttsLocalQueue.then(task).catch(() => {});
+    }
   }
 
   private async processPhrase(phrase: SegmentedPhrase): Promise<void> {
@@ -271,6 +413,7 @@ export class MeetingController {
           audioWav: phrase.wavBytes,
           durationMs: phrase.durationMs,
           mode: "codemix",
+          timeoutMs: 7_500,
         },
         this.settings.providerPreference
       );
@@ -281,79 +424,103 @@ export class MeetingController {
       const latestSnap = this.session.getSnapshot();
       if (latestSnap.status === "idle") return;
 
+      // Drop speaker bleed picked up by physical mic so remote callers never hear themselves
+      if (phrase.track === "me" && this.isLikelyEchoOfLocalPlayback(text)) {
+        return;
+      }
+
+      if (phrase.track === "others") {
+        this.recordLocalPlaybackText(text);
+      }
+
       const detectedLang = output.result.detectedLanguage ?? "auto";
       const speakerId =
         phrase.track === "me"
           ? "me"
           : this.diarizer.identifySpeaker(phrase.pcmSamples);
+      const speakerGender = this.genderTracker.observe(speakerId, phrase.pcmSamples);
 
-      if (
-        latestSnap.mode === "interpret-voice" &&
-        phrase.track === "others" &&
-        this.voiceLifecycle.isConsentAccepted()
-      ) {
-        const ingest = this.voiceLifecycle.ingestSample(speakerId, phrase.pcmSamples);
-        if (
-          ingest.status === "rejected-quality" &&
-          this.voiceLifecycle.hasQualityWarning(speakerId)
-        ) {
-          this.voiceStatusNote =
-            "Audio noisy or unclear for cloning — using neutral voice.";
-        }
-      }
+      const isOutgoingMe =
+        phrase.track === "me" && this.settings.meetingTwoWayEnabled;
+      const targetLang = isOutgoingMe
+        ? this.settings.meetingPeerLanguage
+        : latestSnap.outputLanguage;
+      const targetScript = isOutgoingMe
+        ? this.settings.meetingPeerScript
+        : latestSnap.outputScript;
 
-      let translatedText: string | undefined;
-      let skippedTranslation = false;
-      let errorNote: string | undefined;
-
-      if (latestSnap.mode !== "transcribe") {
-        const interpreted = await interpretSegmentWithFallback(
-          {
-            text,
-            detectedLanguage: detectedLang,
-            targetLanguage: latestSnap.outputLanguage,
-            targetScript: latestSnap.outputScript,
-            previousSegments: this.session.getRecentContext(3),
-            preference: this.settings.providerPreference,
-          },
-          this.deps.getTextProviders()
-        );
-        translatedText = interpreted.translatedText;
-        skippedTranslation = interpreted.skippedTranslation;
-        errorNote = interpreted.errorNote;
-      }
-
+      // Emit caption immediately when STT completes
       const added = this.session.addSegment({
         track: phrase.track,
         speakerId,
         originalText: text,
-        translatedText,
         detectedLanguage: detectedLang,
         startedAtMs: phrase.startedAtMs,
         endedAtMs: phrase.endedAtMs,
         latencyMs: Date.now() - startedAt,
-        skippedTranslation,
-        errorNote,
       });
       this.emit();
 
-      // Phase 3: Neutral voice synthesis only for non-Me translated utterances in voice mode
+      if (latestSnap.mode === "transcribe") {
+        return;
+      }
+
+      const interpreted = await interpretSegmentWithFallback(
+        {
+          text,
+          detectedLanguage: detectedLang,
+          targetLanguage: targetLang,
+          targetScript,
+          previousSegments: this.session.getRecentContext(3, added.id),
+          preference: this.getLiveInterpretationPreference(),
+        },
+        this.deps.getTextProviders()
+      );
+
+      this.session.updateSegmentTranslation(added.id, {
+        translatedText: interpreted.translatedText,
+        skippedTranslation: interpreted.skippedTranslation ? true : undefined,
+        errorNote: interpreted.errorNote,
+        latencyMs: Date.now() - startedAt,
+      });
+      this.emit();
+
       if (
-        latestSnap.mode === "interpret-voice" &&
-        !this.voiceMuted &&
-        phrase.track === "others" &&
-        !skippedTranslation &&
-        translatedText &&
-        this.session.getSnapshot().status === "live"
+        latestSnap.mode !== "interpret-voice" ||
+        interpreted.skippedTranslation ||
+        !interpreted.translatedText ||
+        this.session.getSnapshot().status !== "live"
       ) {
-        await this.synthesizeAndPlay({
-          segmentId: added.id,
-          speakerId: added.speakerId,
-          speakerLabel: added.speakerLabel,
-          text: translatedText,
-          targetLanguage: latestSnap.outputLanguage,
-          outputScript: latestSnap.outputScript,
-        });
+        return;
+      }
+
+      if (phrase.track === "others" && !this.voiceMuted) {
+        this.recordLocalPlaybackText(interpreted.translatedText);
+        this.enqueueTts("local", () =>
+          this.streamOrSynthesize({
+            segmentId: added.id,
+            speakerId: added.speakerId,
+            speakerLabel: added.speakerLabel,
+            gender: speakerGender,
+            text: interpreted.translatedText!,
+            targetLanguage: targetLang,
+            outputScript: targetScript,
+            target: "local",
+          })
+        );
+      } else if (isOutgoingMe && this.hasIsolatedOutgoingDevice()) {
+        this.enqueueTts("outgoing", () =>
+          this.streamOrSynthesize({
+            segmentId: added.id,
+            speakerId: added.speakerId,
+            speakerLabel: added.speakerLabel,
+            gender: speakerGender,
+            text: interpreted.translatedText!,
+            targetLanguage: targetLang,
+            outputScript: targetScript,
+            target: "outgoing",
+          })
+        );
       }
     } catch (error) {
       const userMessage =
@@ -365,57 +532,116 @@ export class MeetingController {
     }
   }
 
-  private async synthesizeAndPlay(params: {
+  private async streamOrSynthesize(params: {
     segmentId: string;
     speakerId: string;
     speakerLabel: string;
+    gender: VoiceGender;
     text: string;
     targetLanguage: string;
     outputScript: OutputScript;
+    target: "local" | "outgoing";
   }): Promise<void> {
+    const remoteSpeakers = this.session
+      .getSnapshot()
+      .speakers.filter((s) => s.role === "others");
+    const slotIndex =
+      params.target === "outgoing"
+        ? 0
+        : Math.max(
+            0,
+            remoteSpeakers.findIndex((s) => s.id === params.speakerId)
+          );
+    const speaker = selectSpeakerByGender(params.gender, slotIndex, "bulbul:v4-flash");
+    const cloneVoiceId =
+      params.target === "outgoing"
+        ? this.settings.myVoiceId?.trim() || undefined
+        : undefined;
+    const wsClient =
+      params.target === "outgoing" ? this.streamingOutgoing : this.streamingLocal;
+
+    // 1. Primary: low-latency warm WebSocket streaming TTS (~250-450 ms TTFB)
+    //    Uses persistent cloned voice_id for outgoing "me" speech when enrolled.
+    if (wsClient && wsClient.supportsLanguage(params.targetLanguage)) {
+      let chunkSeq = 0;
+      const streamedOk = await wsClient.stream({
+        text: params.text,
+        targetLanguage: params.targetLanguage,
+        speaker,
+        ...(cloneVoiceId ? { voiceId: cloneVoiceId } : {}),
+        pace: 1.05,
+        onChunk: (audioBytes) => {
+          if (
+            this.disposed ||
+            (params.target === "local" && this.voiceMuted) ||
+            this.session.getSnapshot().status !== "live"
+          ) {
+            audioBytes.fill(0);
+            return;
+          }
+          chunkSeq += 1;
+          const isRiffWav =
+            audioBytes.byteLength >= 4 &&
+            audioBytes[0] === 0x52 &&
+            audioBytes[1] === 0x49 &&
+            audioBytes[2] === 0x46 &&
+            audioBytes[3] === 0x46;
+          this.deps.onPlayAudio?.({
+            id: `${params.segmentId}-${params.target}-ws-${chunkSeq}`,
+            segmentId: params.segmentId,
+            speakerId: params.speakerId,
+            speakerLabel: params.speakerLabel,
+            audioBytes,
+            mimeType: isRiffWav ? "audio/wav" : "audio/pcm;rate=22050",
+            enqueuedAtMs: Date.now(),
+            usedClonedVoice: Boolean(cloneVoiceId),
+            target: params.target,
+          });
+        },
+      });
+      if (streamedOk) return;
+    }
+
+    // 2. Fallback: gender-matched REST neutral Bulbul synthesis
     const providers = this.deps.getTtsProviders?.() ?? [];
     const provider = providers.find((p) => p.supportsLanguage(params.targetLanguage));
     if (!provider) return;
 
-    const remoteSpeakers = this.session
-      .getSnapshot()
-      .speakers.filter((s) => s.role === "others");
-    const slotIndex = Math.max(
-      0,
-      remoteSpeakers.findIndex((s) => s.id === params.speakerId)
-    );
-
     try {
-      const voiceProfile = this.voiceLifecycle.getProfileForSpeaker(
-        params.speakerId,
-        slotIndex
-      );
+      const v3Speaker = selectSpeakerByGender(params.gender, slotIndex, "bulbul:v3");
       const synthesized = await provider.synthesize({
         text: params.text,
         targetLanguage: params.targetLanguage,
         outputScript: params.outputScript,
-        voiceProfile,
+        voiceProfile: {
+          kind: "neutral",
+          speakerName: speaker,
+          v3FallbackSpeaker: v3Speaker,
+          model: "bulbul:v4-flash",
+        },
+        pace: 1.05,
+        timeoutMs: 6_500,
       });
 
-      if (synthesized.fallbackNotice) {
-        this.voiceStatusNote = synthesized.fallbackNotice;
-        this.emit();
-      }
-
-      if (this.disposed || this.voiceMuted || this.session.getSnapshot().status !== "live") {
+      if (
+        this.disposed ||
+        (params.target === "local" && this.voiceMuted) ||
+        this.session.getSnapshot().status !== "live"
+      ) {
         synthesized.audioBytes.fill(0);
         return;
       }
 
       this.deps.onPlayAudio?.({
-        id: `${params.segmentId}-tts`,
+        id: `${params.segmentId}-${params.target}-rest`,
         segmentId: params.segmentId,
         speakerId: params.speakerId,
         speakerLabel: params.speakerLabel,
         audioBytes: synthesized.audioBytes,
         mimeType: synthesized.mimeType,
         enqueuedAtMs: Date.now(),
-        usedClonedVoice: synthesized.usedClonedVoice,
+        usedClonedVoice: false,
+        target: params.target,
       });
     } catch (error) {
       this.voiceStatusNote =
@@ -434,18 +660,19 @@ export class MeetingController {
 
     this.deps.loopbackAdapter?.stop();
     this.loopbackMode = "renderer-display-media";
+    this.disposeStreamingClients();
     this.flushSegmenter(this.meSegmenter);
     this.flushSegmenter(this.othersSegmenter);
     this.session.setStatus("summarizing");
     this.deps.host.hide();
     this.emit();
 
-    await this.queue;
-
-    const destroyed = this.voiceLifecycle.destroyAll();
-    if (destroyed.message) {
-      this.voiceDeletionStatus = destroyed.message;
-    }
+    await Promise.all([
+      this.meQueue,
+      this.othersQueue,
+      this.ttsLocalQueue,
+      this.ttsOutgoingQueue,
+    ]);
 
     const readySnap = this.session.getSnapshot();
     const summaryRes = await summarizeMeetingWithFallback(
@@ -493,16 +720,10 @@ export class MeetingController {
     return this.emit();
   }
 
-  setCloningConsent(accepted: boolean): MeetingViewState {
-    this.voiceLifecycle.setConsentAccepted(accepted);
-    if (accepted) {
-      this.voiceDeletionStatus = undefined;
-      this.voiceStatusNote =
-        "Session voice cloning enabled (collecting 10–15 s clean speech per speaker).";
-    } else {
-      this.voiceStatusNote =
-        "Using neutral voices — temporary cloning buffers cleared.";
-    }
+  setCloningConsent(_accepted: boolean): MeetingViewState {
+    // Temporary per-meeting voice cloning removed to eliminate latency & errors.
+    void _accepted;
+    this.voiceStatusNote = "Using fast neutral streaming voices (cloning removed).";
     return this.emit();
   }
 
@@ -528,14 +749,15 @@ export class MeetingController {
   discard(): MeetingViewState {
     this.deps.loopbackAdapter?.stop();
     this.loopbackMode = "renderer-display-media";
+    this.disposeStreamingClients();
     this.meSegmenter.reset();
     this.othersSegmenter.reset();
     this.diarizer.reset();
-    const destroyed = this.voiceLifecycle.destroyAll();
+    this.genderTracker.reset();
+    this.recentLocalUtterances = [];
     this.savedRecordId = undefined;
     this.collapsed = false;
     this.voiceStatusNote = undefined;
-    this.voiceDeletionStatus = destroyed.message;
     this.catchingUpCount = 0;
     this.session.clear();
     this.deps.host.hide();
@@ -545,10 +767,12 @@ export class MeetingController {
   dispose(): void {
     this.disposed = true;
     this.deps.loopbackAdapter?.stop();
-    this.voiceLifecycle.destroyAll();
+    this.disposeStreamingClients();
     this.meSegmenter.reset();
     this.othersSegmenter.reset();
     this.diarizer.reset();
+    this.genderTracker.reset();
+    this.recentLocalUtterances = [];
     this.session.clear();
     this.deps.host.hide();
   }

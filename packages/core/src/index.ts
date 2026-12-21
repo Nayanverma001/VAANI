@@ -91,6 +91,13 @@ export {
   extractAcousticProfile,
 } from "./meeting/diarizer.js";
 
+export type { VoiceGender } from "./meeting/voice-gender.js";
+export {
+  SpeakerGenderTracker,
+  classifyGenderFromPitchHz,
+  estimateVoicePitchHz,
+} from "./meeting/voice-gender.js";
+
 export type {
   SessionVoiceProfile,
   TtsProvider,
@@ -98,9 +105,14 @@ export type {
   TtsSynthesizeResult,
 } from "./voice/tts-types.js";
 export {
+  FEMALE_FLASH_SPEAKERS,
+  FEMALE_V3_SPEAKERS,
+  MALE_FLASH_SPEAKERS,
+  MALE_V3_SPEAKERS,
   NEUTRAL_FLASH_SPEAKERS,
   NEUTRAL_V3_SPEAKERS,
   selectNeutralSpeakerForSlot,
+  selectSpeakerByGender,
 } from "./voice/tts-types.js";
 
 export type { SarvamTtsOptions } from "./voice/sarvam-tts.js";
@@ -108,6 +120,15 @@ export {
   SarvamTtsProvider,
   resolveSarvamTtsLanguageCode,
 } from "./voice/sarvam-tts.js";
+
+export type {
+  SarvamStreamingTtsOptions,
+  WebSocketLike,
+} from "./voice/sarvam-tts-ws.js";
+export { SarvamStreamingTtsClient } from "./voice/sarvam-tts-ws.js";
+
+export type { CreateSarvamVoiceResult } from "./voice/sarvam-voice-clone.js";
+export { createSarvamClonedVoice } from "./voice/sarvam-voice-clone.js";
 
 export type {
   SpeechPlaybackItem,
@@ -278,6 +299,32 @@ export type {
   DictationPipelineOutput,
 } from "./pipeline/dictate-pipeline.js";
 export { runDictationPipeline } from "./pipeline/dictate-pipeline.js";
+
+export type {
+  AutocorrectOptions,
+  AutocorrectResult,
+} from "./autocorrect/autocorrect.js";
+export {
+  CONTRACTION_MAP,
+  DEFAULT_AUTOCORRECT_BLOCKED_APPS,
+  DEFAULT_TYPO_MAP,
+  HINGLISH_SAFE_WORDS,
+  isAppBlockedForAutocorrect,
+  resolveAutocorrectWord,
+} from "./autocorrect/autocorrect.js";
+
+export type { LocalWhisperSpeechProviderOptions } from "./providers/local-whisper-stt.js";
+export {
+  DEFAULT_LOCAL_STT_URL,
+  LocalWhisperSpeechProvider,
+} from "./providers/local-whisper-stt.js";
+
+export type { OllamaTextProviderOptions } from "./providers/ollama-text.js";
+export {
+  DEFAULT_LOCAL_LLM_MODEL,
+  DEFAULT_LOCAL_LLM_URL,
+  OllamaTextProvider,
+} from "./providers/ollama-text.js";
 
 export type {
   EvalAccuracyResult,

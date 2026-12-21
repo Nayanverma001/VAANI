@@ -1,8 +1,14 @@
 import { useEffect, useState } from "react";
+import { motion } from "motion/react";
 import {
   AlertTriangle,
+  ArrowUpRight,
+  BookOpen,
   Check,
   Copy,
+  Feather,
+  Globe2,
+  Lightbulb,
   Mic,
   RotateCcw,
   Send,
@@ -19,6 +25,7 @@ import {
   SUPPORTED_SAMJHAO_HOTKEY_OPTIONS,
   type SamjhaoViewState,
 } from "../../../../shared/ipc.js";
+import { SPRING_SMOOTH } from "../../design/motion.js";
 import { useSamjhaoVoiceFollowUp } from "../../hooks/useSamjhaoVoiceFollowUp.js";
 import { SamjhaoExplanationView } from "../SamjhaoExplanationView.js";
 import { SquishSwitch } from "../react-bits/SquishSwitch.js";
@@ -30,19 +37,26 @@ interface SamjhaoViewProps {
   onUpdateSettings: (patch: Partial<AppSettings>, feedback?: string) => Promise<void>;
 }
 
-const SAMJHAO_LANGUAGE_OPTIONS = [
-  { value: "follow", label: "Follow dictation language" },
+const CLARITY_LANGUAGE_OPTIONS = [
+  { value: "follow", label: "Follow Studio language" },
   { value: "en", label: "English / Hinglish" },
-  { value: "hi", label: "Hindi (Devanagari / Hinglish)" },
+  { value: "hi", label: "Hindi" },
   { value: "mr", label: "Marathi" },
   { value: "ta", label: "Tamil" },
   { value: "te", label: "Telugu" },
   { value: "bn", label: "Bengali" },
 ];
 
+const LEVEL_ICONS: Record<ExplainLevel, typeof Sparkles> = {
+  hinglish: Globe2,
+  hindi: BookOpen,
+  "simple-english": Feather,
+  eli5: Lightbulb,
+};
+
 /**
- * Workspace view dedicated to Vaani Samjhao Mode — placed right below Studio in the sidebar.
- * Lets users configure Alt+Q / level defaults cleanly and test explanations directly inside the app.
+ * Vaani Clarity — minimalist editorial explainer workspace.
+ * Select text in any app and trigger your shortcut, or paste directly inside the composer well.
  */
 export function SamjhaoView({ settings, onUpdateSettings }: SamjhaoViewProps) {
   const [inputText, setInputText] = useState("");
@@ -130,125 +144,182 @@ export function SamjhaoView({ settings, onUpdateSettings }: SamjhaoViewProps) {
 
   async function handleCopy() {
     if (!activeAnswer.trim()) return;
-    await navigator.clipboard.writeText(activeAnswer);
-    setCopied(true);
+    let ok = await window.flowApi.copyText(activeAnswer).catch(() => false);
+    if (!ok) {
+      ok = await navigator.clipboard
+        .writeText(activeAnswer)
+        .then(() => true)
+        .catch(() => false);
+    }
+    if (ok) setCopied(true);
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-24">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto max-w-3xl space-y-5 pb-24">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-normal tracking-wider">Samjhao</h1>
-          <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
-            Select confusing text in any app and press{" "}
-            <code className="font-mono-key rounded px-1.5 py-0.5" style={{ backgroundColor: "var(--surface-2)" }}>
+          <div className="flex items-center gap-2">
+            <h1 className="font-display text-3xl font-normal tracking-wider">Clarity</h1>
+            <span
+              className="rounded-full px-2 py-0.5 text-[10px] font-medium tracking-wider uppercase"
+              style={{
+                backgroundColor: "var(--accent-soft)",
+                color: "var(--accent)",
+              }}
+            >
+              Explain
+            </span>
+          </div>
+          <p className="mt-1.5 text-xs" style={{ color: "var(--muted)" }}>
+            Highlight complex text anywhere and press{" "}
+            <kbd
+              className="font-mono-key rounded-md border px-1.5 py-0.5 text-[11px]"
+              style={{
+                borderColor: "var(--well-border)",
+                backgroundColor: "var(--well-bg)",
+                color: "var(--text)",
+              }}
+            >
               {settings.samjhaoHotkey}
-            </code>{" "}
-            for instant plain-language clarity
+            </kbd>{" "}
+            for instant plain-language clarity.
           </p>
         </div>
 
         <div
-          className="vaani-glass flex items-center gap-3 rounded-xl border px-3.5 py-2 text-xs"
+          className="vaani-glass flex items-center gap-2.5 rounded-full border py-1.5 pr-2 pl-3.5 text-[11.5px] font-medium"
           style={{ borderColor: "var(--border-subtle)" }}
         >
-          <span className="font-medium">
-            {settings.samjhaoEnabled ? "Global hotkey active" : "Global hotkey paused"}
-          </span>
+          <span
+            className="h-1.5 w-1.5 rounded-full"
+            style={{
+              backgroundColor: settings.samjhaoEnabled ? "var(--accent-2)" : "var(--muted)",
+              boxShadow: settings.samjhaoEnabled ? "0 0 8px var(--accent-2)" : undefined,
+            }}
+          />
+          <span>{settings.samjhaoEnabled ? "Active" : "Paused"}</span>
           <SquishSwitch
             checked={settings.samjhaoEnabled}
             onChange={(checked) =>
               void onUpdateSettings(
                 { samjhaoEnabled: checked },
-                checked ? "Samjhao Mode enabled." : "Samjhao Mode paused."
+                checked ? "Clarity hotkey enabled." : "Clarity hotkey paused."
               )
             }
-            ariaLabel="Toggle Samjhao global hotkey"
+            ariaLabel="Toggle Clarity global hotkey"
           />
         </div>
       </div>
 
-      {/* Controls Strip */}
+      {/* Unified Controls + Tone Grid */}
       <section
-        className="vaani-glass space-y-4 rounded-2xl border p-5"
+        className="vaani-glass space-y-5 rounded-3xl border p-5 sm:p-6"
         style={{ borderColor: "var(--border-subtle)" }}
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <span className="block text-xs" style={{ color: "var(--muted)" }}>
-              Samjhao shortcut
+            <span
+              className="block text-[10.5px] font-semibold tracking-[0.08em] uppercase"
+              style={{ color: "var(--muted)" }}
+            >
+              Shortcut
             </span>
             <VaaniSelect
-              ariaLabel="Samjhao global shortcut"
+              ariaLabel="Clarity global shortcut"
               className="w-full"
               value={settings.samjhaoHotkey}
               onValueChange={(val) =>
-                void onUpdateSettings({ samjhaoHotkey: val }, "Samjhao shortcut updated.")
+                void onUpdateSettings({ samjhaoHotkey: val }, "Clarity shortcut updated.")
               }
               options={SUPPORTED_SAMJHAO_HOTKEY_OPTIONS}
             />
           </div>
 
           <div className="space-y-1.5">
-            <span className="block text-xs" style={{ color: "var(--muted)" }}>
-              Explanation language
+            <span
+              className="block text-[10.5px] font-semibold tracking-[0.08em] uppercase"
+              style={{ color: "var(--muted)" }}
+            >
+              Language
             </span>
             <VaaniSelect
-              ariaLabel="Samjhao explanation language"
+              ariaLabel="Clarity explanation language"
               className="w-full"
               value={settings.samjhaoOutputLanguage}
               onValueChange={(val) =>
                 void onUpdateSettings({ samjhaoOutputLanguage: val })
               }
-              options={SAMJHAO_LANGUAGE_OPTIONS}
+              options={CLARITY_LANGUAGE_OPTIONS}
             />
           </div>
         </div>
 
         {hasConflict && (
           <div
-            className="flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
+            className="flex items-start gap-2 rounded-2xl border px-3.5 py-2.5 text-[11.5px]"
             style={{
-              borderColor: "var(--danger)",
+              borderColor: "color-mix(in srgb, var(--danger) 45%, transparent)",
               backgroundColor: "var(--danger-soft)",
               color: "var(--text)",
             }}
           >
             <AlertTriangle
-              className="mt-0.5 h-4 w-4 shrink-0"
+              className="mt-0.5 h-3.5 w-3.5 shrink-0"
               style={{ color: "var(--danger)" }}
             />
             <span>
-              Your dictation hotkey uses <code className="font-mono-key">{settings.hotkey}</code>, which
-              also listens to Left Alt. Switch Samjhao to{" "}
-              <code className="font-mono-key">Ctrl+Shift+E</code> /{" "}
-              <code className="font-mono-key">F7</code>, or set Dictation to{" "}
-              <code className="font-mono-key">Right Alt</code>.
+              Shares Left Alt with dictation (<code className="font-mono-key">{settings.hotkey}</code>). Switch Clarity to <code className="font-mono-key">Ctrl+Shift+E</code> or dictation to <code className="font-mono-key">Right Alt</code>.
             </span>
           </div>
         )}
 
-        <div className="space-y-1.5">
-          <span className="block text-xs" style={{ color: "var(--muted)" }}>
-            Explanation style
+        <div className="space-y-2">
+          <span
+            className="block text-[10.5px] font-semibold tracking-[0.08em] uppercase"
+            style={{ color: "var(--muted)" }}
+          >
+            Tone
           </span>
-          <div className="grid gap-2 sm:grid-cols-4">
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {EXPLAIN_LEVEL_OPTIONS.map((opt) => {
               const active = settings.samjhaoLevel === opt.id;
+              const Icon = LEVEL_ICONS[opt.id];
               return (
                 <button
                   key={opt.id}
                   type="button"
+                  data-active={active}
                   onClick={() => void handleSwitchLevel(opt.id)}
-                  className="vaani-btn-sheen cursor-pointer rounded-xl border p-2.5 text-left [transition:transform_160ms_ease,border-color_160ms_ease,background-color_160ms_ease] hover:-translate-y-0.5 hover:border-[var(--accent)]/70"
-                  style={{
-                    backgroundColor: active ? "var(--accent-soft)" : "var(--surface-2)",
-                    borderColor: active ? "var(--accent)" : "var(--border-subtle)",
-                  }}
+                  className="vaani-tile flex cursor-pointer flex-col justify-between gap-3 rounded-2xl p-3.5 text-left"
                 >
-                  <div className="text-xs font-medium">{opt.label}</div>
-                  <div className="mt-0.5 text-[11px] leading-snug" style={{ color: "var(--muted)" }}>
-                    {opt.desc}
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="flex h-7 w-7 items-center justify-center rounded-xl"
+                      style={{
+                        backgroundColor: active
+                          ? "var(--accent-soft)"
+                          : "var(--surface)",
+                        color: active ? "var(--accent)" : "var(--muted)",
+                      }}
+                    >
+                      <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    </span>
+                    <span
+                      className="h-1.5 w-1.5 rounded-full transition-opacity"
+                      style={{
+                        backgroundColor: "var(--accent)",
+                        opacity: active ? 1 : 0,
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <div className="text-[12.5px] font-semibold tracking-tight" style={{ color: "var(--text)" }}>
+                      {opt.label}
+                    </div>
+                    <div className="mt-0.5 text-[11px] leading-snug" style={{ color: "var(--muted)" }}>
+                      {opt.desc}
+                    </div>
                   </div>
                 </button>
               );
@@ -257,65 +328,65 @@ export function SamjhaoView({ settings, onUpdateSettings }: SamjhaoViewProps) {
         </div>
       </section>
 
-      {/* Live Playground */}
+      {/* Seamless Editorial Composer Card */}
       <section
-        className="vaani-glass space-y-4 rounded-2xl border p-5"
+        className="vaani-glass overflow-hidden rounded-3xl border"
         style={{ borderColor: "var(--border-subtle)" }}
       >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-medium">
-            <Sparkles className="h-4 w-4" style={{ color: "var(--accent)" }} />
-            <span>Try Samjhao here</span>
+        <div className="flex items-center justify-between px-5 pt-4 pb-2">
+          <div className="flex items-center gap-2 text-[11.5px] font-medium" style={{ color: "var(--text)" }}>
+            <Sparkles className="h-3.5 w-3.5" style={{ color: "var(--accent)" }} />
+            <span>Quick Explain</span>
           </div>
-          <span className="font-mono-key text-[11px]" style={{ color: "var(--muted)" }}>
+          <span className="font-mono-key text-[10.5px] tabular-nums" style={{ color: "var(--muted)" }}>
             {inputText.length} / {MAX_SAMJHAO_TEXT_CHARS}
           </span>
         </div>
 
-        <textarea
-          value={inputText}
-          onChange={(e) => setInputText(e.target.value)}
-          rows={4}
-          placeholder="Paste koi bhi legal clause, error log, email, ya difficult paragraph..."
-          className="w-full resize-none rounded-xl border p-3 text-sm outline-none [transition:border-color_150ms_ease] focus:border-[var(--accent)]"
-          style={{
-            backgroundColor: "var(--surface-2)",
-            borderColor: "var(--border-subtle)",
-            color: "var(--text)",
-          }}
-        />
+        <div className="px-4">
+          <textarea
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            rows={4}
+            placeholder="Paste a legal clause, error log, email, or dense paragraph..."
+            className="vaani-well w-full resize-none rounded-2xl px-4 py-3 text-[13.5px] leading-relaxed outline-none transition-[border-color,box-shadow] focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_var(--accent-soft)]"
+            style={{ color: "var(--text)" }}
+          />
+        </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
           <span className="text-[11px]" style={{ color: "var(--muted)" }}>
-            Nothing you explain is saved to history or disk — memory clears as soon as you close.
+            Memory-only — cleared automatically when closed.
           </span>
           <div className="flex items-center gap-2">
             {inputText && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setInputText("")}
-              >
+              <Button variant="ghost" size="xs" onClick={() => setInputText("")}>
                 Clear
               </Button>
             )}
             <Button
               size="sm"
+              className="rounded-full px-4"
               disabled={!inputText.trim() || isBusy}
               onClick={() => void handleExplainNow()}
             >
               <Sparkles className="h-3.5 w-3.5" />
-              {isBusy ? "Samjha raha hoon..." : "Samjhao"}
+              {isBusy ? "Explaining..." : "Explain"}
+              {!isBusy && <ArrowUpRight className="h-3.5 w-3.5 opacity-75" />}
             </Button>
           </div>
         </div>
 
+        {/* Streamed Explanation Surface */}
         {samjhaoState && samjhaoState.status !== "idle" && (
-          <div
-            className="space-y-3 rounded-xl border p-4"
+          <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={SPRING_SMOOTH}
+            className="space-y-3 border-t px-5 py-4"
             style={{
-              backgroundColor: "var(--surface)",
               borderColor: "var(--border-subtle)",
+              backgroundColor: "color-mix(in srgb, var(--surface) 45%, transparent)",
             }}
           >
             {samjhaoState.status === "error" ||
@@ -336,32 +407,34 @@ export function SamjhaoView({ settings, onUpdateSettings }: SamjhaoViewProps) {
             )}
 
             <div
-              className="flex flex-wrap items-center justify-between gap-2 border-t pt-2.5 text-xs"
+              className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs"
               style={{ borderColor: "var(--border-subtle)" }}
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <Button
                   variant="outline"
                   size="xs"
+                  className="rounded-full"
                   disabled={!activeAnswer.trim()}
                   onClick={() => void handleCopy()}
                 >
-                  {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                   {copied ? "Copied" : "Copy"}
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   size="xs"
+                  className="rounded-full"
                   disabled={isBusy}
                   onClick={() => void window.flowApi.retrySamjhao()}
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
+                  <RotateCcw className="h-3 w-3" />
                   Retry
                 </Button>
               </div>
 
               {samjhaoState.providerName && (
-                <span className="text-[11px]" style={{ color: "var(--muted)" }}>
+                <span className="text-[10.5px]" style={{ color: "var(--muted)" }}>
                   {samjhaoState.cached ? "Cached" : samjhaoState.providerName}
                 </span>
               )}
@@ -380,28 +453,25 @@ export function SamjhaoView({ settings, onUpdateSettings }: SamjhaoViewProps) {
                         void handleSendFollowUp();
                       }
                     }}
-                    placeholder="Kuch aur puchhna hai? Ask a quick follow-up..."
-                    className="flex-1 rounded-lg border px-3 py-1.5 text-xs outline-none focus:border-[var(--accent)]"
-                    style={{
-                      backgroundColor: "var(--surface-2)",
-                      borderColor: "var(--border-subtle)",
-                      color: "var(--text)",
-                    }}
+                    placeholder="Ask a quick follow-up..."
+                    className="vaani-well flex-1 rounded-full px-3.5 py-1.5 text-xs outline-none focus:border-[var(--accent)]"
+                    style={{ color: "var(--text)" }}
                   />
                   <Button
                     variant="outline"
                     size="xs"
+                    className="rounded-full"
                     disabled={voice.transcribing || isBusy}
                     onClick={() => void voice.toggleVoiceFollowUp()}
                   >
                     {voice.recording ? (
                       <>
                         <Square className="h-3 w-3 fill-current" />
-                        Send voice
+                        Send
                       </>
                     ) : (
                       <>
-                        <Mic className="h-3.5 w-3.5" />
+                        <Mic className="h-3 w-3" />
                         {voice.transcribing ? "Wait..." : "Voice"}
                       </>
                     )}
@@ -409,10 +479,11 @@ export function SamjhaoView({ settings, onUpdateSettings }: SamjhaoViewProps) {
                   <Button
                     variant="secondary"
                     size="xs"
+                    className="rounded-full"
                     disabled={!followUpText.trim()}
                     onClick={() => void handleSendFollowUp()}
                   >
-                    <Send className="h-3.5 w-3.5" />
+                    <Send className="h-3 w-3" />
                     Ask
                   </Button>
                 </div>
@@ -423,7 +494,7 @@ export function SamjhaoView({ settings, onUpdateSettings }: SamjhaoViewProps) {
                 )}
               </div>
             )}
-          </div>
+          </motion.div>
         )}
       </section>
     </div>

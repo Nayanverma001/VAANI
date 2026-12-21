@@ -26,6 +26,9 @@ const INITIAL_MEETING_STATE: MeetingViewState = {
   voiceVolume: 0.9,
   cloningConsentAccepted: false,
   cloningActiveCount: 0,
+  cloningProgressPct: 0,
+  twoWayEnabled: false,
+  peerLanguage: "en",
   catchingUpCount: 0,
   theme: DEFAULT_APP_SETTINGS.theme,
   fontStyle: DEFAULT_APP_SETTINGS.fontStyle,
@@ -64,6 +67,7 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
 
   const captureRef = useRef<MeetingAudioCapture | null>(null);
   const playerRef = useRef<MeetingSpeechPlayer | null>(null);
+  const outgoingPlayerRef = useRef<MeetingSpeechPlayer | null>(null);
   const loopbackModeRef = useRef<"native-pid-excluded" | "renderer-display-media">(
     "renderer-display-media"
   );
@@ -106,6 +110,7 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
 
   const stopCapture = useCallback(async () => {
     playerRef.current?.stopAll();
+    outgoingPlayerRef.current?.stopAll();
     if (captureRef.current) {
       await captureRef.current.stop();
     }
@@ -114,6 +119,14 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
   useEffect(() => {
     playerRef.current?.setOutputDevice(settings.meetingOutputDeviceId || "default");
   }, [settings.meetingOutputDeviceId]);
+
+  useEffect(() => {
+    const outDev = settings.meetingOutgoingDeviceId;
+    const localDev = settings.meetingOutputDeviceId || "default";
+    if (outDev && outDev !== "none" && outDev !== "default" && outDev !== localDev) {
+      outgoingPlayerRef.current?.setOutputDevice(outDev);
+    }
+  }, [settings.meetingOutgoingDeviceId, settings.meetingOutputDeviceId]);
 
   useEffect(() => {
     let active = true;
@@ -130,6 +143,19 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
     });
     player.setOutputDevice(settingsRef.current.meetingOutputDeviceId || "default");
     playerRef.current = player;
+
+    const outgoingPlayer = new MeetingSpeechPlayer();
+    const initialOutDev = settingsRef.current.meetingOutgoingDeviceId;
+    const initialLocalDev = settingsRef.current.meetingOutputDeviceId || "default";
+    if (
+      initialOutDev &&
+      initialOutDev !== "none" &&
+      initialOutDev !== "default" &&
+      initialOutDev !== initialLocalDev
+    ) {
+      outgoingPlayer.setOutputDevice(initialOutDev);
+    }
+    outgoingPlayerRef.current = outgoingPlayer;
 
     void window.flowApi.getMeetingState().then((initial) => {
       if (active) {
@@ -149,6 +175,7 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
       if (next.status === "paused") {
         captureRef.current?.setPaused(true);
         player.stopAll();
+        outgoingPlayer.stopAll();
       } else if (next.status === "live") {
         captureRef.current?.setPaused(false);
       } else if (next.status === "idle" || next.status === "summarizing" || next.status === "summary") {
@@ -157,6 +184,23 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
     });
 
     const unsubPlay = window.flowApi.onMeetingPlayAudio((event) => {
+      if (event.target === "outgoing") {
+        const outDev = settingsRef.current.meetingOutgoingDeviceId;
+        const localDev = settingsRef.current.meetingOutputDeviceId || "default";
+        // Hard isolation guard: never route outgoing translated voice onto user's headphones or default mix
+        if (
+          outDev &&
+          outDev !== "none" &&
+          outDev !== "default" &&
+          outDev !== localDev
+        ) {
+          outgoingPlayer.setOutputDevice(outDev);
+          outgoingPlayer.enqueue(event);
+        } else {
+          event.audioBytes.fill(0);
+        }
+        return;
+      }
       player.enqueue(event);
     });
 
@@ -167,6 +211,7 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
       } else if (cmd.action === "pause") {
         captureRef.current?.setPaused(true);
         player.stopAll();
+        outgoingPlayer.stopAll();
       } else if (cmd.action === "resume") {
         captureRef.current?.setPaused(false);
       } else if (cmd.action === "stop") {
@@ -180,7 +225,9 @@ export function useMeetingSession(settings: AppSettings): MeetingSessionHandle {
       unsubPlay();
       unsubCmd();
       player.dispose();
+      outgoingPlayer.dispose();
       playerRef.current = null;
+      outgoingPlayerRef.current = null;
       void stopCapture();
     };
   }, [beginCapture, stopCapture, refreshSavedMeetings]);

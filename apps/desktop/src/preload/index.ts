@@ -12,6 +12,7 @@ import type {
 } from "@flow/core";
 import {
   IPC_CHANNELS,
+  type AutocorrectStats,
   type DictateAudioPayload,
   type FlowDesktopApi,
   type HotkeyStatus,
@@ -32,6 +33,24 @@ import {
  */
 const flowApi: FlowDesktopApi = {
   getAppInfo: () => ipcRenderer.invoke(IPC_CHANNELS.APP_GET_INFO),
+  copyText: (text: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CLIPBOARD_WRITE_TEXT, text),
+  checkLocalEngines: () => ipcRenderer.invoke(IPC_CHANNELS.LOCAL_ENGINE_CHECK),
+  getAutocorrectStats: () => ipcRenderer.invoke(IPC_CHANNELS.AUTOCORRECT_GET_STATS),
+  onAutocorrectStatsChanged: (listener) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, stats: AutocorrectStats) => {
+      listener(stats);
+    };
+    ipcRenderer.on(IPC_CHANNELS.AUTOCORRECT_STATS_CHANGED, wrapped);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.AUTOCORRECT_STATS_CHANGED, wrapped);
+    };
+  },
+  getCustomAssets: () => ipcRenderer.invoke(IPC_CHANNELS.ASSETS_GET_CUSTOM),
+  uploadCustomBackground: () => ipcRenderer.invoke(IPC_CHANNELS.ASSETS_UPLOAD_BACKGROUND),
+  clearCustomBackground: () => ipcRenderer.invoke(IPC_CHANNELS.ASSETS_CLEAR_BACKGROUND),
+  uploadCustomFont: () => ipcRenderer.invoke(IPC_CHANNELS.ASSETS_UPLOAD_FONT),
+  clearCustomFont: () => ipcRenderer.invoke(IPC_CHANNELS.ASSETS_CLEAR_FONT),
   getSettings: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET),
   updateSettings: (patch: Partial<AppSettings>) =>
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_UPDATE, patch),
@@ -211,6 +230,9 @@ const flowApi: FlowDesktopApi = {
     ipcRenderer.invoke(IPC_CHANNELS.MEETING_SET_VOICE_CONTROLS, controls),
   setMeetingCloningConsent: (accepted: boolean) =>
     ipcRenderer.invoke(IPC_CHANNELS.MEETING_SET_CLONING_CONSENT, accepted),
+  enrollMyVoice: (wavBytes: Uint8Array, name: string, language?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MEETING_ENROLL_VOICE, wavBytes, name, language),
+  clearMyVoice: () => ipcRenderer.invoke(IPC_CHANNELS.MEETING_CLEAR_VOICE),
   reportMeetingCatchingUp: (droppedCount: number) => {
     ipcRenderer.send(IPC_CHANNELS.MEETING_NOTIFY_CATCHING_UP, droppedCount);
   },

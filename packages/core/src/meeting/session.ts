@@ -37,6 +37,26 @@ export function resolveEffectiveMeetingOutput(
   return { outputLanguage: normalized, outputScript: script };
 }
 
+function mergeWithBoundaryDedup(left: string, right: string): string {
+  const aWords = left.trim().split(/\s+/);
+  const bWords = right.trim().split(/\s+/);
+  const maxOverlap = Math.min(3, aWords.length, bWords.length);
+  for (let len = maxOverlap; len >= 1; len--) {
+    const aTail = aWords
+      .slice(-len)
+      .map((w) => w.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, ""))
+      .join(" ");
+    const bHead = bWords
+      .slice(0, len)
+      .map((w) => w.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, ""))
+      .join(" ");
+    if (aTail && aTail === bHead) {
+      return [...aWords, ...bWords.slice(len)].join(" ");
+    }
+  }
+  return `${left.trim()} ${right.trim()}`.trim();
+}
+
 function formatOffsetTimestamp(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
   const mins = Math.floor(totalSec / 60);
@@ -181,7 +201,35 @@ export class MeetingSessionModel {
     };
 
     this.segments.push(segment);
+    // Keep strictly chronological across parallel Me/Others STT queues
+    this.segments.sort((a, b) => a.startedAtMs - b.startedAtMs);
     return segment;
+  }
+
+  updateSegmentTranslation(
+    segmentId: string,
+    patch: {
+      translatedText?: string;
+      skippedTranslation?: boolean;
+      errorNote?: string;
+      latencyMs?: number;
+    }
+  ): MeetingSegment | undefined {
+    const target = this.segments.find((s) => s.id === segmentId);
+    if (!target) return undefined;
+    if (patch.translatedText?.trim()) {
+      target.translatedText = patch.translatedText.trim();
+    }
+    if (patch.skippedTranslation !== undefined) {
+      target.skippedTranslation = patch.skippedTranslation;
+    }
+    if (patch.errorNote !== undefined) {
+      target.errorNote = patch.errorNote;
+    }
+    if (patch.latencyMs !== undefined) {
+      target.latencyMs = Math.max(0, Math.round(patch.latencyMs));
+    }
+    return target;
   }
 
   toggleMarkImportant(segmentId?: string): MeetingSegment | undefined {
@@ -210,11 +258,17 @@ export class MeetingSessionModel {
     this.summary = summary;
   }
 
-  getRecentContext(limit = 3): Array<{ speakerLabel: string; text: string }> {
-    return this.segments.slice(-Math.max(1, limit)).map((seg) => ({
-      speakerLabel: seg.speakerLabel,
-      text: seg.translatedText ?? seg.originalText,
-    }));
+  getRecentContext(
+    limit = 3,
+    excludeSegmentId?: string
+  ): Array<{ speakerLabel: string; text: string }> {
+    return this.segments
+      .filter((seg) => seg.id !== excludeSegmentId)
+      .slice(-Math.max(1, limit))
+      .map((seg) => ({
+        speakerLabel: seg.speakerLabel,
+        text: seg.translatedText ?? seg.originalText,
+      }));
   }
 
   getSummaryInputs(): Array<{
@@ -223,11 +277,41 @@ export class MeetingSessionModel {
     markedImportant: boolean;
     offsetLabel: string;
   }> {
-    return this.segments.map((seg) => ({
-      speakerLabel: seg.speakerLabel,
-      text: seg.translatedText ?? seg.originalText,
-      markedImportant: seg.markedImportant,
-      offsetLabel: formatOffsetTimestamp(seg.startedAtMs),
+    const ordered = [...this.segments].sort((a, b) => a.startedAtMs - b.startedAtMs);
+    const merged: Array<{
+      speakerId: string;
+      speakerLabel: string;
+      text: string;
+      markedImportant: boolean;
+      offsetLabel: string;
+      endedAtMs: number;
+    }> = [];
+
+    for (const seg of ordered) {
+      const piece = (seg.translatedText ?? seg.originalText).trim();
+      if (!piece) continue;
+      const prev = merged[merged.length - 1];
+      if (prev && prev.speakerId === seg.speakerId && seg.startedAtMs - prev.endedAtMs <= 4_500) {
+        prev.text = mergeWithBoundaryDedup(prev.text, piece);
+        prev.markedImportant = prev.markedImportant || seg.markedImportant;
+        prev.endedAtMs = Math.max(prev.endedAtMs, seg.endedAtMs);
+      } else {
+        merged.push({
+          speakerId: seg.speakerId,
+          speakerLabel: seg.speakerLabel,
+          text: piece,
+          markedImportant: seg.markedImportant,
+          offsetLabel: formatOffsetTimestamp(seg.startedAtMs),
+          endedAtMs: seg.endedAtMs,
+        });
+      }
+    }
+
+    return merged.map(({ speakerLabel, text, markedImportant, offsetLabel }) => ({
+      speakerLabel,
+      text,
+      markedImportant,
+      offsetLabel,
     }));
   }
 

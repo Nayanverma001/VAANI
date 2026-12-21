@@ -35,3 +35,11 @@ design/screenshots/
 .DS_Store
 Thumbs.db
 coverage/
+
+# Promo video renders and raw screen captures
+promo/out/
+promo/renders/
+promo/public/captures/*.mp4
+promo/public/captures/*.mov
+promo/public/captures/*.webm
+promo/public/captures/*.mkv

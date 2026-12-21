@@ -30,7 +30,7 @@ export interface ArcTabMeta {
 
 export const ARC_ITEMS: readonly ArcTabMeta[] = [
   { id: "home", label: "Studio", icon: Home },
-  { id: "samjhao", label: "Samjhao", icon: Sparkles },
+  { id: "samjhao", label: "Clarity", icon: Sparkles },
   { id: "meeting", label: "Meeting", icon: Radio },
   { id: "history", label: "History", icon: History },
   { id: "dictionary", label: "Dictionary", icon: BookText },

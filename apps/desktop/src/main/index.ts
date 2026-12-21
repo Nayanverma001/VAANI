@@ -10,6 +10,8 @@ import {
   type ExplainProvider,
 } from "@flow/core";
 import { ActiveWindowService } from "./active-window.js";
+import { AutocorrectService } from "./autocorrect-service.js";
+import { CustomAssetsStore } from "./custom-assets.js";
 import { FlowDatabase } from "./db.js";
 import { loadLocalEnv } from "./env.js";
 import {
@@ -31,6 +33,7 @@ import { SamjhaoController } from "./samjhao-controller.js";
 import { SamjhaoHotkeyService } from "./samjhao-hotkey-service.js";
 import { SelectionReader } from "./selection-reader.js";
 import {
+  broadcastAutocorrectStats,
   broadcastHotkeyStatus,
   broadcastMeetingPlayAudio,
   broadcastMeetingState,
@@ -48,6 +51,7 @@ import { buildLoginItemOptions, shouldStartHidden } from "./readiness.js";
 import { createTrayController, type TrayController } from "./tray.js";
 import {
   buildSpeechProviders,
+  buildStreamingTtsClient,
   buildTextTransformProviders,
   buildTtsProviders,
   transcribeFollowUpQuestion,
@@ -63,7 +67,20 @@ import {
   type SamjhaoWindowController,
 } from "./windows.js";
 
-const { app, desktopCapturer, globalShortcut, session } = electron;
+const { app, desktopCapturer, globalShortcut, protocol, session } = electron;
+
+// Register secure local asset protocol for user-uploaded wallpapers & custom fonts
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "vaani-asset",
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+    },
+  },
+]);
 
 // Ensure userData lives in a clean "Flow" folder rather than "@flow/desktop"
 app.setName(APP_NAME);
@@ -79,6 +96,7 @@ let meetingOverlayWindow: MeetingOverlayWindowController | null = null;
 let hotkeyService: HotkeyService | null = null;
 let samjhaoHotkeyService: SamjhaoHotkeyService | null = null;
 let meetingMarkHotkeyService: MeetingMarkHotkeyService | null = null;
+let autocorrectService: AutocorrectService | null = null;
 let inserter: TextInserterService | null = null;
 let pillController: PillStateController | null = null;
 let samjhaoController: SamjhaoController | null = null;
@@ -100,12 +118,20 @@ if (!hasSingleInstanceLock) {
       loadLocalEnv([process.cwd(), app.getAppPath()]);
     }
 
-    // Allow microphone + system audio loopback capture strictly inside Vaani's own renderer windows
+    // Allow microphone, system audio loopback capture, and clipboard writes inside Vaani's own renderer windows
     session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-      callback(permission === "media" || permission === "display-capture");
+      callback(
+        permission === "media" ||
+          permission === "display-capture" ||
+          permission === "clipboard-sanitized-write"
+      );
     });
     session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
-      return permission === "media" || permission === "display-capture";
+      return (
+        permission === "media" ||
+        permission === "display-capture" ||
+        permission === "clipboard-sanitized-write"
+      );
     });
     session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {
       try {
@@ -123,6 +149,10 @@ if (!hasSingleInstanceLock) {
 
     const dbPath = path.join(app.getPath("userData"), "flow.sqlite");
     db = new FlowDatabase(dbPath);
+    const customAssets = new CustomAssetsStore(app.getPath("userData"));
+    protocol.handle("vaani-asset", (request) =>
+      customAssets.readProtocolResponse(request.url)
+    );
     const secrets = createElectronSecretStore(db);
     inserter = createElectronTextInserter();
     const activeWindow = new ActiveWindowService();
@@ -289,9 +319,10 @@ if (!hasSingleInstanceLock) {
     meetingController = new MeetingController({
       initialSettings,
       host: meetingOverlayWindow,
-      getSpeechProviders: () => buildSpeechProviders(secrets),
-      getTextProviders: () => buildTextTransformProviders(secrets),
+      getSpeechProviders: () => buildSpeechProviders(secrets, db?.getSettings()),
+      getTextProviders: () => buildTextTransformProviders(secrets, db?.getSettings()),
       getTtsProviders: () => buildTtsProviders(secrets),
+      createStreamingTts: () => buildStreamingTtsClient(secrets),
       loopbackAdapter: new NativeLoopbackAdapter(),
       onPlayAudio: (payload) => {
         if (mainWindow) {
@@ -325,11 +356,28 @@ if (!hasSingleInstanceLock) {
     );
     meetingMarkHotkeyService.start();
 
+    autocorrectService = new AutocorrectService(
+      initialSettings,
+      sharedHook.createConsumerAdapter(),
+      {
+        getDictionary: () => db?.listDictionary() ?? [],
+        getActiveWindow: () => activeWindow.capture({ preferExternal: false }),
+        keyboard: createElectronKeyboardAdapter(),
+        onStatsChanged: (stats) => {
+          if (mainWindow) {
+            broadcastAutocorrectStats(mainWindow.getWindow(), stats);
+          }
+        },
+      }
+    );
+    autocorrectService.start();
+
     const syncAfterSettingsChange = (nextSettings: AppSettings): void => {
       tray?.refresh(nextSettings, isMeetingActive());
       hotkeyService?.applySettings(nextSettings);
       samjhaoHotkeyService?.applySettings(nextSettings);
       meetingMarkHotkeyService?.applySettings(nextSettings);
+      autocorrectService?.applySettings(nextSettings);
       pillController?.syncSettings(nextSettings);
       samjhaoController?.syncSettings(nextSettings);
       meetingController?.syncSettings(nextSettings);
@@ -372,6 +420,7 @@ if (!hasSingleInstanceLock) {
 
     registerIpcHandlers({
       db,
+      customAssets,
       secrets,
       hotkeyService,
       inserter,
@@ -410,6 +459,11 @@ if (!hasSingleInstanceLock) {
       },
       getMainWindow: () => mainWindow!.getWindow(),
       showMainWindow: () => mainWindow?.showAndFocus(),
+      getAutocorrectStats: () =>
+        autocorrectService?.getStats() ?? {
+          enabled: db?.getSettings().autocorrectEnabled ?? false,
+          fixedCount: 0,
+        },
       onSettingsUpdated: syncAfterSettingsChange,
     });
 
@@ -433,6 +487,7 @@ if (!hasSingleInstanceLock) {
     samjhaoController?.dispose();
     pillController?.dispose();
     inserter?.dispose();
+    autocorrectService?.stop();
     meetingMarkHotkeyService?.stop();
     samjhaoHotkeyService?.stop();
     hotkeyService?.stop();

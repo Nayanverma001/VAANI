@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  ImagePlus,
   KeyRound,
   Orbit,
   Palette,
@@ -12,7 +13,9 @@ import {
   RefreshCw,
   RotateCcw,
   Sparkles,
+  Trash2,
   Type,
+  Upload,
 } from "lucide-react";
 import {
   SUPPORTED_MEETING_MARK_HOTKEYS,
@@ -32,6 +35,9 @@ import {
   MEETING_MODE_OPTIONS,
   SUPPORTED_HOTKEY_OPTIONS,
   SUPPORTED_SAMJHAO_HOTKEY_OPTIONS,
+  type AutocorrectStats,
+  type CustomAssetsInfo,
+  type LocalEngineStatus,
   type OsReadinessStatus,
 } from "../../../../shared/ipc.js";
 import { LATENCY_TARGET_MS } from "../../audio/retry-queue.js";
@@ -54,6 +60,8 @@ interface SettingsViewProps {
   settings: AppSettings;
   osReadiness: OsReadinessStatus | null;
   session: DictationSession;
+  customAssets: CustomAssetsInfo;
+  onCustomAssetsChange: (next: CustomAssetsInfo) => void;
   onUpdateSettings: (patch: Partial<AppSettings>, feedback?: string) => Promise<void>;
   onResetDefaults: () => Promise<void>;
   onOpenSetupGuide: () => void;
@@ -76,12 +84,19 @@ const PROVIDER_ROUTES: Array<{ value: ProviderPreference; label: string; desc: s
     label: "Speed-First (Groq)",
     desc: "Fast Whisper & Qwen inference when lowest latency matters most.",
   },
+  {
+    value: "local",
+    label: "Offline (Local)",
+    desc: "Uses your local Whisper + Ollama server first — zero API key required.",
+  },
 ];
 
 export function SettingsView({
   settings,
   osReadiness,
   session,
+  customAssets,
+  onCustomAssetsChange,
   onUpdateSettings,
   onResetDefaults,
   onOpenSetupGuide,
@@ -90,6 +105,73 @@ export function SettingsView({
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [importingKeys, setImportingKeys] = useState(false);
   const [outputDevices, setOutputDevices] = useState<Array<{ deviceId: string; label: string }>>([]);
+  const [localStatus, setLocalStatus] = useState<LocalEngineStatus | null>(null);
+  const [checkingLocal, setCheckingLocal] = useState(false);
+  const [autocorrectStats, setAutocorrectStats] = useState<AutocorrectStats>({
+    enabled: settings.autocorrectEnabled,
+    fixedCount: 0,
+  });
+  const [assetError, setAssetError] = useState("");
+
+  async function handleUploadWallpaper() {
+    setAssetError("");
+    const res = await window.flowApi.uploadCustomBackground();
+    if (res.canceled) return;
+    if (res.error) {
+      setAssetError(res.error);
+      return;
+    }
+    if (res.assets) {
+      onCustomAssetsChange(res.assets);
+    }
+  }
+
+  async function handleClearWallpaper() {
+    setAssetError("");
+    const next = await window.flowApi.clearCustomBackground();
+    onCustomAssetsChange(next);
+  }
+
+  async function handleUploadFont() {
+    setAssetError("");
+    const res = await window.flowApi.uploadCustomFont();
+    if (res.canceled) return;
+    if (res.error) {
+      setAssetError(res.error);
+      return;
+    }
+    if (res.assets) {
+      onCustomAssetsChange(res.assets);
+    }
+  }
+
+  async function handleClearFont() {
+    setAssetError("");
+    const next = await window.flowApi.clearCustomFont();
+    onCustomAssetsChange(next);
+  }
+
+  useEffect(() => {
+    let active = true;
+    void window.flowApi.getAutocorrectStats().then((s) => {
+      if (active) setAutocorrectStats(s);
+    });
+    const unsub = window.flowApi.onAutocorrectStatsChanged(setAutocorrectStats);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
+
+  async function handleCheckLocalEngines() {
+    setCheckingLocal(true);
+    try {
+      const res = await window.flowApi.checkLocalEngines();
+      setLocalStatus(res);
+    } finally {
+      setCheckingLocal(false);
+    }
+  }
 
   const refreshOutputDevices = useCallback(async () => {
     try {
@@ -220,7 +302,7 @@ export function SettingsView({
           <span className="block text-xs" style={{ color: "var(--muted)" }}>
             Speech engine routing
           </span>
-          <div className="grid gap-2.5 sm:grid-cols-3">
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {PROVIDER_ROUTES.map((route) => {
               const active = settings.providerPreference === route.value;
               return (
@@ -244,7 +326,149 @@ export function SettingsView({
               );
             })}
           </div>
+
+          {settings.providerPreference === "local" && (
+            <div
+              className="mt-3 space-y-3 rounded-xl border p-4 text-xs"
+              style={{ backgroundColor: "var(--surface-2)", borderColor: "var(--border-subtle)" }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="font-medium">Local offline engine (no API key)</div>
+                  <p className="mt-0.5 text-[11px]" style={{ color: "var(--muted)" }}>
+                    Runs on your own PC via local Whisper + Ollama (not bundled in installer). Falls back to configured API keys if offline server is stopped.
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  disabled={checkingLocal}
+                  onClick={() => void handleCheckLocalEngines()}
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  {checkingLocal ? "Checking..." : "Test local"}
+                </Button>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="space-y-1">
+                  <span className="block text-[11px]" style={{ color: "var(--muted)" }}>Whisper STT URL</span>
+                  <input
+                    type="text"
+                    value={settings.localSttUrl}
+                    onChange={(e) => void onUpdateSettings({ localSttUrl: e.target.value })}
+                    className="w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none focus:border-[var(--accent)]"
+                    style={{ backgroundColor: "var(--surface)", borderColor: "var(--border-subtle)", color: "var(--text)" }}
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="block text-[11px]" style={{ color: "var(--muted)" }}>Ollama URL</span>
+                  <input
+                    type="text"
+                    value={settings.localLlmUrl}
+                    onChange={(e) => void onUpdateSettings({ localLlmUrl: e.target.value })}
+                    className="w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none focus:border-[var(--accent)]"
+                    style={{ backgroundColor: "var(--surface)", borderColor: "var(--border-subtle)", color: "var(--text)" }}
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="block text-[11px]" style={{ color: "var(--muted)" }}>Ollama model</span>
+                  <input
+                    type="text"
+                    value={settings.localLlmModel}
+                    onChange={(e) => void onUpdateSettings({ localLlmModel: e.target.value })}
+                    className="w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none focus:border-[var(--accent)]"
+                    style={{ backgroundColor: "var(--surface)", borderColor: "var(--border-subtle)", color: "var(--text)" }}
+                  />
+                </label>
+              </div>
+
+              {localStatus && (
+                <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                  <span style={{ color: localStatus.whisperConnected ? "var(--accent-2)" : "var(--danger)" }}>
+                    Whisper: {localStatus.whisperConnected ? "Connected" : localStatus.whisperError ?? "Offline"}
+                  </span>
+                  <span style={{ color: localStatus.ollamaConnected ? "var(--accent-2)" : "var(--danger)" }}>
+                    Ollama: {localStatus.ollamaConnected
+                      ? `Connected (${localStatus.ollamaModels.slice(0, 3).join(", ") || "no models pulled"})`
+                      : localStatus.ollamaError ?? "Offline"}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
         </div>
+      </section>
+
+      {/* Live Local Autocorrect (No Hotkey) */}
+      <section
+        className="vaani-glass space-y-4 rounded-2xl border p-5 text-xs"
+        style={{ borderColor: "var(--border-subtle)" }}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-[17px] font-normal tracking-wider">Live autocorrect</h2>
+            <p className="mt-0.5 text-xs" style={{ color: "var(--muted)" }}>
+              Fixes common English typos automatically as you type — 100% local in RAM, zero API calls
+            </p>
+          </div>
+          <SquishSwitch
+            checked={settings.autocorrectEnabled}
+            onChange={(checked) =>
+              void onUpdateSettings(
+                { autocorrectEnabled: checked },
+                checked
+                  ? "Live local autocorrect enabled (press Backspace to undo any fix)."
+                  : "Live autocorrect paused."
+              )
+            }
+            ariaLabel="Toggle live local autocorrect"
+          />
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div
+            className="flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5"
+            style={{ backgroundColor: "var(--surface-2)", borderColor: "var(--border-subtle)" }}
+          >
+            <div>
+              <div className="font-medium">Fix contractions</div>
+              <div className="text-[11px]" style={{ color: "var(--muted)" }}>
+                e.g. dont → don&apos;t, cant → can&apos;t
+              </div>
+            </div>
+            <SquishSwitch
+              checked={settings.autocorrectFixContractions}
+              onChange={(checked) =>
+                void onUpdateSettings({ autocorrectFixContractions: checked })
+              }
+              ariaLabel="Toggle contraction autocorrect"
+            />
+          </div>
+
+          <div
+            className="flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5"
+            style={{ backgroundColor: "var(--surface-2)", borderColor: "var(--border-subtle)" }}
+          >
+            <div>
+              <div className="font-medium">Session fixes</div>
+              <div className="text-[11px]" style={{ color: "var(--muted)" }}>
+                {autocorrectStats.pausedForApp
+                  ? `Paused in ${autocorrectStats.pausedForApp}`
+                  : "Auto-skips IDEs, terminals & Hinglish"}
+              </div>
+            </div>
+            <span className="font-mono-key text-sm font-medium" style={{ color: "var(--accent)" }}>
+              {autocorrectStats.fixedCount}
+            </span>
+          </div>
+        </div>
+
+        <p className="text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>
+          Buffers only the current word in RAM, never touches clipboard, and immediately wipes on Enter, Tab, shortcuts, or window change. Press <strong>Backspace</strong> right after a fix to restore your original word.
+        </p>
       </section>
 
       {/* Appearance & Performance */}
@@ -433,6 +657,68 @@ export function SettingsView({
               );
             })}
           </div>
+
+          {/* Custom Wallpaper Uploader */}
+          <div className="vaani-well space-y-3 rounded-2xl p-3.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ImagePlus className="h-4 w-4 shrink-0" style={{ color: "var(--accent)" }} />
+                <div>
+                  <div className="font-medium">Custom wallpaper</div>
+                  <div className="text-[11px]" style={{ color: "var(--muted)" }}>
+                    {customAssets.backgroundName ?? "Upload any PNG, JPG, WebP, or GIF (max 15 MB)"}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Button variant="outline" size="xs" className="rounded-full" onClick={() => void handleUploadWallpaper()}>
+                  <Upload className="h-3 w-3" />
+                  {customAssets.backgroundUrl ? "Change" : "Upload"}
+                </Button>
+                {customAssets.backgroundUrl && (
+                  <Button variant="ghost" size="icon-xs" aria-label="Remove wallpaper" onClick={() => void handleClearWallpaper()}>
+                    <Trash2 className="h-3.5 w-3.5 opacity-70" />
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {customAssets.backgroundUrl && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="space-y-1">
+                  <span className="flex items-center justify-between text-[11px]" style={{ color: "var(--muted)" }}>
+                    <span>Blur</span>
+                    <span className="font-mono-key">{settings.customBackgroundBlur}px</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={24}
+                    step={1}
+                    value={settings.customBackgroundBlur}
+                    onChange={(e) => void onUpdateSettings({ customBackgroundBlur: Number(e.target.value) })}
+                    className="h-1 w-full cursor-pointer accent-[var(--accent)]"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="flex items-center justify-between text-[11px]" style={{ color: "var(--muted)" }}>
+                    <span>Readability dim</span>
+                    <span className="font-mono-key">{Math.round(settings.customBackgroundDim * 100)}%</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={0.85}
+                    step={0.05}
+                    value={settings.customBackgroundDim}
+                    onChange={(e) => void onUpdateSettings({ customBackgroundDim: Number(e.target.value) })}
+                    className="h-1 w-full cursor-pointer accent-[var(--accent)]"
+                  />
+                </label>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Typography preset selector */}
@@ -473,15 +759,59 @@ export function SettingsView({
                   >
                     Vaani
                   </div>
-                  <div
-                    className="mt-1 text-[11px] leading-snug"
-                    style={{ fontFamily: font.bodySampleFont, color: "var(--muted)" }}
-                  >
-                    {font.desc}
-                  </div>
                 </button>
               );
             })}
+          </div>
+
+          {/* Custom Font Uploader */}
+          <div className="vaani-well space-y-3 rounded-2xl p-3.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Type className="h-4 w-4 shrink-0" style={{ color: "var(--accent)" }} />
+                <div>
+                  <div className="font-medium">Custom font</div>
+                  <div className="text-[11px]" style={{ color: "var(--muted)" }}>
+                    {customAssets.fontName ?? "Upload any TTF, OTF, WOFF, or WOFF2 (max 8 MB)"}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Button variant="outline" size="xs" className="rounded-full" onClick={() => void handleUploadFont()}>
+                  <Upload className="h-3 w-3" />
+                  {customAssets.fontUrl ? "Change" : "Upload"}
+                </Button>
+                {customAssets.fontUrl && (
+                  <Button variant="ghost" size="icon-xs" aria-label="Remove custom font" onClick={() => void handleClearFont()}>
+                    <Trash2 className="h-3.5 w-3.5 opacity-70" />
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {customAssets.fontUrl && (
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[11px]" style={{ color: "var(--muted)" }}>Apply to</span>
+                <RubberSegment
+                  size="sm"
+                  aria-label="Custom font target"
+                  value={settings.customFontTarget}
+                  onChange={(t) =>
+                    void onUpdateSettings({ customFontTarget: t as "display" | "all" })
+                  }
+                  items={[
+                    { value: "display", label: "Headings only" },
+                    { value: "all", label: "Whole app" },
+                  ]}
+                />
+              </div>
+            )}
+
+            {assetError && (
+              <p className="text-[11px]" style={{ color: "var(--danger)" }}>
+                {assetError}
+              </p>
+            )}
           </div>
         </div>
 
@@ -570,7 +900,7 @@ export function SettingsView({
       >
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-[17px] font-normal tracking-wider">Samjhao explainer</h2>
+            <h2 className="font-display text-[17px] font-normal tracking-wider">Clarity explainer</h2>
             <p className="mt-0.5 text-xs" style={{ color: "var(--muted)" }}>
               Press <code className="font-mono-key">{settings.samjhaoHotkey}</code> on any selected text anywhere on your desktop
             </p>
@@ -580,24 +910,24 @@ export function SettingsView({
             onChange={(checked) =>
               void onUpdateSettings(
                 { samjhaoEnabled: checked },
-                checked ? "Samjhao explainer enabled." : "Samjhao explainer paused."
+                checked ? "Clarity explainer enabled." : "Clarity explainer paused."
               )
             }
-            ariaLabel="Toggle Samjhao explainer hotkey"
+            ariaLabel="Toggle Clarity explainer hotkey"
           />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <span className="block text-xs" style={{ color: "var(--muted)" }}>
-              Samjhao global hotkey
+              Clarity global hotkey
             </span>
             <VaaniSelect
-              ariaLabel="Samjhao global hotkey"
+              ariaLabel="Clarity global hotkey"
               className="w-full"
               value={settings.samjhaoHotkey}
               onValueChange={(val) =>
-                void onUpdateSettings({ samjhaoHotkey: val }, "Samjhao shortcut updated.")
+                void onUpdateSettings({ samjhaoHotkey: val }, "Clarity shortcut updated.")
               }
               options={SUPPORTED_SAMJHAO_HOTKEY_OPTIONS}
             />
@@ -608,7 +938,7 @@ export function SettingsView({
               Explanation language
             </span>
             <VaaniSelect
-              ariaLabel="Samjhao explanation language"
+              ariaLabel="Clarity explanation language"
               className="w-full"
               value={settings.samjhaoOutputLanguage}
               onValueChange={(val) =>

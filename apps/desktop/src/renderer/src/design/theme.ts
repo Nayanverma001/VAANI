@@ -114,6 +114,11 @@ export const BACKGROUND_PRESETS: ReadonlyArray<{
     label: "Clean Canvas",
     desc: "Calm matte surface, zero shaders",
   },
+  {
+    id: "custom",
+    label: "Custom Wallpaper",
+    desc: "Your own uploaded image backdrop",
+  },
 ];
 
 export const FONT_PRESETS: ReadonlyArray<{
@@ -179,7 +184,35 @@ export const FONT_PRESETS: ReadonlyArray<{
     displaySampleFont: '"Story Script", cursive, serif',
     bodySampleFont: '"Story Script", sans-serif',
   },
+  {
+    id: "custom",
+    label: "Custom Font",
+    desc: "Your uploaded TTF / OTF / WOFF2 font",
+    displaySampleFont: '"VaaniCustom", "Instrument Sans", sans-serif',
+    bodySampleFont: '"VaaniCustom", "Instrument Sans", sans-serif',
+  },
 ];
+
+let loadedCustomFontUrl: string | null = null;
+
+export async function loadCustomFontFace(fontUrl: string | undefined): Promise<void> {
+  if (typeof document === "undefined" || !fontUrl || fontUrl === loadedCustomFontUrl) {
+    return;
+  }
+  try {
+    const face = new FontFace("VaaniCustom", `url("${fontUrl}")`);
+    await face.load();
+    for (const existing of [...document.fonts]) {
+      if (existing.family === "VaaniCustom" || existing.family === '"VaaniCustom"') {
+        document.fonts.delete(existing);
+      }
+    }
+    document.fonts.add(face);
+    loadedCustomFontUrl = fontUrl;
+  } catch {
+    // Keep fallback sans font cleanly if file is unreadable
+  }
+}
 
 export function getFontDisplayFamily(fontStyle: FontStyle): string {
   return (
@@ -276,7 +309,8 @@ export interface ResolvedAppearance {
 export function applyDocumentAppearance(
   presetId: ThemePresetId,
   rawAccentColor: string,
-  fontStyle: FontStyle = DEFAULT_APP_SETTINGS.fontStyle
+  fontStyle: FontStyle = DEFAULT_APP_SETTINGS.fontStyle,
+  customFontTarget: "display" | "all" = "display"
 ): ResolvedAppearance {
   const meta = getThemePresetMeta(presetId);
   const isDark = meta.base === "dark";
@@ -293,6 +327,7 @@ export function applyDocumentAppearance(
     root.dataset.themePreset = presetId;
     root.dataset.accent = accentColor;
     root.dataset.font = fontStyle;
+    root.dataset.fontTarget = customFontTarget;
     root.style.setProperty("--accent", accentColor);
     root.style.setProperty("--accent-light", accentLight);
     root.style.setProperty("--accent-dark", accentDark);

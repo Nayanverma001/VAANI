@@ -22,14 +22,19 @@ export function orderSpeechProviders(
   providers: readonly SpeechProvider[],
   preference: ProviderPreference
 ): SpeechProvider[] {
+  const local = providers.filter((p) => p.id === "local-whisper");
   const sarvam = providers.filter((p) => p.id === "sarvam");
-  const global = providers.filter((p) => p.id !== "sarvam");
+  const global = providers.filter((p) => p.id !== "sarvam" && p.id !== "local-whisper");
 
-  if (preference === "global") {
-    return [...global, ...sarvam];
+  if (preference === "local") {
+    return [...local, ...sarvam, ...global];
   }
 
-  return [...sarvam, ...global];
+  if (preference === "global") {
+    return [...global, ...sarvam, ...local];
+  }
+
+  return [...sarvam, ...global, ...local];
 }
 
 /**

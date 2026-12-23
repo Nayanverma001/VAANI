@@ -14,12 +14,12 @@
 
 ## Download & Install (Windows x64)
 
-- **Latest Release (`v0.4.0`):** Download `Vaani-Setup-0.4.0-x64.exe` from [GitHub Releases](https://github.com/Nayanverma001/VAANI/releases).
+- **Latest Release (`v0.4.1`):** Download `Vaani-Setup-0.4.1-x64.exe` from [GitHub Releases](https://github.com/Nayanverma001/VAANI/releases).
 - **Zero-Quota BYOK Setup:** Launch **Vaani**, open **Settings -> Privacy and startup**, and click **Import .env keys** to encrypt your own `SARVAM_API_KEY`, `GROQ_API_KEY`, and `GEMINI_API_KEY` directly into the Windows Credential Manager / OS Keychain. Or switch to **Offline (Local)** routing to run with your local Whisper + Ollama server (zero API key required).
 
 > [!WARNING]
 > **Windows SmartScreen Notice (Unsigned `.exe`)**  
-> `Vaani-Setup-0.4.0-x64.exe` is currently an **unsigned installer** (no commercial Authenticode certificate yet). Windows Defender SmartScreen will show *"Windows protected your PC"* on first launch:
+> `Vaani-Setup-0.4.1-x64.exe` is currently an **unsigned installer** (no commercial Authenticode certificate yet). Windows Defender SmartScreen will show *"Windows protected your PC"* on first launch:
 > 1. Click **More info**
 > 2. Click **Run anyway**  
 > You can also inspect and build the installer directly from source via [`pnpm package:win`](#packaging-a-windows-installer-exe).
@@ -144,7 +144,7 @@ Packaged builds automatically exclude `.env`, `design/`, `tests/`, and `scripts/
 pnpm package:win
 ```
 
-Output installer: `apps/desktop/release/Vaani-Setup-0.4.0-x64.exe`
+Output installer: `apps/desktop/release/Vaani-Setup-0.4.1-x64.exe`
 
 ---
 

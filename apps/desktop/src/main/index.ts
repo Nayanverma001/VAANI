@@ -82,8 +82,8 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
-// Ensure userData lives in a clean "Flow" folder rather than "@flow/desktop"
-app.setName(APP_NAME);
+// Keep development userData (history, settings, wallpapers, keys) completely separate from packaged builds
+app.setName(app.isPackaged ? APP_NAME : `${APP_NAME} Dev`);
 
 const UNDO_SHORTCUT = "CommandOrControl+Alt+Z";
 
